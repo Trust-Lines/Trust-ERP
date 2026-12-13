@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { applyStageOverrides, loadStageOverrides } from '@/lib/board/stageOverride';
 import { LiveRefresh } from '@/components/platform/shared/LiveRefresh';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -330,6 +331,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       projectNo: p.projectNo,
       trustItems: cardItems(p.items),
       closedISO: closedByNo.get(projectNumber(p.projectNo) ?? '') ?? null,
+      source: 'Trust System (read live on every page load)',
     };
     return { region: p.bucket, stage: e.stage, item, createdAt: p.createdAt };
   });
@@ -467,6 +469,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         projectNo: o.projectNo,
         trustItems: o.projectNo ? trustByNo.get(o.projectNo) ?? null : null,
         closedISO: closedByNo.get(projectNumber(o.projectNo) ?? '') ?? null,
+        source: 'Sales deal (ClickUp nightly sync / edited in the app)',
       };
     };
     const opportunityItems = regionOpportunities.filter(o => o.isClient).map(toDealCard);
@@ -495,6 +498,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         dateLabel: fmtDate(date),
         href: `/projects/${p.id}`,
         closedISO: p.closed_deal_date?.slice(0, 10) ?? null,
+        source: 'Our project, marked delivered',
       };
     };
 
@@ -532,6 +536,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         projectNo: no,
         trustItems: trustByNo.get(no) ?? null,
         closedISO: closedByNo.get(no) ?? null,
+        source: 'Installation plan (T-Lines PM → Installation)',
       };
     };
 
@@ -576,7 +581,9 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
 
   // A T-Lines PM sees only the cards they are the T-Lines PM of — every stage, installation and
   // completed included (they own the job end to end). Done here, on the server, not in the browser.
-  const columns = !ownOnly ? allColumns : allColumns.map(c => ({
+  // A PM's own stage for a project (board_stage_overrides, 166) wins over the worked-out one.
+  const placedColumns = applyStageOverrides(allColumns, await loadStageOverrides(admin));
+  const columns = !ownOnly ? placedColumns : placedColumns.map(c => ({
     ...c,
     sections: c.sections.map(s => ({ ...s, items: s.items.filter(i => (i.assign?.tlinesUserId ?? i.tlinesPmId ?? null) === user.id) })),
   }));
@@ -720,6 +727,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       users={boardUsers}
       meId={user.id}
       canAssign={KEY_CLIENT_ADMIN_ROLES.includes(userRole)}
+      canSetStage={KEY_CLIENT_ADMIN_ROLES.includes(userRole) || ['tlines_pm', 'trustlines_pm', 'project_manager'].includes(userRole)}
       // A server element passed as a prop into a client component is checked like a list child in
       // dev (React 19 / Next 16) — the key only silences that false "unique key" warning.
       top={isDashboard
