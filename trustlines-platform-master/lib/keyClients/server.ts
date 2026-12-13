@@ -14,10 +14,10 @@ const CLOSED_STAGES = ['closed_won', 'closed_lost'];
 /** Potentials that are done (converted ones show as their Opportunity). */
 const CLOSED_POTENTIAL_STATUSES = ['converted', 'lost', 'cancelled'];
 /**
- * ClickUp "WAITING" deals are parked — 14 of the 15 a key client had on 2026-10-30 were not on the
- * sheet. They stay off unless someone includes that deal by hand (key_client_links).
+ * ClickUp "WAITING" deals: parked off the board from 2026-10-30 until 2026-12-13, when the PMs'
+ * PROJECTS PROGRESS sheet listed them under Clients Opportunity (its "ON HOLD" column). They show
+ * now — their stage is on_hold, so the card says On Hold.
  */
-const PARKED_LABEL = 'WAITING';
 
 export interface ClientOpportunityRow {
   kind: 'opportunity' | 'potential';
@@ -119,7 +119,6 @@ export async function loadClientOpportunities(admin: any, { includeLeads = false
     const client = matcher.forOpportunity(o, namesOf.get(o.prospect_id) ?? []);
     if (!client && !includeLeads) return;
     const leadName = String(o.brand ?? '').trim() || (namesOf.get(o.prospect_id) ?? []).find(n => String(n ?? '').trim()) || 'No client';
-    if (String(o.external_stage_label ?? '').trim().toUpperCase() === PARKED_LABEL && !matcher.includedItem(o.id)) return;
     const isOpp = kind === 'opportunity';
     const row: ClientOpportunityRow = {
       kind, id: o.id, prospectId: o.prospect_id, keyClientId: client?.id ?? '', client: client?.name ?? leadName, isClient: !!client,

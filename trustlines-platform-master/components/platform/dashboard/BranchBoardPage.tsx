@@ -581,8 +581,41 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
 
   // A T-Lines PM sees only the cards they are the T-Lines PM of — every stage, installation and
   // completed included (they own the job end to end). Done here, on the server, not in the browser.
-  // A PM's own stage for a project (board_stage_overrides, 166) wins over the worked-out one.
-  const placedColumns = applyStageOverrides(allColumns, await loadStageOverrides(admin));
+  // A PM's own stage for a project (board_stage_overrides, 166) wins over the worked-out one. A
+  // placed project with no card at all (a won deal the Trust System doesn't know — older jobs, CVW)
+  // gets one from its deal, so it shows where the PM put it.
+  const overrides = await loadStageOverrides(admin);
+  const onBoardNos = new Set(allColumns.flatMap(c => c.sections.flatMap(s => s.items.map(i => i.projectNo).filter(Boolean))) as string[]);
+  const unplaced = [...overrides.keys()].filter(no => !onBoardNos.has(no));
+  const extra = new Map<string, { col: number; item: BoardCardItem }>();
+  if (unplaced.length) {
+    type DealRow = { id: string; brand: string | null; title: string | null; region: string | null; external_project_code: string | null; industry_raw: string | null; external_created_at: string | null; created_at: string };
+    const pattern = unplaced.map(no => `external_project_code.ilike.*${no}*`).join(',');
+    const cols = 'id, brand, title, region, external_project_code, industry_raw, external_created_at, created_at';
+    const [o, pt] = await Promise.all([
+      admin.from('opportunities').select(cols).or(pattern).is('deleted_at', null).limit(200),
+      admin.from('prospect_potentials').select(cols).or(pattern).is('deleted_at', null).limit(200),
+    ]) as unknown as [{ data: DealRow[] | null }, { data: DealRow[] | null }];
+    const deals = [...(o.data ?? []).map(d => ({ ...d, kind: 'opportunity' as const })), ...(pt.data ?? []).map(d => ({ ...d, kind: 'potential' as const }))];
+    for (const no of unplaced) {
+      const d = deals.find(x => projectNumber(x.external_project_code) === no && x.region);
+      const col = d ? allColumns.findIndex(c => c.regionCode === d.region) : -1;
+      if (!d || col < 0) continue;
+      const date = (d.external_created_at ?? d.created_at).slice(0, 10);
+      const title = d.brand || d.title || `#${no}`;
+      extra.set(no, { col, item: {
+        id: d.id, kind: 'opportunity', badgeTop: `#${no}`, badgeBottom: '',
+        title, subtitle: d.title, account: accountOf(title),
+        company: serviceLineFromIndustry(d.industry_raw) ?? serviceLineFromCode(d.external_project_code),
+        category: null, pmName: null, pmLabel: 'T Lines PM',
+        assign: assignFor(d.kind, d.id, overrides.get(no)!.stage, `#${no}`, no),
+        onHold: false, dateISO: date, dateLabel: fmtDate(date), href: quickViewLink(d.kind, d.id),
+        projectNo: no, trustItems: trustByNo.get(no) ?? null, closedISO: closedByNo.get(no) ?? null,
+        source: 'Its Sales deal — no system puts it on the board, a PM placed it',
+      } });
+    }
+  }
+  const placedColumns = applyStageOverrides(allColumns, overrides, extra);
   const columns = !ownOnly ? placedColumns : placedColumns.map(c => ({
     ...c,
     sections: c.sections.map(s => ({ ...s, items: s.items.filter(i => (i.assign?.tlinesUserId ?? i.tlinesPmId ?? null) === user.id) })),

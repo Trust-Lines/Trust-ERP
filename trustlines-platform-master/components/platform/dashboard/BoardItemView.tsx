@@ -115,7 +115,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   // The board stage: the board's own unless a PM set one (board_stage_overrides, 166).
   const stageNo = item.projectNo ?? projectNumber(item.badgeTop);
   const autoStageKey = item.override ? item.autoStage : section.key;
-  const autoStageLabel = autoStageKey && isBoardStage(autoStageKey) ? BOARD_STAGE_LABEL[autoStageKey] : section.label;
+  const autoStageLabel = autoStageKey === 'none' ? 'not on the board' : autoStageKey && isBoardStage(autoStageKey) ? BOARD_STAGE_LABEL[autoStageKey] : section.label;
   const [savingStage, setSavingStage] = React.useState(false);
   async function saveStage(value: string) {
     if (!stageNo || (value === 'auto' ? !item.override : value === item.override?.stage)) return;
