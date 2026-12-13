@@ -3,6 +3,7 @@ import { requireTlinesDashboard } from '@/lib/keyClients/access';
 import { logAudit } from '@/lib/audit/log';
 import { BOARD_STAGE_LABEL, isBoardStage } from '@/lib/board/stageOverride';
 import { seesAllProjects } from '@/lib/permissions/ownProjects';
+import { HANDOVER_STAGES, handOverToTrust, type HandoverResult } from '@/lib/board/handover';
 
 // TLines dashboard → card → Stage: a PM puts a project in a board stage by hand
 // (board_stage_overrides, migration 166). Body: { projectNo, stage, note? } — stage null (or
@@ -54,5 +55,13 @@ export async function PUT(req: Request) {
     actorId: user.id, action: 'board.stage_set', resource: `project_no:${projectNo}`,
     oldValue: before ?? null, newValue: stage ? { stage, label: BOARD_STAGE_LABEL[stage], note } : { stage: 'auto' },
   });
-  return NextResponse.json({ ok: true, stage });
+  // Moved out of Clients Opportunity into the first Trust step: hand it to Trust Lines (open it in
+  // the Trust System with its deal's details, unless it is there already).
+  const fromBefore = (body?.from as string | undefined) ?? before?.stage ?? null;
+  let handover: HandoverResult | null = null;
+  if (stage && HANDOVER_STAGES.has(stage) && (fromBefore === 'opportunity' || fromBefore === null || fromBefore === 'none')) {
+    handover = await handOverToTrust(admin, projectNo);
+    if (handover.opened) await logAudit({ actorId: user.id, action: 'project.opened_in_trust', resource: `project_no:${projectNo}`, newValue: { via: 'dashboard' } });
+  }
+  return NextResponse.json({ ok: true, stage, handover });
 }
