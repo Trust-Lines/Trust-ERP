@@ -1,6 +1,7 @@
 'use client';
 
 import { MultiFilter } from '@/components/platform/production/MultiFilter';
+import type { StageOverride } from '@/lib/board/stageOverride';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -72,6 +73,12 @@ export interface BoardCardItem {
   company?: string | null;
   /** yyyy-mm-dd the deal closed (our project's closed_deal_date, by project number) — "Deal Closed" filter. */
   closedISO?: string | null;
+  /** Where the board took this card's stage from (Trust System, a Sales deal, the installation plan…). */
+  source?: string;
+  /** A PM put the project in this stage by hand (board_stage_overrides, 166). */
+  override?: StageOverride;
+  /** With an override: the section the board would have put it in by itself. */
+  autoStage?: string;
 }
 
 /** Who a card is assigned to: its Trust PM, or its T-Lines PM. */
@@ -223,6 +230,13 @@ function Card({ item, section, onOpen }: {
             {item.category && <span className="truncate text-[10px] font-medium leading-normal">{item.category}</span>}
           </span>
         </span>
+        {/* Put here by a PM (board_stage_overrides), not worked out by the board. */}
+        {item.override && (
+          <span className="inline-flex h-4 w-fit items-center rounded-full border border-current px-1.5 text-[10px] font-semibold leading-none"
+            title={`Set by ${item.override.setByName ?? "a PM"}${item.override.note ? ` — ${item.override.note}` : ""}`}>
+            PM set
+          </span>
+        )}
         {item.statuses && item.statuses.length > 0 && (
           <span className="flex flex-wrap gap-1">
             {item.statuses.map(s => (
@@ -513,6 +527,8 @@ const FILTER_CLS = 'inline-flex h-9 w-auto shrink-0 cursor-pointer items-center 
 // Columns picked in the Branches dropdown (none = every column), remembered per browser.
 const SHOWN_COLS_KEY = 'dashboard.shownColumns.v1';
 const AUDIENCE_KEY = 'dashboard.audience.v1';
+// Company / Trust PM / T-Lines PM filters, remembered per browser: the board opens the way it was left.
+const FILTERS_KEY = 'dashboard.filters.v1';
 type Audience = 'clients' | 'leads' | 'both';
 /** Step-picker value: cards whose deal closed in the range, whatever step they're in now. */
 const DEAL_CLOSED = 'deal_closed';
@@ -604,6 +620,18 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   const { options: people, pmOptions, trustPmOptions: trustPicks, assigned } = React.useContext(AssignContext);
   const [trustPm, setTrustPm] = React.useState('');
   const [tlinesPm, setTlinesPm] = React.useState('');
+  const filtersRead = React.useRef(false);
+  React.useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(FILTERS_KEY) ?? 'null') as { company?: string; trustPm?: string; tlinesPm?: string } | null;
+      if (v) { setCompany(v.company ?? ''); setTrustPm(v.trustPm ?? ''); setTlinesPm(v.tlinesPm ?? ''); }
+    } catch { /* storage blocked */ }
+    filtersRead.current = true;
+  }, []);
+  React.useEffect(() => {
+    if (!filtersRead.current) return;
+    try { localStorage.setItem(FILTERS_KEY, JSON.stringify({ company, trustPm, tlinesPm })); } catch { /* storage blocked */ }
+  }, [company, trustPm, tlinesPm]);
   const trustPmOptions = React.useMemo(() => [{ value: '', label: 'All Trust PMs' }, { value: NOBODY, label: 'Unassigned' }, ...rolePicks(trustPicks, 'trust_pm')], [trustPicks]);
   const tlinesPmOptions = React.useMemo(() => [{ value: '', label: 'All T-Lines PMs' }, { value: NOBODY, label: 'Unassigned' }, ...rolePicks(pmOptions, 'tlines_pm')], [pmOptions]);
   /** A card's person for a role, as shown on it now (including picks made on this page). A
@@ -815,7 +843,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   );
 }
 
-export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
+export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canSetStage = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
   /** /dashboard only: the "View as Gantt chart" toggle and, while it shows, its data. */
   gantt?: BoardGantt;
   /** 'dashboard' = Figma "General Manager" (767:13745) on /dashboard: General / Dashboard crumbs,
@@ -838,6 +866,8 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   /** Sales roles: Clients + Leads first, no PM filters. */
   salesView?: boolean;
   canAssign?: boolean;
+  /** Move a project to another stage by hand (board_stage_overrides): dashboard managers and PMs. */
+  canSetStage?: boolean;
   /** Who may set a card's company in its popup: 'any' always, 'empty' only when it has none. */
   /** The viewer's id (task lists: an assignee may tick their own task done). */
   meId?: string | null;
@@ -921,7 +951,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
         <Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} />
       )}
       {open && <BoardItemView item={open.item} section={open.section} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
-        staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canAssign} onClose={() => setOpen(null)} />}
+        staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canAssign} canSetStage={canSetStage} onClose={() => setOpen(null)} />}
     </AssignContext.Provider>
   );
 }

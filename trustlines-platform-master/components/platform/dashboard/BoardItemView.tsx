@@ -27,6 +27,7 @@ import type { BoardCardItem, BoardSection } from './BranchBoard';
 import { useRouter } from 'next/navigation';
 import { SERVICE_LINES, serviceLineLabel } from '@/lib/regions';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { BOARD_STAGES, BOARD_STAGE_LABEL, isBoardStage } from '@/lib/board/stageOverride';
 import { isoDateToUS as fmtDate } from '@/lib/formatters';
 
 // Design: Figma "TRUST-LINES ERP" → "Page content" (node 359:25337, new version 908:25017) — the
@@ -49,7 +50,7 @@ const notYet = () => toast.info('Not connected yet');
 
 interface CardData { project: CardProject | null; deals: CardDeal[]; details: CardDetails | null; allowed: string[]; prospectId?: string | null }
 
-export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, onClose }: {
+export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, onClose }: {
   item: BoardCardItem;
   section: BoardSection;
   /** Set the card's company here: 'any' always, 'empty' only while it has none. */
@@ -64,6 +65,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   meId?: string | null;
   /** Add / change the meeting tasks (the API checks it too). */
   canEditTrustTasks?: boolean;
+  /** Stage → move the project to another board stage by hand (the API checks it too). */
+  canSetStage?: boolean;
   onClose: () => void;
 }) {
   const [data, setData] = React.useState<CardData | null>(null);
@@ -109,6 +112,27 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   const cardBadge = [item.badgeTop, item.badgeBottom].filter(Boolean).join(' ');
   const headBadge = item.projectNo && !/d/.test(cardBadge) ? `#${item.projectNo}` : cardBadge;
   const router = useRouter();
+  // The board stage: the board's own unless a PM set one (board_stage_overrides, 166).
+  const stageNo = item.projectNo ?? projectNumber(item.badgeTop);
+  const autoStageKey = item.override ? item.autoStage : section.key;
+  const autoStageLabel = autoStageKey && isBoardStage(autoStageKey) ? BOARD_STAGE_LABEL[autoStageKey] : section.label;
+  const [savingStage, setSavingStage] = React.useState(false);
+  async function saveStage(value: string) {
+    if (!stageNo || (value === 'auto' ? !item.override : value === item.override?.stage)) return;
+    setSavingStage(true);
+    try {
+      const res = await fetch('/api/tlines-dashboard/stage', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectNo: stageNo, stage: value === 'auto' ? null : value }),
+      });
+      const b = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(b?.error ?? 'Could not save the stage');
+      toast.success(value === 'auto' ? `#${stageNo} back to the automatic stage (${autoStageLabel})` : `#${stageNo} moved to ${BOARD_STAGE_LABEL[value as keyof typeof BOARD_STAGE_LABEL]}`);
+      router.refresh();
+      onClose();
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save the stage'); }
+    finally { setSavingStage(false); }
+  }
   async function saveCompany(value: string) {
     if (!value || value === company) return;
     setSavingCompany(true);
@@ -195,6 +219,30 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
               {section.label}
             </span>
             {item.subtitle && <p className="m-0 truncate text-[14px] leading-[1.35] text-ui-text-secondary">{item.subtitle}</p>}
+            {/* Stage: where the board shows this project. Automatic = worked out from the Trust System /
+                the deal / the installation plan; a PM can put it elsewhere (every card of the number moves). */}
+            <div className="flex flex-wrap items-center gap-2 text-[13px] text-ui-body">
+              <span className="font-medium text-ui-text-secondary">Stage:</span>
+              {canSetStage && stageNo ? (
+                <FilterSelect
+                  aria-label="Board stage"
+                  options={[{ value: 'auto', label: `Automatic — ${autoStageLabel}` }, ...BOARD_STAGES.map(s => ({ value: s, label: BOARD_STAGE_LABEL[s] }))]}
+                  value={item.override?.stage ?? 'auto'}
+                  disabled={savingStage}
+                  onValueChange={v => void saveStage(v ?? 'auto')}
+                  className="h-8 w-[260px] text-[13px]"
+                />
+              ) : (
+                <span className="font-semibold">{section.label}</span>
+              )}
+              {item.override ? (
+                <span className="rounded-[4px] px-2 py-0.5 text-[12px] font-medium" style={{ background: 'var(--status-t7-bg)', color: 'var(--status-t7-fg)' }}>
+                  Set by {item.override.setByName ?? 'a PM'} · {fmtDate(item.override.setAt.slice(0, 10))} · automatic would be {autoStageLabel}
+                </span>
+              ) : item.source ? (
+                <span className="text-[12px] text-ui-text-secondary">from {item.source}</span>
+              ) : null}
+            </div>
             <div className="flex items-center gap-2 text-[13px] text-ui-body">
               <span className="font-medium text-ui-text-secondary">Company:</span>
               {canSetCompany ? (

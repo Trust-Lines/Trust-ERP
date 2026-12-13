@@ -3,6 +3,7 @@ import { loadClientOpportunities } from '@/lib/keyClients/server';
 import { projectNumber } from '@/lib/keyClients/match';
 import { classifyTrustProject, loadTrustProjects } from '@/lib/trust/board';
 import type { StageSpell } from './stageSpell';
+import { loadStageOverrides } from './stageOverride';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -62,7 +63,19 @@ export async function currentStageEntries(admin: any, today = utcDay()): Promise
     if (!p.region || (no && installNos.get(p.region)?.has(no))) continue;
     entries.push({ itemKey: `project:${p.id}`, stage: 'ready', region: p.region, projectNo: no });
   }
-  return { entries, trustError: trust.error };
+  // A PM's own stage for a project wins (board_stage_overrides, 166): its cards become one, there.
+  const overrides = await loadStageOverrides(admin);
+  if (!overrides.size) return { entries, trustError: trust.error };
+  const placed: StageEntry[] = [];
+  const done = new Set<string>();
+  for (const e of entries) {
+    const o = e.projectNo ? overrides.get(e.projectNo) : undefined;
+    if (!o) { placed.push(e); continue; }
+    if (done.has(o.projectNo)) continue;
+    done.add(o.projectNo);
+    placed.push({ ...e, stage: o.stage });
+  }
+  return { entries: placed, trustError: trust.error };
 }
 
 /**

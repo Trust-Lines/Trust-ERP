@@ -1,0 +1,55 @@
+import { NextResponse } from 'next/server';
+import { requireTlinesDashboard } from '@/lib/keyClients/access';
+import { logAudit } from '@/lib/audit/log';
+import { BOARD_STAGE_LABEL, isBoardStage } from '@/lib/board/stageOverride';
+
+// TLines dashboard → card → Stage: a PM puts a project in a board stage by hand
+// (board_stage_overrides, migration 166). Body: { projectNo, stage, note? } — stage null (or
+// "auto") goes back to the board's own reckoning. Only our table is written; the Trust System,
+// the deals and the installation plan stay as they are.
+// Who: the dashboard managers (key client admins); a PM (T-Lines PM / Trust Lines PM / project
+// manager) for the projects they are the T-Lines PM of.
+const PM_ROLES = ['tlines_pm', 'trustlines_pm', 'project_manager'];
+
+export async function PUT(req: Request) {
+  const { user, role, admin, canManage, deny } = await requireTlinesDashboard();
+  if (deny) return deny;
+  if (!canManage && !PM_ROLES.includes(role)) return NextResponse.json({ error: 'You can’t change dashboard stages' }, { status: 403 });
+
+  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const projectNo = typeof body?.projectNo === 'string' ? body.projectNo.trim().replace(/^#/, '') : '';
+  if (!/^[0-9]{1,8}$/.test(projectNo)) return NextResponse.json({ error: 'This card has no project number' }, { status: 400 });
+  const raw = body?.stage;
+  const stage = raw === null || raw === 'auto' || raw === '' ? null : raw;
+  if (stage !== null && !isBoardStage(stage)) return NextResponse.json({ error: 'Pick a stage' }, { status: 400 });
+  const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 300) || null : null;
+
+  // A PM changes only their own projects: our project's T-Lines PM, or the T-Lines PM set on a card of it.
+  if (!canManage) {
+    const [{ data: projects }, { data: cards }] = await Promise.all([
+      admin.from('projects').select('code, tlines_pm_id').eq('tlines_pm_id', user.id).is('deleted_at', null).limit(1000),
+      admin.from('board_assignees').select('label').eq('user_id', user.id).like('stage', '%:tlines_pm').limit(2000),
+    ]);
+    const digits = (s: string | null) => (s ?? '').match(/\d+/)?.[0] ?? null;
+    const mine = [...(projects ?? []).map((p: { code: string }) => digits(p.code)), ...(cards ?? []).map((c: { label: string | null }) => digits(c.label))];
+    if (!mine.includes(projectNo)) return NextResponse.json({ error: 'Only this project’s T-Lines PM (or a dashboard manager) can move it' }, { status: 403 });
+  }
+
+  const { data: before } = await admin.from('board_stage_overrides').select('stage, note').eq('project_no', projectNo).maybeSingle();
+  const { error } = stage === null
+    ? await admin.from('board_stage_overrides').delete().eq('project_no', projectNo)
+    : await admin.from('board_stage_overrides').upsert(
+      { project_no: projectNo, stage, note, set_by: user.id, set_at: new Date().toISOString() }, { onConflict: 'project_no' });
+  if (error) {
+    const missing = error.code === '42P01' || /board_stage_overrides/.test(error.message ?? '');
+    return NextResponse.json(
+      { error: missing ? 'Run migration 166_board_stage_overrides.sql in Supabase first. Already ran it? Run NOTIFY pgrst, \'reload schema\'; and try again.' : 'Could not save the stage' },
+      { status: missing ? 503 : 500 },
+    );
+  }
+  await logAudit({
+    actorId: user.id, action: 'board.stage_set', resource: `project_no:${projectNo}`,
+    oldValue: before ?? null, newValue: stage ? { stage, label: BOARD_STAGE_LABEL[stage], note } : { stage: 'auto' },
+  });
+  return NextResponse.json({ ok: true, stage });
+}
