@@ -50,6 +50,8 @@ const KEEP_ORDER = ['trust', 'project', 'opportunity'];
  */
 export function applyStageOverrides<C extends Card, S extends Section<C>, Col extends Column<C> & { sections: S[] }>(
   columns: Col[], overrides: Map<string, StageOverride>,
+  /** Cards for placed projects with no card on the board (a won deal the Trust System doesn't know), by number. */
+  extra: Map<string, { col: number; item: C }> = new Map(),
 ): Col[] {
   if (!overrides.size) return columns;
   // Find each overridden project's cards.
@@ -63,6 +65,7 @@ export function applyStageOverrides<C extends Card, S extends Section<C>, Col ex
     const pick = [...cards].sort((a, b) => rank(a.item.kind) - rank(b.item.kind))[0];
     keep.set(no, pick);
   }
+  for (const [no, e] of extra) if (overrides.has(no) && !keep.has(no) && columns[e.col]) keep.set(no, { col: e.col, section: 'none', item: e.item });
   return columns.map((c, ci) => ({
     ...c,
     sections: c.sections.map(s => {
