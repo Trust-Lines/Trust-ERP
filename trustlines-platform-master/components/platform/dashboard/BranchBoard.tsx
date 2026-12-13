@@ -940,18 +940,21 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   // Drag a card onto another stage: saves the project's stage (as the pop-up's Stage picker does).
   const router = useRouter();
   const [dragging, setDragging] = React.useState<{ item: BoardCardItem; from: string } | null>(null);
-  const move = React.useCallback(async (item: BoardCardItem, to: string) => {
+  const move = React.useCallback(async (item: BoardCardItem, to: string, from?: string) => {
     setDragging(null);
     const res = await fetch('/api/tlines-dashboard/stage', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectNo: item.projectNo, stage: to }),
+      body: JSON.stringify({ projectNo: item.projectNo, stage: to, from }),
     }).catch(() => null);
     const b = res ? await res.json().catch(() => null) : null;
     if (!res?.ok) { toast.error(b?.error ?? 'Could not move the card'); return; }
     toast.success(`#${item.projectNo} moved to ${BOARD_STAGE_LABEL[to as keyof typeof BOARD_STAGE_LABEL] ?? to}`);
+    const h = b?.handover as { opened?: boolean; existed?: boolean; error?: string; skipped?: string } | null;
+    if (h?.opened) toast.success(`#${item.projectNo} opened in the Trust System — Trust Lines has it now`);
+    else if (h?.error || h?.skipped) toast.warning(`Not opened in the Trust System: ${h.error ?? h.skipped}`);
     router.refresh();
   }, [router]);
-  const moveCtx = React.useMemo(() => ({ canMove: canSetStage, dragging, setDragging, move: (i: BoardCardItem, to: string) => void move(i, to) }), [canSetStage, dragging, move]);
+  const moveCtx = React.useMemo(() => ({ canMove: canSetStage, dragging, setDragging, move: (i: BoardCardItem, to: string) => void move(i, to, dragging?.item === i ? dragging.from : undefined) }), [canSetStage, dragging, move]);
   const handleOpen: OpenCard = (item, section) => setOpen({ item, section });
   // The step filter offers the board's own steps, in board order.
   // Leads aren't a step here (the Clients / Leads picker shows them); Deal Closed sits where the

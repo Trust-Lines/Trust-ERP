@@ -123,10 +123,12 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
     try {
       const res = await fetch('/api/tlines-dashboard/stage', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectNo: stageNo, stage: value === 'auto' ? null : value }),
+        body: JSON.stringify({ projectNo: stageNo, stage: value === 'auto' ? null : value, from: section.key }),
       });
       const b = await res.json().catch(() => null);
       if (!res.ok) throw new Error(b?.error ?? 'Could not save the stage');
+      if (b?.handover?.opened) toast.success(`#${stageNo} opened in the Trust System — Trust Lines has it now`);
+      else if (b?.handover?.error || b?.handover?.skipped) toast.warning(`Not opened in the Trust System: ${b.handover.error ?? b.handover.skipped}`);
       toast.success(value === 'auto' ? `#${stageNo} back to the automatic stage (${autoStageLabel})` : `#${stageNo} moved to ${BOARD_STAGE_LABEL[value as keyof typeof BOARD_STAGE_LABEL]}`);
       router.refresh();
       onClose();
