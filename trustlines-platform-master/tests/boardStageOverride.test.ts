@@ -42,7 +42,7 @@ describe('applyStageOverrides', () => {
   });
 
   it('adds a placed project that has no card, from its deal', () => {
-    const extra = new Map([['1047', { col: 0, item: { id: 'd1047', kind: 'opportunity', projectNo: '1047' } }]]);
+    const extra = new Map<string, { col: number; item: Item }>([['1047', { col: 0, item: { id: 'd1047', kind: 'opportunity', projectNo: '1047' } }]]);
     const out = applyStageOverrides(board(), new Map([['1047', ov('1047', 'in_production')]]), extra);
     const prod = out[0].sections.find(s => s.key === 'in_production')!.items;
     expect(prod[0]).toMatchObject({ id: 'd1047', autoStage: 'none', override: { stage: 'in_production' } });
