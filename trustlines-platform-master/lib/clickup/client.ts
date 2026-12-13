@@ -236,6 +236,22 @@ export async function getDocPages(workspaceId: string, docId: string): Promise<C
 }
 
 /** Just enough of a task to find out which task it is nested under. */
+/** One task with its custom fields (the live sync reads a changed task this way). */
+export async function getTaskFull(taskId: string): Promise<ClickUpTask> {
+  return clickupGet(`/task/${taskId}`);
+}
+
+/** Registers a webhook on the workspace (ClickUp Review → Connect live updates). */
+export async function createWebhook(teamId: string, endpoint: string, events: string[]): Promise<{ id: string; webhook: { id: string; secret: string } }> {
+  const res = await fetch(`${CLICKUP_API_BASE}/team/${teamId}/webhook`, {
+    method: 'POST',
+    headers: { Authorization: requireToken(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ endpoint, events }),
+  });
+  if (!res.ok) throw new ClickUpError(`ClickUp API ${res.status} on POST webhook: ${(await res.text().catch(() => '')).slice(0, 300)}`, res.status);
+  return res.json() as Promise<{ id: string; webhook: { id: string; secret: string } }>;
+}
+
 export async function getTaskBasic(taskId: string): Promise<{ id: string; name: string; parent?: string | null }> {
   return clickupGet(`/task/${taskId}`);
 }

@@ -91,7 +91,7 @@ export function useDealRecord({ apiBase, kind, opportunityId, onChanged }: {
   return {
     opp, prospect, contacts, contactLabel, setContactLabel, project, need, progress,
     notes, setNotes, files, setFiles, loaded, saving, converting, tagOptions,
-    saveField, convert,
+    saveField, convert, reload: load,
   };
 }
 
