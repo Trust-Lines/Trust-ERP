@@ -1,7 +1,7 @@
 'use client';
 
 import { MultiFilter } from '@/components/platform/production/MultiFilter';
-import type { StageOverride } from '@/lib/board/stageOverride';
+import { BOARD_STAGE_LABEL, type StageOverride } from '@/lib/board/stageOverride';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -91,6 +91,16 @@ const assignKey = (item: BoardCardItem, role: AssignRole) =>
   `${item.assign?.kind}:${item.id}:${roleStage(item.assign?.stage ?? '', role)}`;
 
 /** "Assign to" on the cards — every active user, chosen from the design-system Select. */
+/** Dragging a card onto another stage (board_stage_overrides, 166). Off when the viewer can't set stages. */
+const MoveContext = React.createContext<{
+  canMove: boolean;
+  dragging: { item: BoardCardItem; from: string } | null;
+  setDragging: (d: { item: BoardCardItem; from: string } | null) => void;
+  move: (item: BoardCardItem, to: string) => void;
+}>({ canMove: false, dragging: null, setDragging: () => {}, move: () => {} });
+/** Stages a card can be dragged into (Leads is a list of other people's deals, not a step). */
+const MOVABLE_TO = new Set(['opportunity', 'finalization', 'technical', 'to_production', 'in_production', 'shipped', 'ready', 'installation', 'completed']);
+
 const AssignContext = React.createContext<{
   /** Every user, to name whoever is already assigned. */
   options: { value: string; label: string }[];
@@ -208,11 +218,17 @@ function Card({ item, section, onOpen }: {
   const fg = section.accent;
   const tint = section.bg;
   const date = dateParts(item.dateISO);
+  const { canMove, dragging, setDragging } = React.useContext(MoveContext);
+  const movable = canMove && !!item.projectNo && MOVABLE_TO.has(section.key);
   return (
     <div
       role="button"
       tabIndex={0}
-      className="flex w-full cursor-pointer items-stretch justify-between gap-2 rounded-[4px] px-1.5 py-2.5 text-left transition-[filter,box-shadow] hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring"
+      draggable={movable}
+      onDragStart={movable ? e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.projectNo ?? ''); setDragging({ item, from: section.key }); } : undefined}
+      onDragEnd={movable ? () => setDragging(null) : undefined}
+      data-dragging={dragging?.item.id === item.id && dragging.item.kind === item.kind ? '' : undefined}
+      className="flex w-full cursor-pointer items-stretch justify-between gap-2 rounded-[4px] px-1.5 py-2.5 text-left transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring"
       style={{ background: item.onHold ? 'var(--board-hold-bg)' : tint, color: fg }}
       onClick={() => onOpen(item, section)}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(item, section); } }}
@@ -300,10 +316,16 @@ function Section({ section, open, onToggle, onOpen, variant = 'stages' }: {
   const fg = section.labelColor ?? section.accent;
   const inAccount = variant === 'account';
   const outlined = !inAccount || open;
+  const { dragging, move } = React.useContext(MoveContext);
+  const [over, setOver] = React.useState(false);
+  const accepts = !!dragging && dragging.from !== section.key && MOVABLE_TO.has(section.key);
   return (
     <div
-      className={`flex shrink-0 flex-col gap-2 rounded-[5px] ${outlined ? 'border border-dashed' : ''}`}
-      style={outlined ? { borderColor: section.accent } : undefined}
+      className={`flex shrink-0 flex-col gap-2 rounded-[5px] ${outlined || accepts ? 'border border-dashed' : ''} ${accepts && over ? 'ring-2 ring-offset-1' : ''}`}
+      style={outlined || accepts ? { borderColor: section.accent, ...(accepts && over ? { ['--tw-ring-color' as string]: section.accent } : {}) } : undefined}
+      onDragOver={accepts ? e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (!over) setOver(true); } : undefined}
+      onDragLeave={accepts ? e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); } : undefined}
+      onDrop={accepts ? e => { e.preventDefault(); setOver(false); if (dragging) move(dragging.item, section.key); } : undefined}
     >
       <button
         type="button"
@@ -911,6 +933,21 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
     }
   }, [assigned]);
   const assignCtx = React.useMemo(() => ({ options: assignOptions, pmOptions, trustPmOptions, canAssign, assigned, assign }), [assignOptions, pmOptions, trustPmOptions, canAssign, assigned, assign]);
+  // Drag a card onto another stage: saves the project's stage (as the pop-up's Stage picker does).
+  const router = useRouter();
+  const [dragging, setDragging] = React.useState<{ item: BoardCardItem; from: string } | null>(null);
+  const move = React.useCallback(async (item: BoardCardItem, to: string) => {
+    setDragging(null);
+    const res = await fetch('/api/tlines-dashboard/stage', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectNo: item.projectNo, stage: to }),
+    }).catch(() => null);
+    const b = res ? await res.json().catch(() => null) : null;
+    if (!res?.ok) { toast.error(b?.error ?? 'Could not move the card'); return; }
+    toast.success(`#${item.projectNo} moved to ${BOARD_STAGE_LABEL[to as keyof typeof BOARD_STAGE_LABEL] ?? to}`);
+    router.refresh();
+  }, [router]);
+  const moveCtx = React.useMemo(() => ({ canMove: canSetStage, dragging, setDragging, move: (i: BoardCardItem, to: string) => void move(i, to) }), [canSetStage, dragging, move]);
   const handleOpen: OpenCard = (item, section) => setOpen({ item, section });
   // The step filter offers the board's own steps, in board order.
   // Leads aren't a step here (the Clients / Leads picker shows them); Deal Closed sits where the
@@ -925,6 +962,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   const isDashboard = layout === 'dashboard';
 
   return (
+    <MoveContext.Provider value={moveCtx}>
     <AssignContext.Provider value={assignCtx}>
       <PageHead
         heading={heading ?? (isDashboard ? 'Dashboard' : undefined)} subheading={subheading} canCreateTask={canCreateTask}
@@ -953,5 +991,6 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
       {open && <BoardItemView item={open.item} section={open.section} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
         staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canAssign} canSetStage={canSetStage} onClose={() => setOpen(null)} />}
     </AssignContext.Provider>
+    </MoveContext.Provider>
   );
 }

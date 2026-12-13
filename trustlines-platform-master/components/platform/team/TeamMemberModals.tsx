@@ -452,8 +452,8 @@ export function EditModal({
               >
                 <Checkbox className="mt-0.5" checked={seesAll} onCheckedChange={c => setSeesAll(!!c)} />
                 <span className="text-[13px] text-ui-body">
-                  <b className={HEADING}>Coordinator — sees every project, assigns tasks</b>
-                  <span className="mt-0.5 block text-[12px] text-ui-text-secondary">On: every project and region on the dashboard and in Projects, and can write dashboard card tasks for anyone. Off: only their own projects; tasks for themselves. PF, purchase prices and margin stay hidden.</span>
+                  <b className={HEADING}>Coordinator — sees every project, assigns tasks, moves cards</b>
+                  <span className="mt-0.5 block text-[12px] text-ui-text-secondary">On: every project and region on the dashboard and in Projects, can write dashboard card tasks for anyone, and can drag any project to another stage on the dashboard. Off: only their own projects; tasks for themselves. PF, purchase prices and margin stay hidden.</span>
                 </span>
               </label>
               {!isGeneralPm && (
