@@ -566,9 +566,12 @@ function useDateRange(stageOptions: { value: string; label: string }[]) {
 type DateRange = ReturnType<typeof useDateRange>;
 
 // KPI row of the dashboard: counted from the cards the filters leave on the board.
-const COUNT_TILES: { label: string; keys: string[]; icon: React.ReactNode; color: string; onColor: string }[] = [
-  { label: 'Active Projects', keys: ['finalization', 'technical', 'to_production', 'in_production', 'shipped', 'ready'], icon: <BriefcaseBusiness strokeWidth={1.5} />, color: 'var(--ui-btn-solid)', onColor: 'var(--ui-surface-elevated)' },
-  { label: 'Clients Opportunity', keys: ['opportunity'], icon: <UserRound strokeWidth={1.5} />, color: 'var(--status-t4-fg)', onColor: 'var(--status-t4-bg)' },
+// Counted like the PMs' PROJECTS PROGRESS sheet: Active = Finalization through Installation (its
+// Design Finalization … Installation Scheduled); Clients Opportunity without the On Hold ones (the
+// sheet keeps those in a column of their own — shown here under the number).
+const COUNT_TILES: { label: string; keys: string[]; icon: React.ReactNode; color: string; onColor: string; holdApart?: boolean }[] = [
+  { label: 'Active Projects', keys: ['finalization', 'technical', 'to_production', 'in_production', 'shipped', 'ready', 'installation'], icon: <BriefcaseBusiness strokeWidth={1.5} />, color: 'var(--ui-btn-solid)', onColor: 'var(--ui-surface-elevated)' },
+  { label: 'Clients Opportunity', keys: ['opportunity'], holdApart: true, icon: <UserRound strokeWidth={1.5} />, color: 'var(--status-t4-fg)', onColor: 'var(--status-t4-bg)' },
   { label: 'In Production', keys: ['to_production', 'in_production', 'shipped'], icon: <Factory strokeWidth={1.5} />, color: 'var(--status-t9-fg)', onColor: 'var(--status-t9-bg)' },
   { label: 'Installation', keys: ['installation'], icon: <Wrench strokeWidth={1.5} />, color: 'var(--status-t6-fg)', onColor: 'var(--status-t6-bg)' },
   { label: 'Completed', keys: ['completed'], icon: <CircleCheck strokeWidth={1.5} />, color: 'var(--color-success-normal)', onColor: 'var(--color-success-light)' },
@@ -840,8 +843,9 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
       {(counts || kpis) && (
         <div className="my-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
           {counts && COUNT_TILES.map(t => {
-            const n = visible.reduce((sum, c) => sum + c.sections.filter(s => t.keys.includes(s.key)).reduce((a, s) => a + s.items.length, 0), 0);
-            return <StatTile key={t.label} compact label={t.label} value={n} icon={t.icon} sub="Cards shown with the filters above" color={t.color} onColor={t.onColor} />;
+            const items = visible.flatMap(c => c.sections.filter(s => t.keys.includes(s.key)).flatMap(s => s.items));
+            const held = t.holdApart ? items.filter(i => i.onHold).length : 0;
+            return <StatTile key={t.label} compact label={t.label} value={items.length - held} icon={t.icon} sub={held ? `+ ${held} on hold · cards shown with the filters above` : 'Cards shown with the filters above'} color={t.color} onColor={t.onColor} />;
           })}
           {kpis}
         </div>
