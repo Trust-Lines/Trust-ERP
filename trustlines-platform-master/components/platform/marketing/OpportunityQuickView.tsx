@@ -16,6 +16,7 @@ import { dealApiBase, useDealRecord, type DealKind } from './opportunity-quick-v
 import { useDealComments } from './opportunity-quick-view/useDealComments';
 import { useDealFiles } from './opportunity-quick-view/useDealFiles';
 import { QuickViewHeader } from './opportunity-quick-view/QuickViewHeader';
+import { ClickUpConflicts } from './opportunity-quick-view/ClickUpConflicts';
 import { DealFieldCards, POTENTIAL_STATUS_LABEL } from './opportunity-quick-view/DealFieldCards';
 import { FilesCard } from './opportunity-quick-view/FilesCard';
 import { ActivityPanel, ImageLightbox } from './opportunity-quick-view/ActivityPanel';
@@ -117,6 +118,7 @@ export function OpportunityQuickView({ opportunityId, kind = 'opportunity', assi
               <div className="p-12 text-center text-[13px] text-ui-body">Couldn&apos;t load this {kind === 'potential' ? 'Potential' : 'Opportunity'}.</div>
             ) : (
               <div className="flex flex-col gap-4">
+                <ClickUpConflicts kind={kind} id={opportunityId} canEdit={canEdit} onChanged={() => void rec.reload()} />
                 {kind === 'opportunity' && (
                   <>
                     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">

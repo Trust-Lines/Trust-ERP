@@ -13,6 +13,7 @@
 import { getAllListTasks, getAllViewTasks, getCommentReplies, getTaskAttachments, getTaskComments, resolveCustomFieldValue, type ClickUpAttachment, type ClickUpComment, type ClickUpTask } from './client';
 import { mapTaskToProspectCandidate, type ProspectCandidate, type RegionTag } from './importMapping';
 import { mapTaskToOpportunityCandidate, type OpportunityCandidate } from './importOpportunitiesMapping';
+import { dealFields } from './dealFields';
 import { createCampaign, setCampaignStatus } from '@/lib/marketing/campaigns';
 import { CLASSIFICATION_RULE_VERSION } from '@/lib/marketing/classification';
 import { buildNeedFilesPath } from '@/lib/marketing/needFiles';
@@ -23,14 +24,14 @@ import { getDropboxClient } from '@/lib/dropbox/client';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 // The sources the manual imports use (see the scripts for how each was confirmed).
-const CONTACT_SOURCES: { id: string; kind: 'view' | 'list'; region: RegionTag; label: string }[] = [
+export const CONTACT_SOURCES: { id: string; kind: 'view' | 'list'; region: RegionTag; label: string }[] = [
   { id: '901509135417', kind: 'list', region: 'TLINES_NE', label: 'Contacts NE' },
   { id: '901519728494', kind: 'list', region: 'TLINES_SE', label: 'Contacts SE' },
   { id: '901520164564', kind: 'list', region: 'TLINES_NW', label: 'Contacts NW' },
   { id: '901521038479', kind: 'list', region: 'CVW', label: 'Contacts West (Tlines)' },
   { id: '901521260903', kind: 'list', region: 'CVW', label: 'Contacts West (CVWTLINES)' },
 ];
-const DEAL_SOURCES: { id: string; kind: 'view' | 'list'; region: RegionTag; label: string; excludeSubtasksAndBlank?: boolean }[] = [
+export const DEAL_SOURCES: { id: string; kind: 'view' | 'list'; region: RegionTag; label: string; excludeSubtasksAndBlank?: boolean }[] = [
   { id: 'dhdc7-54915', kind: 'view', region: 'TLINES_NE', label: 'Opportunities NE' },
   { id: '901521558768', kind: 'list', region: 'TLINES_SE', label: 'Opportunities SE', excludeSubtasksAndBlank: true },
   { id: '901521515967', kind: 'list', region: 'TLINES_NW', label: 'Opportunities NW', excludeSubtasksAndBlank: true },
@@ -304,15 +305,17 @@ async function syncDeals(admin: any, { write, actorId, report, campaignId }: { w
       };
       if (c.outcome.kind === 'opportunity') {
         const closed = c.outcome.stage === 'closed_won' || c.outcome.stage === 'closed_lost';
-        const { error } = await admin.from('opportunities').insert({
+        const { data: made, error } = await admin.from('opportunities').insert({
           ...shared, project_types: c.projectType ? [c.projectType] : [], stage: c.outcome.stage, source_label: sourceLabel,
           marketing_owner_id: null, deadline: c.dueDate,
           ...(closed ? { closed_at: c.dateDone ?? new Date().toISOString(), closed_reason: c.statusOpRaw } : {}),
-        });
+        }).select('id, stage').single();
         if (error) throw new Error(`opportunity: ${error.message}`);
+        await saveSnapshot(admin, 'opportunities', made.id, { ...dealFields(c, 'opportunity'), stage: made.stage });
       } else {
-        const { error } = await admin.from('prospect_potentials').insert({ ...shared, status: 'identified', assigned_to: null, due_date: c.dueDate, date_done: c.dateDone });
+        const { data: made, error } = await admin.from('prospect_potentials').insert({ ...shared, status: 'identified', assigned_to: null, due_date: c.dueDate, date_done: c.dateDone }).select('id').single();
         if (error) throw new Error(`potential: ${error.message}`);
+        await saveSnapshot(admin, 'prospect_potentials', made.id, dealFields(c, 'potential'));
       }
       await importNeedDetails(admin, { id: need.id, title: c.siteName, region: c.region }, c.externalRef, report.fileProblems);
       bucket.push(it);
@@ -322,9 +325,14 @@ async function syncDeals(admin: any, { write, actorId, report, campaignId }: { w
   }
 }
 
+/** What ClickUp said when the deal came in — the live sync compares against it (migration 167; skipped before). */
+async function saveSnapshot(admin: any, table: string, id: string, values: Record<string, unknown>) {
+  try { await admin.from(table).update({ clickup_snapshot: values }).eq('id', id); } catch { /* before 167 */ }
+}
+
 // A deal's comments (+ replies) and files, as the manual import does: files re-hosted in Dropbox
 // under the Need's folder (ClickUp's links expire). Idempotent.
-async function importNeedDetails(admin: any, need: { id: string; title: string; region: string | null }, taskId: string, problems: string[]) {
+export async function importNeedDetails(admin: any, need: { id: string; title: string; region: string | null }, taskId: string, problems: string[]) {
   const folder = buildNeedFilesPath(need.region, need.title, need.id);
   const done = new Map<string, string>();
 
@@ -340,6 +348,9 @@ async function importNeedDetails(admin: any, need: { id: string; title: string; 
     const ext = att.extension && !/\s/.test(att.extension) ? att.extension : '';
     let name = sanitizeFileName(att.title || att.id);
     if (ext && !name.toLowerCase().endsWith('.' + ext.toLowerCase())) name = `${name}.${ext}`;
+    // Already brought in (an earlier run, or the live sync): never a second copy in Dropbox.
+    const { data: had } = await admin.from('need_files').select('dropbox_path').eq('need_id', need.id).eq('file_name', name).limit(1).maybeSingle();
+    if (had?.dropbox_path) { done.set(att.id, had.dropbox_path); return had.dropbox_path; }
     if ((att.size ?? 0) > 140 * 1024 * 1024) { problems.push(`${need.title} · ${name}: over 140 MB`); return null; }
     const buf = await download(att.url);
     if (!buf) { problems.push(`${need.title} · ${name}: download failed`); return null; }

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState, LoadingState } from '@/components/ui/feedback-states';
 import { cn } from '@/lib/utils';
+import { ClickUpLivePanel } from './ClickUpLivePanel';
 
 // Admin "ClickUp Review": what the nightly ClickUp sync held back. A held ClickUp contact looks like
 // a record someone added by hand (same email / phone); a skipped project waits for such a contact.
@@ -84,6 +85,7 @@ export function ClickUpReviewClient() {
 
   return (
     <div className="flex flex-col gap-5">
+      <ClickUpLivePanel />
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-ui-divider bg-ui-surface px-4 py-3">
         <div className="text-[13px] text-ui-body">
           {data.checkedAt
