@@ -38,8 +38,9 @@ export async function PUT(req: Request) {
   const no = projectNumber(typeof body?.no === 'string' ? body.no : null);
   const value = String(body?.serviceLine ?? '');
   const label = SERVICE_LINES.find(s => s.value === value)?.label;
-  if (!label || !id || !['opportunity', 'potential', 'project', 'trust'].includes(kind)) {
-    return NextResponse.json({ error: 'Missing card or company' }, { status: 400 });
+  if (!label) return NextResponse.json({ error: 'Pick a company: Store Maker, Premium Store Fitout or Design Build.' }, { status: 400 });
+  if (!id || !['opportunity', 'potential', 'project', 'trust'].includes(kind)) {
+    return NextResponse.json({ error: 'This card has no record behind it — no system has sent its data yet, so its company can’t be saved.' }, { status: 400 });
   }
 
   // Everything that carries this card's company.
@@ -47,12 +48,12 @@ export async function PUT(req: Request) {
   let deals: (Deal & { table: string })[] = [];
   let projects: Project[] = [];
   if (kind === 'opportunity' || kind === 'potential') {
-    if (!UUID.test(id)) return NextResponse.json({ error: 'Missing card' }, { status: 400 });
+    if (!UUID.test(id)) return NextResponse.json({ error: 'This card’s record id is not valid — reload the page; if it stays, its data never arrived from the source system.' }, { status: 400 });
     const { data } = await admin.from(dealTable).select('id, industry_raw, external_project_code').eq('id', id).is('deleted_at', null).maybeSingle();
     if (!data) return NextResponse.json({ error: 'Deal not found' }, { status: 404 });
     deals = [{ ...(data as Deal), table: dealTable }];
   } else if (kind === 'project') {
-    if (!UUID.test(id)) return NextResponse.json({ error: 'Missing card' }, { status: 400 });
+    if (!UUID.test(id)) return NextResponse.json({ error: 'This card’s record id is not valid — reload the page; if it stays, its data never arrived from the source system.' }, { status: 400 });
     const { data } = await admin.from('projects').select('id, code, service_line, tlines_pm_id').eq('id', id).is('deleted_at', null).maybeSingle();
     if (!data) return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     projects = [data as Project];

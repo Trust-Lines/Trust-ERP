@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { requireTlinesDashboard } from '@/lib/keyClients/access';
+import { BOARD_STAGES } from '@/lib/board/stageOverride';
 
 const KINDS = ['trust', 'opportunity', 'potential'];
 // installation / completed: the installation plan's cards (item_id = installations.id).
-const STAGES = ['opportunity', 'finalization', 'technical', 'to_production', 'in_production', 'shipped', 'installation', 'completed'];
+// Every board stage, Ready For Installation included (it was missing, so its cards could not be assigned).
+const STAGES: readonly string[] = BOARD_STAGES;
 
 // Every card has two people per stage: its Trust PM and its T-Lines PM.
 const ROLES = ['trust_pm', 'tlines_pm'];
@@ -24,8 +26,18 @@ export async function PUT(req: Request) {
   const label = str(body?.label).slice(0, 120) || null;
   const userId = str(body?.userId) || null;
   const role = str(body?.role) || 'trust_pm';
-  if (!KINDS.includes(itemKind) || !STAGES.includes(stage) || !ROLES.includes(role) || !itemId || itemId.length > 64) {
-    return NextResponse.json({ error: 'Missing card' }, { status: 400 });
+  // Say what is wrong with the card in plain words instead of one generic error.
+  if (!itemId || itemId.length > 64) {
+    return NextResponse.json({ error: 'This card has no record behind it — no system (Trust System, Sales or the installation plan) has sent its data yet, so it can’t be assigned.' }, { status: 400 });
+  }
+  if (!KINDS.includes(itemKind)) {
+    return NextResponse.json({ error: 'This card comes from our own project list, which takes its PM on the project page, not here.' }, { status: 400 });
+  }
+  if (!STAGES.includes(stage)) {
+    return NextResponse.json({ error: `This card is in a stage the board doesn’t know (“${stage || 'none'}”) — reload the page.` }, { status: 400 });
+  }
+  if (!ROLES.includes(role)) {
+    return NextResponse.json({ error: 'Pick Trust PM or T-Lines PM.' }, { status: 400 });
   }
   const key = { item_kind: itemKind, item_id: itemId, stage: role === 'tlines_pm' ? `${stage}:tlines_pm` : stage };
 
