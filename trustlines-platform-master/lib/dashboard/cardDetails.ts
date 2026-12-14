@@ -93,7 +93,7 @@ export async function loadCardDetails(admin: any, p: {
   const containerById = new Map(((containers ?? []) as any[]).map(c => [c.id, c]));
   const containerOf = new Map(links.map(l => [l.production_item_id, containerById.get(l.container_id)]));
 
-  const items: CardItemDetail[] = p.trustRows?.length ? p.trustRows.map(r => trustItem(r, level, seesPf, seesPo, pfMoney)) : rows.map(r => {
+  const items: CardItemDetail[] = p.trustRows?.length ? withTypeTotals(p.trustRows, p.trustRows.map(r => trustItem(r, level, seesPf, seesPo, pfMoney)), level, seesPo) : rows.map(r => {
     const c = containerOf.get(r.id);
     const d: CardItemDetail = {
       id: r.id, type: r.type, source: r.source, orderType: r.order_type, status: r.status,
@@ -184,15 +184,39 @@ function trustItem(r: TrustRow, level: MoneyLevel, seesPf: boolean, seesPo: bool
     container: r.containerNo ? { no: r.containerNo, status: null, carrier: null, vessel: null, departure: day(r.containerDate), eta: null, arrival: null, destination: null } : null,
   };
   if (seesPf) {
-    Object.assign(d, { vendor: r.vendor?.name ?? null, pfCode: r.pfCode ?? null, pfSign: r.pfSignStatus ?? null });
+    Object.assign(d, { vendor: r.vendor?.name ?? null, pfCode: r.pfCode ?? null, pfSign: r.pfSignStatus ?? null, priceNotes: (r as any).priceNotes ?? (r as any).priceListCode ?? null });
     if (pfMoney) Object.assign(d, { pfUsd: num(r.pfUsd), pfTl: num(r.pfTl) });
   }
-  if (seesPo) Object.assign(d, { poUsd: num(r.poUsd ?? r.invoice), poTl: num(r.invoiceTl), invoiceNo: r.invoiceNumber ?? null, invoiceDate: day(r.invoiceDate) });
+  // Invoice per row; the type's PO / USD is set on its first row by withTypeTotals.
+  if (seesPo) Object.assign(d, { poUsd: num(r.invoice), poTl: num(r.invoiceTl), invoiceNo: r.invoiceNumber ?? null, invoiceDate: day(r.invoiceDate) });
   if (level === 'all') {
     const paidUsd = num(r.paidUsd1) + num(r.paidUsd2), paidTl = num(r.paidTl1) + num(r.paidTl2);
     Object.assign(d, { paidUsd, paidTl, remainingUsd: Math.max(0, num(r.pfUsd) - paidUsd), remainingTl: Math.max(0, num(r.pfTl) - paidTl), paymentRule: (r as any).paymentRule ?? null });
   }
   return d;
+}
+
+/**
+ * The Excel's merged cells per type: the Trust System repeats the type's PO / USD on every row, so it
+ * goes on the type's first row once (PO side); the general manager also gets the type's multiplier,
+ * PO ÷ PF, one decimal (2X, 2.1X) — PF-based, so never the T-Lines side, and not the Trust Lines side
+ * either (with PF it would give the PO away).
+ */
+function withTypeTotals(raw: TrustRow[], items: CardItemDetail[], level: MoneyLevel, seesPo: boolean): CardItemDetail[] {
+  const seen = new Set<string>();
+  return items.map((d, i) => {
+    const t = (raw[i].type ?? '').toUpperCase();
+    if (seen.has(t)) return d;
+    seen.add(t);
+    const po = num(raw[i].poUsd);
+    const out = { ...d };
+    if (seesPo && po) out.poGroupUsd = po;
+    if (level === 'all' && po) {
+      const pf = raw.filter(r => (r.type ?? '').toUpperCase() === t).reduce((a, r) => a + num(r.pfUsd), 0);
+      if (pf > 0) out.multiplier = Math.round((po / pf) * 10) / 10;
+    }
+    return out;
+  });
 }
 
 /** The sum a PO document prints (lib/pdf/PurchaseOrderPdf): quantity × unit price over every item. */

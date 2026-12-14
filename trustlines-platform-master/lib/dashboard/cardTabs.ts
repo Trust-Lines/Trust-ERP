@@ -71,6 +71,12 @@ export interface CardItemDetail {
   remainingUsd?: number; remainingTl?: number;
   /** The row's payment rule (Trust System), PF side. */
   paymentRule?: string | null;
+  /** PO side: the type's PO / USD (the Excel's merged cell) — on the type's first row only. */
+  poGroupUsd?: number;
+  /** General manager only: the type's multiplier, PO ÷ PF (as the Excel's MULTIPLIER) — first row only. */
+  multiplier?: number;
+  /** PF side: the row's price notes / price list (Trust System). */
+  priceNotes?: string | null;
 }
 
 export interface CardProjectExtra {
