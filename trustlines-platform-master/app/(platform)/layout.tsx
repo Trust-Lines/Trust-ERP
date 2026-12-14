@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { AppShell } from '@/components/platform/shell/AppShell';
 import { getRolePermissions } from '@/lib/permissions/server';
+import { loadRoleAndFlag, withDashboardOnly } from '@/lib/permissions/dashboardOnly';
 import { regionLogoByCode, shellLogo, MAIN_CREATIVITY_LOGO, DEFAULT_LOGO } from '@/lib/regionLogo';
 import { Toaster } from 'sonner';
 import type { UserRole } from '@/types/database';
@@ -36,9 +37,11 @@ export default async function PlatformLayout({
   const userRole = profile?.role ?? 'ops_manager';
   // Unread badge on the top-bar bell: head-only count (no rows transferred), scoped to the user by
   // the "own_notifications" RLS policy and the explicit user_id filter. Runs alongside the perms load.
-  const [userPerms, unreadRes] = await Promise.all([
+  const [rolePerms, flag, unreadRes] = await Promise.all([
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     getRolePermissions(createAdminClient() as any, userRole),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    loadRoleAndFlag(createAdminClient() as any, user.id),
     supabase
       .from('notifications')
       .select('id', { count: 'exact', head: true })
@@ -46,6 +49,8 @@ export default async function PlatformLayout({
       .eq('is_read', false),
   ]);
   const notificationCount = unreadRes.count ?? 0;
+  // "Dashboard only" people (migration 168): the menu shows the Dashboard and nothing else.
+  const userPerms = withDashboardOnly(rolePerms, flag.dashboardOnly);
   // General Manager "view as role": userRole above is already the previewed one (lib/viewAs.ts).
   const viewAs = await getViewAs();
   const viewAsState = { canViewAs: !!viewAs || VIEW_AS_ALLOWED.includes(userRole), viewAs: viewAs?.role ?? null };

@@ -4,6 +4,7 @@ import { resolveRequestUser, isOpsRole } from '@/lib/permissions/requestUser';
 import { logAudit } from '@/lib/audit/log';
 import { isCompanySide, isOffice, isDepartment, normalizeSkills } from '@/lib/profile/metadata';
 import { REGION_CODES } from '@/lib/regions';
+import { DASHBOARD_ONLY_EXEMPT } from '@/lib/permissions/dashboardOnly';
 import type { UserRole } from '@/types/database';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,7 +26,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const body = await req.json() as {
     full_name?: string; role?: UserRole; is_active?: boolean;
-    pm_client_id?: string | null; is_pm_supervisor?: boolean; sees_all_projects?: boolean; office?: string | null;
+    pm_client_id?: string | null; is_pm_supervisor?: boolean; sees_all_projects?: boolean; dashboard_only?: boolean; office?: string | null;
     company_side?: string | null; department?: string | null; skills?: unknown;
     manager_id?: string | null; region_ids?: unknown; service_line_ids?: unknown;
     assigned_regions?: unknown;
@@ -115,6 +116,31 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       await logAudit({
         actorId: guard.callerId, action: 'team.sees_all_projects', resource: `profile:${id}`,
         oldValue: { sees_all_projects: prev.sees_all_projects }, newValue: { sees_all_projects: body.sees_all_projects },
+      });
+    }
+  }
+
+  // "Dashboard only" (migration 168): the person sees nothing but the Dashboard.
+  if (typeof body.dashboard_only === 'boolean') {
+    const { data: target } = await admin.from('profiles').select('role').eq('id', id).maybeSingle();
+    const targetRole = (body.role as string | undefined) ?? (target as { role?: string } | null)?.role ?? '';
+    const want = body.dashboard_only && !DASHBOARD_ONLY_EXEMPT.includes(targetRole);
+    const { data: prev, error: prevErr } = await admin.from('profiles').select('dashboard_only').eq('id', id).maybeSingle();
+    const { error: dashErr } = prevErr ? { error: prevErr } : await admin.from('profiles').update({ dashboard_only: want }).eq('id', id);
+    if (dashErr) {
+      const missing = /column|schema cache/i.test(dashErr.message ?? '');
+      // Nothing to undo when the column is missing and the tick is off.
+      if (!(missing && !want)) {
+        return NextResponse.json({
+          error: missing
+            ? 'Saved, except "Dashboard only" — run migration 168_profiles_dashboard_only.sql in Supabase first.'
+            : 'Saved, except "Dashboard only". Try again.',
+        }, { status: missing ? 503 : 500 });
+      }
+    } else if (prev && prev.dashboard_only !== want) {
+      await logAudit({
+        actorId: guard.callerId, action: 'team.dashboard_only', resource: `profile:${id}`,
+        oldValue: { dashboard_only: prev.dashboard_only }, newValue: { dashboard_only: want },
       });
     }
   }

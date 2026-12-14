@@ -36,6 +36,7 @@ import {
 import { isoDateToUS as fmtDate } from '@/lib/formatters';
 import { ownProjectsOnly, seesAllProjects } from '@/lib/permissions/ownProjects';
 import { isInstalling as installingOn, loadStageSpells } from '@/lib/board/stageHistory';
+import { withDashboardOnly } from '@/lib/permissions/dashboardOnly';
 import type { StageSpell } from '@/lib/board/stageSpell';
 
 // Shared by /tlines-pm (layout "board", the branch board as it always was) and /dashboard
@@ -394,7 +395,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     pm_name: string | null; status: string | null; blockers: string | null;
   };
   let installRows: InstallRow[] = [];
-  const rolePerms = await getRolePermissions(admin, userRole);
+  // "Dashboard only" people (migration 168) get no link out to the Installations page.
+  const rolePerms = withDashboardOnly(await getRolePermissions(admin, userRole), (profileData as { dashboard_only?: boolean } | null)?.dashboard_only === true);
   const mayOpenInstallations = pageAllowed(userRole, rolePerms, 'page.installation');
   const maySetInstallDate = mayOpenInstallations && canEditInstallations(userRole, rolePerms);
   if (regionCodes.length > 0 && mayOpenInstallations) {

@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { dashboardOnlyPathAllowed } from '@/lib/permissions/dashboardOnly';
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -66,6 +67,21 @@ export async function middleware(request: NextRequest) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';
     return NextResponse.redirect(loginUrl);
+  }
+
+  // "Dashboard only" people (migration 168, Team → Dashboard only): every page but the Dashboard
+  // sends them back to it. API routes keep their own permission checks.
+  if (user && !isPublic && !dashboardOnlyPathAllowed(pathname)) {
+    const { data: prof, error: profErr } = await supabase
+      .from('profiles').select('dashboard_only').eq('id', user.id).maybeSingle();
+    if (!profErr && (prof as { dashboard_only?: boolean } | null)?.dashboard_only === true) {
+      const dashUrl = request.nextUrl.clone();
+      dashUrl.pathname = '/dashboard';
+      dashUrl.search = '';
+      const res = NextResponse.redirect(dashUrl);
+      supabaseResponse.cookies.getAll().forEach(c => res.cookies.set(c));
+      return res;
+    }
   }
 
   if (user && pathname === '/login') {

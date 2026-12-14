@@ -1,4 +1,5 @@
 import { effectivePermissions, permCan, type PermMap } from './catalog';
+import { loadRoleAndFlag, withDashboardOnly } from './dashboardOnly';
 
 const _cache = new Map<string, { perms: PermMap; at: number }>();
 const _TTL = 30_000;
@@ -24,6 +25,6 @@ export async function roleCan(admin: any, roleName: string | null | undefined, k
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function userCan(admin: any, userId: string | null | undefined, key: string): Promise<boolean> {
   if (!userId) return false;
-  const { data } = await admin.from('profiles').select('role').eq('id', userId).single() as { data: { role: string } | null };
-  return roleCan(admin, data?.role ?? null, key);
+  const { role, dashboardOnly } = await loadRoleAndFlag(admin, userId);
+  return permCan(withDashboardOnly(await getRolePermissions(admin, role), dashboardOnly), key);
 }

@@ -13,6 +13,8 @@ export interface ProfileRow {
   is_pm_supervisor?: boolean;
   /** tlines_pm only: sees every project, not only their own (migration 156). */
   sees_all_projects?: boolean;
+  /** Sees only the Dashboard, no other page (migration 168). */
+  dashboard_only?: boolean;
   company_side?: string | null;
   office?: string | null;
   department?: string | null;

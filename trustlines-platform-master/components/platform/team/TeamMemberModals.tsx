@@ -17,6 +17,7 @@ import { Select } from '@/components/platform/shared/Select';
 import { Button } from '@/components/ui/button';
 import { Modal, ModalContent, modalSecondaryButtonClass } from '@/components/ui/modal';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { DASHBOARD_ONLY_EXEMPT } from '@/lib/permissions/dashboardOnly';
 import {
   SALES_ROLES, type ProfileRow, type ClientRow, type ServiceLineRow, type FranchiseRow, type RoleOption,
 } from './teamShared';
@@ -52,7 +53,9 @@ export function InviteModal({
   const [role, setRole]                   = useState<string>(defaultInternalRole);
   const [selectedClientId, setSelectedClientId]     = useState('');
   const [isGeneralPm, setIsGeneralPm]               = useState(false);
+  const [dashOnly, setDashOnly]           = useState(false);
   const [sending, setSending]             = useState(false);
+  const inviteRole = type === 'client_pm' ? 'tlines_pm' : role;
 
   function handleClientChange(clientId: string) {
     setSelectedClientId(clientId);
@@ -71,10 +74,11 @@ export function InviteModal({
         role:             type === 'client_pm' ? 'tlines_pm' : role,
         pm_client_id:     type === 'client_pm' && !isGeneralPm && selectedClientId ? selectedClientId : null,
         is_pm_supervisor: type === 'client_pm' && isGeneralPm,
+        dashboard_only:   dashOnly && !DASHBOARD_ONLY_EXEMPT.includes(inviteRole),
       }),
     });
 
-    const json = await res.json() as { success?: boolean; error?: string; userId?: string; alreadyExisted?: boolean };
+    const json = await res.json() as { success?: boolean; error?: string; userId?: string; alreadyExisted?: boolean; dashWarning?: string | null };
     setSending(false);
 
     if (!res.ok) {
@@ -86,6 +90,7 @@ export function InviteModal({
     toast.success(json.alreadyExisted
       ? `${fullName} already exists — profile updated`
       : `Invite sent to ${email}`);
+    if (json.dashWarning) toast.warning(json.dashWarning);
 
     onSuccess({
       id:         json.userId ?? '',
@@ -94,6 +99,7 @@ export function InviteModal({
       role:       finalRole,
       is_active:  true,
       created_at: new Date().toISOString(),
+      dashboard_only: !json.dashWarning && dashOnly && !DASHBOARD_ONLY_EXEMPT.includes(finalRole),
     });
     onClose();
   }
@@ -196,6 +202,10 @@ export function InviteModal({
               )}
             </>
           )}
+
+          {!DASHBOARD_ONLY_EXEMPT.includes(inviteRole) && (
+            <DashboardOnlyTick checked={dashOnly} onChange={setDashOnly} className="mt-4" />
+          )}
         </div>
 
         <div className="modal-foot">
@@ -249,6 +259,7 @@ export function EditModal({
   const [pmClientId, setPmClientId]       = useState<string>(profile.pm_client_id ?? '');
   const [isGeneralPm, setIsGeneralPm]     = useState<boolean>(!!profile.is_pm_supervisor);
   const [seesAll, setSeesAll]             = useState<boolean>(!!profile.sees_all_projects);
+  const [dashOnly, setDashOnly]           = useState<boolean>(!!profile.dashboard_only);
   const [saving, setSaving]       = useState(false);
   const isClientPm = role === 'tlines_pm';
 
@@ -286,6 +297,7 @@ export function EditModal({
         pm_client_id:     isClientPm && !isGeneralPm ? (pmClientId || null) : null,
         is_pm_supervisor: isClientPm && isGeneralPm,
         sees_all_projects: isClientPm && seesAll,
+        dashboard_only: dashOnly && !DASHBOARD_ONLY_EXEMPT.includes(role),
         ...meta,
       }),
     });
@@ -301,6 +313,7 @@ export function EditModal({
       pm_client_id: isClientPm && !isGeneralPm ? (pmClientId || null) : null,
       is_pm_supervisor: isClientPm && isGeneralPm,
       sees_all_projects: isClientPm && seesAll,
+      dashboard_only: dashOnly && !DASHBOARD_ONLY_EXEMPT.includes(role),
       ...meta,
     });
     onClose();
@@ -469,6 +482,8 @@ export function EditModal({
             </div>
           )}
 
+          {!DASHBOARD_ONLY_EXEMPT.includes(role) && <DashboardOnlyTick checked={dashOnly} onChange={setDashOnly} />}
+
           <label className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-ui-body">
             <Checkbox checked={isActive} onCheckedChange={c => setIsActive(!!c)} />
             Active account
@@ -521,5 +536,26 @@ export function DeleteConfirm({
         </div>
       </div>
     </div>
+  );
+}
+
+/** "Dashboard only" (migration 168): the person sees the Dashboard and no other page. */
+export function DashboardOnlyTick({ checked, onChange, className }: { checked: boolean; onChange: (v: boolean) => void; className?: string }) {
+  return (
+    <label
+      className={cn(
+        'flex cursor-pointer items-start gap-2 rounded-[8px] border border-solid px-3 py-2.5',
+        checked ? 'border-[var(--color-secondary-500)] bg-ui-selected-bg' : 'border-ui-divider bg-ui-input-bg',
+        className,
+      )}
+    >
+      <Checkbox className="mt-0.5" checked={checked} onCheckedChange={c => onChange(!!c)} />
+      <span className="text-[13px] text-ui-body">
+        <b className="font-semibold text-ui-heading">Dashboard only — no other page</b>
+        <span className="mt-0.5 block text-[12px] text-ui-text-secondary">
+          On: the menu shows only the Dashboard and every other page sends them back to it. What they see on the Dashboard still follows their role (Trust Lines side: PF, never PO). Off: the pages their role allows.
+        </span>
+      </span>
+    </label>
   );
 }
