@@ -79,6 +79,10 @@ export interface BoardCardItem {
   override?: StageOverride;
   /** With an override: the section the board would have put it in by itself. */
   autoStage?: string;
+  /** yyyy-mm-dd the installation starts (T-Lines PM → Installation's planned start for the number). */
+  installDate?: string | null;
+  /** Its column's region (for a new installation plan row). */
+  regionCode?: string;
 }
 
 /** Who a card is assigned to: its Trust PM, or its T-Lines PM. */
@@ -94,6 +98,8 @@ const assignKey = (item: BoardCardItem, role: AssignRole) =>
 /** Dragging a card onto another stage (board_stage_overrides, 166). Off when the viewer can't set stages. */
 const MoveContext = React.createContext<{
   canMove: boolean;
+  canSetInstall?: boolean;
+  saveInstall?: (item: BoardCardItem, date: string | null) => void;
   dragging: { item: BoardCardItem; from: string } | null;
   setDragging: (d: { item: BoardCardItem; from: string } | null) => void;
   move: (item: BoardCardItem, to: string) => void;
@@ -284,6 +290,7 @@ function Card({ item, section, onOpen }: {
         )}
         {item.note && <span className="block min-w-0 text-[10px] font-bold leading-normal">{item.note}</span>}
       </span>
+      <InstallTile item={item} />
       {(item.onHold || date) && (
         <span className="flex w-16 shrink-0 items-center justify-center rounded-[4px] bg-ui-surface-elevated px-1.5 py-px">
           {item.onHold ? (
@@ -300,6 +307,50 @@ function Card({ item, section, onOpen }: {
         </span>
       )}
     </div>
+  );
+}
+
+/** Card → Installation date: the same tile as the card's date, labelled; click to pick (when allowed). */
+function InstallTile({ item }: { item: BoardCardItem }) {
+  const { canSetInstall, saveInstall } = React.useContext(MoveContext);
+  const ref = React.useRef<HTMLInputElement>(null);
+  const editable = !!canSetInstall && !!item.projectNo && !!saveInstall;
+  const parts = dateParts(item.installDate ?? null);
+  if (!parts && !editable) return null;
+  const open = (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+    if (!editable) return;
+    const el = ref.current;
+    if (!el) return;
+    try { el.showPicker(); } catch { el.focus(); el.click(); }
+  };
+  return (
+    <span
+      role={editable ? 'button' : undefined} tabIndex={editable ? 0 : undefined}
+      onClick={open} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } }}
+      title={editable ? 'Installation date — click to change (also changes T-Lines PM → Installation)' : 'Installation date (T-Lines PM → Installation)'}
+      className={`relative z-10 flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-[4px] bg-ui-surface-elevated px-1.5 py-1 ${editable ? 'cursor-pointer hover:brightness-95' : ''}`}
+    >
+      <span className="text-[8px] font-semibold uppercase leading-none tracking-[0.5px] opacity-70">Install</span>
+      {parts ? (
+        <span className="flex flex-col items-center gap-1 whitespace-nowrap text-center">
+          <span className="text-[14px] leading-[10px] tracking-[-0.308px]">{parts[0]}</span>
+          <span className="text-[24px] font-semibold leading-[18px]">{parts[1]}</span>
+          <span className="text-[12px] leading-[10px]">{parts[2]}</span>
+        </span>
+      ) : (
+        <span className="text-[11px] font-medium leading-tight">+ Date</span>
+      )}
+      {editable && (
+        <input
+          ref={ref} type="date" aria-label={`Installation date for #${item.projectNo}`} tabIndex={-1}
+          className="pointer-events-none absolute inset-0 opacity-0"
+          defaultValue={item.installDate ?? ''}
+          onClick={e => e.stopPropagation()}
+          onChange={e => saveInstall!(item, e.target.value || null)}
+        />
+      )}
+    </span>
   );
 }
 
@@ -871,7 +922,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   );
 }
 
-export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canSetStage = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
+export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canSetStage = false, canSetInstallDate = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
   /** /dashboard only: the "View as Gantt chart" toggle and, while it shows, its data. */
   gantt?: BoardGantt;
   /** 'dashboard' = Figma "General Manager" (767:13745) on /dashboard: General / Dashboard crumbs,
@@ -896,6 +947,8 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   canAssign?: boolean;
   /** Move a project to another stage by hand (board_stage_overrides): dashboard managers and PMs. */
   canSetStage?: boolean;
+  /** Set a card's installation date (writes T-Lines PM → Installation): who may edit that plan. */
+  canSetInstallDate?: boolean;
   /** Who may set a card's company in its popup: 'any' always, 'empty' only when it has none. */
   /** The viewer's id (task lists: an assignee may tick their own task done). */
   meId?: string | null;
@@ -956,7 +1009,17 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
     else if (h?.error || h?.skipped) toast.warning(`Not opened in the Trust System: ${h.error ?? h.skipped}`);
     router.refresh();
   }, [router]);
-  const moveCtx = React.useMemo(() => ({ canMove: canSetStage, dragging, setDragging, move: (i: BoardCardItem, to: string) => void move(i, to, dragging?.item === i ? dragging.from : undefined) }), [canSetStage, dragging, move]);
+  const saveInstall = React.useCallback(async (item: BoardCardItem, date: string | null) => {
+    const res = await fetch('/api/tlines-dashboard/install-date', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectNo: item.projectNo, date, name: item.title, site: item.subtitle, region: item.regionCode }),
+    }).catch(() => null);
+    const b = res ? await res.json().catch(() => null) : null;
+    if (!res?.ok) { toast.error(b?.error ?? 'Could not save the installation date'); return; }
+    toast.success(date ? `#${item.projectNo} installation: ${date.slice(5, 7)}/${date.slice(8, 10)}/${date.slice(0, 4)}${b?.created ? ' — added to the installation plan' : ''}` : `#${item.projectNo} installation date cleared`);
+    router.refresh();
+  }, [router]);
+  const moveCtx = React.useMemo(() => ({ canMove: canSetStage, canSetInstall: canSetInstallDate, saveInstall: (i: BoardCardItem, d: string | null) => void saveInstall(i, d), dragging, setDragging, move: (i: BoardCardItem, to: string) => void move(i, to, dragging?.item === i ? dragging.from : undefined) }), [canSetStage, canSetInstallDate, saveInstall, dragging, move]);
   const handleOpen: OpenCard = (item, section) => setOpen({ item, section });
   // The step filter offers the board's own steps, in board order.
   // Leads aren't a step here (the Clients / Leads picker shows them); Deal Closed sits where the
