@@ -45,6 +45,20 @@ export interface TrustBoardEntry {
 export const PAST_ORDERED = new Set(['ORDERED', 'BOOKS_IN_PROGRESS', 'HOLD_BOOKS', 'READY', 'READY_TO_RECEIVE', 'RECEIVED', 'SENT_TO_TLINES', 'PARTIAL_SENT', 'SENT']);
 export const HOLD = new Set(['HOLD_T', 'HOLD_PM']);
 
+/**
+ * A project is On Hold only when EVERY one of its types is on hold (all of that type's rows HOLD_T /
+ * HOLD_PM). One held type doesn't stop the project: it keeps its stage and dates, and the held
+ * type shows its own Hold status next to it.
+ */
+export function allTypesOnHold(items: readonly { type: string | null; status: string | null }[]): boolean {
+  const held = new Map<string, boolean>();
+  for (const i of items) {
+    const t = typeLabel(i.type) ?? i.type ?? '';
+    held.set(t, (held.get(t) ?? true) && !!i.status && HOLD.has(i.status));
+  }
+  return held.size > 0 && [...held.values()].every(Boolean);
+}
+
 export function typeLabel(type: string | null): string | null {
   if (!type) return null;
   return type.toLowerCase().replace(/(^|[\s_-])\w/g, s => s.toUpperCase()).replace(/_/g, ' ');
@@ -63,6 +77,10 @@ export function typeStatuses(p: TrustProject): string[] {
 }
 
 /** Per type, its rows' statuses as the Trust System writes them ("WAITING_PAYMENT") — the card's coloured chips. */
+/** One chip for the whole job: every Full Solution type is there and all of them share one status. */
+export const FULL_SOLUTION = 'Full Solution';
+const FULL_SOLUTION_TYPES = ['Shelving', 'Millwork', 'Ceiling', 'Image'];
+
 export function typeStatusChips(p: TrustProject): { type: string; statuses: string[] }[] {
   const byType = new Map<string, Set<string>>();
   for (const i of p.items ?? []) {
@@ -72,7 +90,12 @@ export function typeStatusChips(p: TrustProject): { type: string; statuses: stri
     if (!byType.has(t)) byType.set(t, new Set());
     byType.get(t)!.add(s);
   }
-  return [...byType].map(([type, ss]) => ({ type, statuses: [...ss] }));
+  const chips = [...byType].map(([type, ss]) => ({ type, statuses: [...ss] }));
+  // Shelving, Millwork, Ceiling and Image all in the same single status → "Full Solution · <status>".
+  const one = chips[0]?.statuses.length === 1 ? chips[0].statuses[0] : null;
+  const full = !!one && FULL_SOLUTION_TYPES.every(t => byType.has(t))
+    && chips.every(c => c.statuses.length === 1 && c.statuses[0] === one);
+  return full ? [{ type: FULL_SOLUTION, statuses: [one] }] : chips;
 }
 
 const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))];
@@ -81,7 +104,7 @@ const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string =
 export function classifyTrustProject(p: TrustProject, today: string): TrustBoardEntry {
   const items = p.items ?? [];
   const isShipped = (i: TrustItem) => !!i.containerNo?.trim() && !!i.containerDate && i.containerDate.slice(0, 10) <= today;
-  const onHold = items.some(i => !!i.status && HOLD.has(i.status));
+  const onHold = allTypesOnHold(items);
   const created = p.createdAt.slice(0, 10);
 
   const shipped = items.filter(isShipped);

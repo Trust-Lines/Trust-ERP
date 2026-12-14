@@ -1,7 +1,7 @@
 // The tabs of a dashboard card's popup (components/platform/dashboard/BoardItemView): one per
 // stage the project has reached, in pipeline order — Potential, Opportunity, Finalization,
 // PO + PF, Production, Shipping, Finance. Browser-safe, no I/O.
-import { HOLD, PAST_ORDERED, typeLabel, type TrustItem } from '@/lib/trust/board';
+import { HOLD, PAST_ORDERED, allTypesOnHold, typeLabel, type TrustItem } from '@/lib/trust/board';
 
 export type CardPhase = 'potential' | 'opportunity' | 'project';
 
@@ -195,12 +195,14 @@ function allTabs({ deals, project, trustItems, details, today }: {
   const rowsInProduction = rows.filter(r => !!r.status && r.status !== 'NOT_ORDERED');
   if (inProduction.length || rowsInProduction.length) {
     const src = items.length ? items : rows;
-    const held = src.some(i => !!i.status && HOLD.has(i.status));
+    // On Hold only when every type is held; otherwise the count, plus how many rows are held.
+    const held = allTypesOnHold(src);
+    const heldRows = src.filter(i => !!i.status && HOLD.has(i.status)).length;
     const ordered = src.filter(i => !!i.status && PAST_ORDERED.has(i.status)).length;
     tabs.push({
       key: 'production', phase: 'project', view: 'items', title: 'Production', sub: types(inProduction) ?? rowTypes(rowsInProduction), items,
       chip: held ? { label: 'On Hold', tone: 't7' }
-        : { label: `Ordered ${ordered}/${src.length}`, tone: ordered === src.length ? 't9' : 't2' },
+        : { label: `Ordered ${ordered}/${src.length}${heldRows ? ` · ${heldRows} on hold` : ''}`, tone: ordered === src.length ? 't9' : 't2' },
     });
   }
 
