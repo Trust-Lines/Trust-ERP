@@ -92,6 +92,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
 
   const today = React.useMemo(() => new Date().toISOString().slice(0, 10), []);
   const focusDone = React.useRef(false);
+  // Opened from a status chip: those rows' full details in a second pop-up on top.
+  const [rowDetail, setRowDetail] = React.useState(false);
   const tabs = React.useMemo(
     () => (data ? buildCardTabs({ deals: data.deals, project: data.project, trustItems: item.trustItems ?? null, details: data.details ?? null, today, allowed: data.allowed }) : []),
     [data, item.trustItems, today],
@@ -168,6 +170,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
     focusDone.current = true;
     const t = ['production', 'po_pf', 'shipping'].map(k => tabs.find(x => x.key === k)).find(Boolean);
     if (t) { setStep('after'); setSelected(t.key); }
+    setRowDetail(true);
   }, [focus, tabs]);
 
   const pick = (phase: CardPhase) => {
@@ -181,7 +184,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   return (
     // While a deal is open on top, Escape / clicks belong to that deal, not this panel.
     <ModalPanel
-      onOpenChange={o => { if (!o && !openDeal) onClose(); }}
+      onOpenChange={o => { if (!o && !openDeal && !rowDetail) onClose(); }}
       aria-label={item.title}
       layerClassName="z-[10000]"
       containerClassName="px-4 py-[3vh]"
@@ -351,6 +354,9 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
         </div>
         </>)}
       </div>
+      {rowDetail && focus && data?.details && (
+        <RowDetailModal focus={focus} rows={data.details.items} money={data.details.money} onClose={() => setRowDetail(false)} />
+      )}
       {openDeal && (
         <OpportunityQuickView opportunityId={openDeal.id} kind={openDeal.kind} assignees={assignees} canEdit={canEdit} onClose={() => setOpenDeal(null)} />
       )}
@@ -448,10 +454,63 @@ function ProjectDetail({ project, extra, money }: { project: CardProject | null;
 }
 
 /** PO + PF / Production / Shipping from our production rows, money cut to the viewer's level. */
+/** The rows a status chip points at (type + status), as in the Trust System / Excel. */
+const matchesFocus = (focus: CardFocus, r: CardItemDetail) => (typeLabel(r.type) ?? r.type).toLowerCase() === focus.type.toLowerCase()
+  && (r.status ?? '').toUpperCase().replace(/ /g, '_') === focus.status.toUpperCase().replace(/ /g, '_');
+
+/** Second pop-up over the card: every detail of those rows, money cut to the viewer's level. */
+function RowDetailModal({ focus, rows, money: level, onClose }: { focus: CardFocus; rows: CardItemDetail[]; money: MoneyLevel; onClose: () => void }) {
+  const hit = rows.filter(r => matchesFocus(focus, r));
+  const fields = (r: CardItemDetail): [string, React.ReactNode][] => ([
+    ['Order type', typeLabel(r.orderType)],
+    ['Status', <StatusPill key="s" status={r.status} />],
+    ['Note', r.note], ['Description', r.description],
+    ['Vendor', r.vendor], ['PF code', r.pfCode], ['PF signed', typeLabel(r.pfSign ?? null)], ['PO signed', typeLabel(r.poSign)],
+    ['Price notes', r.priceNotes],
+    ['STD', fmtDate(r.dates.std)], ['ETD', fmtDate(r.dates.etd)], ['RTD', fmtDate(r.dates.rtd)], ['RTR', fmtDate(r.dates.rtr)],
+    ['RDY', fmtDate(r.dates.rdy)], ['FTD', fmtDate(r.dates.ftd)], ['SND', fmtDate(r.dates.snd)],
+    ['Container', r.container?.no ? [r.container.no, fmtDate(r.container.departure)].filter(Boolean).join(' · ') : null],
+    ['PF $', r.pfUsd ? money(r.pfUsd, 'USD') : null], ['PF TL', r.pfTl ? money(r.pfTl, 'TL') : null],
+    ['PO / USD (type)', r.poGroupUsd ? money(r.poGroupUsd, 'USD') : null], ['Multiplier', r.multiplier ? `${r.multiplier}X` : null],
+    ['Invoice', [r.poUsd ? money(r.poUsd, 'USD') : null, r.invoiceNo, fmtDate(r.invoiceDate ?? null)].filter(Boolean).join(' · ') || null],
+    ['Paid $', r.paidUsd ? money(r.paidUsd, 'USD') : null], ['Paid TL', r.paidTl ? money(r.paidTl, 'TL') : null],
+    ['Remaining $', r.remainingUsd ? money(r.remainingUsd, 'USD') : null], ['Remaining TL', r.remainingTl ? money(r.remainingTl, 'TL') : null],
+    ['Payment rule', r.paymentRule],
+  ] as [string, React.ReactNode][]).filter(([, v]) => v !== null && v !== undefined && v !== '');
+  return (
+    <ModalPanel onOpenChange={o => { if (!o) onClose(); }} aria-label={`${focus.type} · ${focus.status}`} layerClassName="z-[10001]" containerClassName="px-4 py-[6vh]">
+      <div onClick={e => e.stopPropagation()} className="flex max-h-[85vh] w-[min(920px,94vw)] flex-col gap-4 overflow-hidden rounded-[11px] bg-ui-page-bg p-6 shadow-04">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h3 className={`m-0 flex items-center gap-2 text-[20px] font-semibold ${HEADING}`}>{focus.type} <StatusPill status={focus.status} /></h3>
+            <p className="m-0 text-[12px] text-ui-text-secondary">{hit.length} row{hit.length === 1 ? '' : 's'} · live from the Trust System{level === 'po' ? ' · prices: PO only' : level === 'pf' ? ' · prices: PF only' : ''}</p>
+          </div>
+          <button type="button" aria-label="Close" onClick={onClose} className={`-m-1 flex size-9 items-center justify-center rounded-[6px] hover:bg-ui-hover-bg ${HEADING}`}><X size={24} strokeWidth={1.5} aria-hidden /></button>
+        </div>
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+          {hit.length === 0 && <p className="m-0 text-[13px] text-ui-text-secondary">No rows with this status now.</p>}
+          {hit.map(r => (
+            <div key={r.id} className="rounded-[8px] border border-solid border-ui-divider bg-ui-surface p-4">
+              <p className={`m-0 mb-3 text-[14px] font-semibold ${HEADING}`}>{typeLabel(r.type) ?? r.type}{r.pfCode ? ` · ${r.pfCode}` : ''}</p>
+              <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3 lg:grid-cols-4">
+                {fields(r).map(([k, v]) => (
+                  <div key={k} className="flex min-w-0 flex-col">
+                    <dt className="text-[11px] text-ui-text-secondary">{k}</dt>
+                    <dd className="m-0 break-words text-[13px] text-ui-body">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </div>
+      </div>
+    </ModalPanel>
+  );
+}
+
 function RowsTable({ tab, rows, money, today, focus = null }: { tab: Extract<CardTab, { view: 'items' }>; rows: CardItemDetail[]; money: MoneyLevel; today: string; focus?: CardFocus | null }) {
   // Rows a status chip pointed at: highlighted, the first scrolled into view.
-  const isFocus = (r: CardItemDetail) => !!focus && (typeLabel(r.type) ?? r.type).toLowerCase() === focus.type.toLowerCase()
-    && (r.status ?? '').toUpperCase().replace(/ /g, '_') === focus.status.toUpperCase().replace(/ /g, '_');
+  const isFocus = (r: CardItemDetail) => !!focus && matchesFocus(focus, r);
   const firstFocus = React.useRef<HTMLTableRowElement>(null);
   React.useEffect(() => { firstFocus.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [focus]);
   const pf = money === 'all' || money === 'pf';
@@ -469,6 +528,12 @@ function RowsTable({ tab, rows, money, today, focus = null }: { tab: Extract<Car
         { label: 'PF signed', cell: (r: CardItemDetail) => typeLabel(r.pfSign ?? null) ?? '—' },
       ] : []),
       { label: 'PO signed', cell: r => typeLabel(r.poSign) ?? '—' },
+      ...(po && has('poGroupUsd') ? [
+        { label: 'PO / USD (type)', num: true, cell: (r: CardItemDetail) => (r.poGroupUsd ? money_(r.poGroupUsd, 'USD') : ''), total: (rs: CardItemDetail[]) => money_(rs.reduce((a, r) => a + (r.poGroupUsd ?? 0), 0), 'USD') },
+      ] : []),
+      ...(money === 'all' && has('multiplier') ? [
+        { label: 'Multiplier', num: true, cell: (r: CardItemDetail) => (r.multiplier ? `${r.multiplier}X` : ''), total: (rs: CardItemDetail[]) => { const po = rs.reduce((a, r) => a + (r.poGroupUsd ?? 0), 0); const pf = rs.reduce((a, r) => a + (r.pfUsd ?? 0), 0); return po && pf ? `${Math.round((po / pf) * 10) / 10}X` : ''; } },
+      ] : []),
       ...(pf && has('pfUsd') ? [
         { label: 'PF $', num: true, cell: (r: CardItemDetail) => money_(r.pfUsd, 'USD'), total: sumOf('pfUsd', 'USD') },
         { label: 'PF TL', num: true, cell: (r: CardItemDetail) => money_(r.pfTl, 'TL'), total: sumOf('pfTl', 'TL') },
