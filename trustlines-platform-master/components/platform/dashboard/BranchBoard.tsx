@@ -208,6 +208,11 @@ function PeopleBox({ label, name, color }: { label: string; name: string; color:
   );
 }
 
+/** "Columbia,1332 Broad River Rd ,SC" → "Columbia, 1332 Broad River Rd, SC" (City, Address, State as written, tidied). */
+function siteLine(raw: string): string {
+  return raw.split(',').map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean).join(', ');
+}
+
 function Card({ item, section, onOpen }: {
   item: BoardCardItem; section: BoardSection; onOpen: OpenCard;
 }) {
@@ -243,7 +248,9 @@ function Card({ item, section, onOpen }: {
           </span>
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-[16px] font-bold leading-[1.1]">{item.title}</span>
-            {item.category && <span className="truncate text-[10px] font-medium leading-normal">{item.category}</span>}
+            {/* The project itself: City, Address, State — readable, right under the client. */}
+            {item.subtitle && <span className="truncate text-[13px] font-semibold leading-[1.3]" title={siteLine(item.subtitle)}>{siteLine(item.subtitle)}</span>}
+            {item.category && <span className="truncate text-[12px] font-medium leading-normal">{item.category}</span>}
           </span>
         </span>
         {/* Put here by a PM (board_stage_overrides), not worked out by the board. */}
@@ -275,12 +282,7 @@ function Card({ item, section, onOpen }: {
             {item.teamName && <PeopleBox label="Team" name={item.teamName} color={fg} />}
           </span>
         )}
-        {(item.subtitle || item.note) && (
-          <span className="min-w-0">
-            {item.subtitle && <span className="block truncate text-[10px] leading-normal">{item.subtitle}</span>}
-            {item.note && <span className="block text-[10px] font-bold leading-normal">{item.note}</span>}
-          </span>
-        )}
+        {item.note && <span className="block min-w-0 text-[10px] font-bold leading-normal">{item.note}</span>}
       </span>
       {(item.onHold || date) && (
         <span className="flex w-16 shrink-0 items-center justify-center rounded-[4px] bg-ui-surface-elevated px-1.5 py-px">
