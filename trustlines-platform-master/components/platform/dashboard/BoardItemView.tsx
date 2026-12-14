@@ -230,7 +230,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
                   </span>
                 )}
                 <h2 className={`m-0 truncate text-[28px] font-semibold leading-[1.35] ${HEADING}`}>{item.title}</h2>
-                {item.onHold && <Chip tone="t0" icon={Pause}>On Hold</Chip>}
+                {item.onHold && <span title={item.holdReason ?? undefined}><Chip tone="t0" icon={Pause}>On Hold</Chip></span>}
               </div>
               {item.category && <p className={`m-0 text-[14px] font-medium leading-[1.35] ${HEADING}`}>{item.category}</p>}
             </div>
@@ -263,6 +263,14 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
                 <span className="text-[12px] text-ui-text-secondary">from {item.source}</span>
               ) : null}
             </div>
+            {/* On Hold is not a board stage: it comes from the card's source (the Sales deal's own Stage,
+                the Trust System types, the installation plan), so it is changed there, not here. */}
+            {item.onHold && (
+              <p className="m-0 flex items-start gap-1.5 text-[12px] leading-[1.4]" style={{ color: 'var(--board-hold-fg)' }}>
+                <Pause size={12} aria-hidden className="mt-0.5 shrink-0" />
+                <span><b>On Hold</b> isn’t a board stage. {item.holdReason ?? 'It comes from where this card’s data comes from.'}</span>
+              </p>
+            )}
             <div className="flex items-center gap-2 text-[13px] text-ui-body">
               <span className="font-medium text-ui-text-secondary">Company:</span>
               {canSetCompany ? (

@@ -324,6 +324,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       pmName: null, pmLabel: '',
       assign: assignFor('trust', p.id, e.stage, `#${p.projectNo}`, p.projectNo),
       onHold: e.onHold,
+      holdReason: e.onHold ? 'Every type of this project is on hold in the Trust System (HOLD_T / HOLD_PM). It moves again when a type is released there.' : null,
       dateISO: e.dateISO,
       dateLabel: fmtDate(e.dateISO),
       href: '',
@@ -468,6 +469,9 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         pmLabel: o.ownerIsSales ? 'Sales Owner' : 'Marketing Owner',
         assign: assignFor(o.kind, o.id, 'opportunity', o.projectNo ? `#${o.projectNo}` : o.site, o.projectNo),
         onHold: o.stage === 'on_hold',
+        holdReason: o.stage === 'on_hold'
+          ? `The Sales deal’s own Stage is On Hold${o.stageLabel ? ` (ClickUp status: ${o.stageLabel})` : ''}. Change it on the deal: open the card → ${o.kind === 'potential' ? 'Potential → Open potential' : 'Opportunity → Open opportunity'} → Stage.`
+          : null,
         dateISO: becameOpportunityDate,
         dateLabel: fmtDate(becameOpportunityDate),
         href: quickViewLink(o.kind, o.id),
@@ -496,6 +500,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         // Which of our companies (Store Maker / Premium / Design Build): set on the project, else its code.
         company: p.service_line && SERVICE_LINE_VALUES.includes(p.service_line) ? p.service_line : serviceLineFromCode(p.code),
         onHold: heldProjects.has(p.id),
+        holdReason: heldProjects.has(p.id) ? 'Its production rows are on hold (PO hold on the project page).' : null,
         category: categoryLabel(p.categories),
         pmName: p.tlines_pm_id ? pmNames.get(p.tlines_pm_id) ?? null : null,
         tlinesPmId: p.tlines_pm_id,
@@ -534,6 +539,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         // in the other stage, else the project number's.
         assign: assignFor('trust', i.id, i.status === 'Completed' ? 'completed' : 'installation', `#${label}`, no),
         onHold: i.status === 'On Hold',
+        holdReason: i.status === 'On Hold' ? 'The installation plan marks this install On Hold — change it on the Installations page.' : null,
         dateISO: date,
         dateLabel: fmtDate(date),
         href: '',
