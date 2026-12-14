@@ -471,7 +471,7 @@ function RowDetailModal({ focus, rows, money: level, onClose }: { focus: CardFoc
     ['RDY', fmtDate(r.dates.rdy)], ['FTD', fmtDate(r.dates.ftd)], ['SND', fmtDate(r.dates.snd)],
     ['Container', r.container?.no ? [r.container.no, fmtDate(r.container.departure)].filter(Boolean).join(' · ') : null],
     ['PF $', r.pfUsd ? money(r.pfUsd, 'USD') : null], ['PF TL', r.pfTl ? money(r.pfTl, 'TL') : null],
-    ['PO / USD (type)', r.poGroupUsd ? money(r.poGroupUsd, 'USD') : null], ['Multiplier', r.multiplier ? `${r.multiplier}X` : null],
+    ['PO / USD (type)', r.poGroupUsd ? money(r.poGroupUsd, 'USD') : null], ['Multiplier', r.multiplier ? `${r.multiplier}X` : null], ['Margin $ (type)', r.typeMarginUsd != null ? money(r.typeMarginUsd, 'USD') : null],
     ['Invoice', [r.poUsd ? money(r.poUsd, 'USD') : null, r.invoiceNo, fmtDate(r.invoiceDate ?? null)].filter(Boolean).join(' · ') || null],
     ['Paid $', r.paidUsd ? money(r.paidUsd, 'USD') : null], ['Paid TL', r.paidTl ? money(r.paidTl, 'TL') : null],
     ['Remaining $', r.remainingUsd ? money(r.remainingUsd, 'USD') : null], ['Remaining TL', r.remainingTl ? money(r.remainingTl, 'TL') : null],
@@ -531,6 +531,9 @@ function RowsTable({ tab, rows, money, today, focus = null }: { tab: Extract<Car
       ...(po && has('poGroupUsd') ? [
         { label: 'PO / USD (type)', num: true, cell: (r: CardItemDetail) => (r.poGroupUsd ? money_(r.poGroupUsd, 'USD') : ''), total: (rs: CardItemDetail[]) => money_(rs.reduce((a, r) => a + (r.poGroupUsd ?? 0), 0), 'USD') },
       ] : []),
+      ...(money === 'all' && has('typeMarginUsd') ? [
+        { label: 'Margin $ (type)', num: true, cell: (r: CardItemDetail) => (r.typeMarginUsd != null ? money_(r.typeMarginUsd, 'USD') : ''), total: (rs: CardItemDetail[]) => money_(rs.reduce((a, r) => a + (r.typeMarginUsd ?? 0), 0), 'USD') },
+      ] : []),
       ...(money === 'all' && has('multiplier') ? [
         { label: 'Multiplier', num: true, cell: (r: CardItemDetail) => (r.multiplier ? `${r.multiplier}X` : ''), total: (rs: CardItemDetail[]) => { const po = rs.reduce((a, r) => a + (r.poGroupUsd ?? 0), 0); const pf = rs.reduce((a, r) => a + (r.pfUsd ?? 0), 0); return po && pf ? `${Math.round((po / pf) * 10) / 10}X` : ''; } },
       ] : []),
@@ -569,10 +572,16 @@ function RowsTable({ tab, rows, money, today, focus = null }: { tab: Extract<Car
       { label: 'SND', cell: r => fmtDate(r.dates.snd) ?? '—' },
       { label: 'Container', cell: r => (r.container?.no ? [r.container.no, fmtDate(r.container.departure)].filter(Boolean).join(' · ') : '—') },
       ...(rows.some(r => r.dates.target) ? [{ label: 'Target', cell: (r: CardItemDetail) => fmtDate(r.dates.target) ?? '—' }] : []),
-      ...(money === 'all' && has('remainingUsd') ? [
-        { label: 'Paid $', num: true, cell: (r: CardItemDetail) => money_(r.paidUsd, 'USD'), total: sumOf('paidUsd', 'USD') },
-        { label: 'Remaining $', num: true, cell: (r: CardItemDetail) => money_(r.remainingUsd, 'USD'), total: sumOf('remainingUsd', 'USD') },
-        { label: 'Remaining TL', num: true, cell: (r: CardItemDetail) => money_(r.remainingTl, 'TL'), total: sumOf('remainingTl', 'TL') },
+      ...(money === 'all' ? [
+        ...(has('poGroupUsd') ? [{ label: 'PO / USD (type)', num: true, cell: (r: CardItemDetail) => (r.poGroupUsd ? money_(r.poGroupUsd, 'USD') : ''), total: (rs: CardItemDetail[]) => money_(rs.reduce((a, r) => a + (r.poGroupUsd ?? 0), 0), 'USD') }] : []),
+        ...(has('pfUsd') ? [{ label: 'PF $', num: true, cell: (r: CardItemDetail) => money_(r.pfUsd, 'USD'), total: sumOf('pfUsd', 'USD') }] : []),
+        ...(has('multiplier') ? [{ label: 'Multiplier', num: true, cell: (r: CardItemDetail) => (r.multiplier ? `${r.multiplier}X` : ''), total: (rs: CardItemDetail[]) => { const po = rs.reduce((a, r) => a + (r.poGroupUsd ?? 0), 0); const pfs = rs.reduce((a, r) => a + (r.pfUsd ?? 0), 0); return po && pfs ? `${Math.round((po / pfs) * 10) / 10}X` : ''; } }] : []),
+        ...(has('typeMarginUsd') ? [{ label: 'Margin $ (type)', num: true, cell: (r: CardItemDetail) => (r.typeMarginUsd != null ? money_(r.typeMarginUsd, 'USD') : ''), total: (rs: CardItemDetail[]) => money_(rs.reduce((a, r) => a + (r.typeMarginUsd ?? 0), 0), 'USD') }] : []),
+        ...(has('remainingUsd') ? [
+          { label: 'Paid $', num: true, cell: (r: CardItemDetail) => money_(r.paidUsd, 'USD'), total: sumOf('paidUsd', 'USD') },
+          { label: 'Remaining $', num: true, cell: (r: CardItemDetail) => money_(r.remainingUsd, 'USD'), total: sumOf('remainingUsd', 'USD') },
+          { label: 'Remaining TL', num: true, cell: (r: CardItemDetail) => money_(r.remainingTl, 'TL'), total: sumOf('remainingTl', 'TL') },
+        ] : []),
       ] : []),
     ] : [
       { label: 'Container', cell: r => r.container?.no || '—' },
@@ -675,6 +684,7 @@ function FinanceDetail({ finance: f }: { finance: CardMoney }) {
         <Section title="Result">
           <Fields rows={[
             ['Margin (PO − PF − expenses, USD)', f.marginUsd != null ? money_(f.marginUsd, 'USD') : null],
+            ['PO and PF from', f.source === 'trust' ? 'Trust System (live)' : f.source === 'app' ? 'Our PO documents' : null],
             ['Margin %', f.marginUsd != null && f.poUsd ? `${Math.round((f.marginUsd / f.poUsd) * 1000) / 10}%` : null],
             ['TL costs (not in the margin yet)', (f.pfTl || 0) + (f.expensesTl || 0) ? money_((f.pfTl || 0) + (f.expensesTl || 0), 'TL') : null],
             ['Margin target', f.marginTarget != null ? `${f.marginTarget}%` : null],

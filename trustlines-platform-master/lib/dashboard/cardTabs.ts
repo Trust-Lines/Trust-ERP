@@ -75,6 +75,8 @@ export interface CardItemDetail {
   poGroupUsd?: number;
   /** General manager only: the type's multiplier, PO ÷ PF (as the Excel's MULTIPLIER) — first row only. */
   multiplier?: number;
+  /** General manager only: the type's margin, PO − PF (USD) — first row only. */
+  typeMarginUsd?: number;
   /** PF side: the row's price notes / price list (Trust System). */
   priceNotes?: string | null;
 }
@@ -103,6 +105,8 @@ export interface CardMoney {
   supplierInvoices?: ByCur; supplierPayments?: ByCur; supplierBalance?: ByCur; trustExpenses?: ByCur;
   poUsd?: number; poDocs?: CardPoDoc[]; invoicedUsd?: number; invoicedTl?: number; paidUsd?: number; paidTl?: number;
   dealValue?: number | null; currency?: string | null; marginTarget?: number | null; marginUsd?: number | null;
+  /** Where PO and PF came from: the Trust System (live) or our own records. */
+  source?: 'trust' | 'app';
 }
 
 export interface CardDetails { money: MoneyLevel; extra: CardProjectExtra | null; items: CardItemDetail[]; installs: CardInstall[]; finance: CardMoney | null }
