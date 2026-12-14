@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { loadTrustRowsByNumber } from '@/lib/trust/items';
 import { requireUser } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getRolePermissions } from '@/lib/permissions/server';
@@ -98,7 +99,10 @@ export async function GET(req: Request) {
     ];
   }
 
-  const details = await loadCardDetails(admin, { projectId: project?.id ?? null, no, level, financeTab: allowed.includes('finance') });
+  // The Production table reads the Trust System live (dates, statuses, containers); our own rows when it can't.
+  const trustRows = allowed.includes('production') || allowed.includes('po_pf') || allowed.includes('shipping')
+    ? await loadTrustRowsByNumber(no ?? null) : null;
+  const details = await loadCardDetails(admin, { projectId: project?.id ?? null, no, level, financeTab: allowed.includes('finance'), trustRows });
   if (!allowed.includes('installation')) details.installs = [];
   if (!allowed.includes('finance')) details.finance = null;
 
