@@ -50,6 +50,8 @@ export interface BoardCardItem {
   /** T-Lines PM of a card without "Assign to" (installation, delivered project). */
   tlinesPmId?: string | null;
   onHold: boolean;
+  /** Why the card says On Hold and where to change it (shown on hover and in the pop-up). */
+  holdReason?: string | null;
   // Raw yyyy-mm-dd (project: est. delivery, falling back to closed-deal date; opportunity: the
   // date it became an opportunity — ClickUp's own creation date, reliably set, unlike the
   // often-blank expected_close_date) — kept separate from dateLabel so the date filter can
@@ -316,7 +318,7 @@ function Card({ item, section, onOpen }: {
       {(item.onHold || date) && (
         <span className="flex w-16 shrink-0 items-center justify-center rounded-[4px] bg-ui-surface-elevated px-1.5 py-px">
           {item.onHold ? (
-            <span className="flex items-center gap-0.5 text-[10px] font-medium leading-normal" style={{ color: 'var(--board-hold-fg)' }}>
+            <span className="flex items-center gap-0.5 text-[10px] font-medium leading-normal" style={{ color: 'var(--board-hold-fg)' }} title={item.holdReason ?? undefined}>
               <Pause size={10} aria-hidden /> On Hold
             </span>
           ) : date && (
