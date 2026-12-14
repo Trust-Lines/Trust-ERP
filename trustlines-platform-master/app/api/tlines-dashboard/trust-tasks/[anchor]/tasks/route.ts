@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 //   POST { title, assignee_id?, due_date? } → { task } 'assign' for anyone (the assignee is
 //        notified); everyone else only for themselves (boardTaskAccess)
 export async function GET(req: Request, { params }: { params: Promise<{ anchor: string }> }) {
-  const { user, role, admin, canManage, deny } = await requireTlinesDashboard();
+  const { user, role, admin, canManage, deny } = await requireTlinesDashboard('page.dashboard');
   if (deny) return deny;
   const anchor = parseAnchor((await params).anchor);
   const side = parseSide(req);
@@ -33,7 +33,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ anchor: 
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ anchor: string }> }) {
-  const { user, role, admin, canManage, deny } = await requireTlinesDashboard();
+  const { user, role, admin, canManage, deny } = await requireTlinesDashboard('page.dashboard');
   if (deny) return deny;
   const access = await boardTaskAccess(admin, user.id, role, canManage);
   const anchor = parseAnchor((await params).anchor);

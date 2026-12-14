@@ -14,7 +14,7 @@ const ROLES = ['trust_pm', 'tlines_pm'];
 // is stored under the plain stage (so every assignment made before there were two stays the
 // Trust PM), the T-Lines PM under "<stage>:tlines_pm" — no schema change needed.
 export async function PUT(req: Request) {
-  const { user, admin, canManage, deny } = await requireTlinesDashboard();
+  const { user, admin, canManage, deny } = await requireTlinesDashboard('page.dashboard');
   if (deny) return deny;
   if (!canManage) return NextResponse.json({ error: 'You can’t assign dashboard cards' }, { status: 403 });
 

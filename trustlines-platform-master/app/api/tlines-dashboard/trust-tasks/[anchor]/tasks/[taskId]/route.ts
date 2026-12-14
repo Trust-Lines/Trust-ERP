@@ -10,7 +10,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 interface Row { title: string; status: string; assignee_id: string | null; due_date: string | null; side: TaskSide; created_by: string | null }
 
 async function load(params: Promise<{ anchor: string; taskId: string }>) {
-  const auth = await requireTlinesDashboard();
+  const auth = await requireTlinesDashboard('page.dashboard');
   if (auth.deny) return { deny: auth.deny } as const;
   const p = await params;
   const anchor = parseAnchor(p.anchor);
