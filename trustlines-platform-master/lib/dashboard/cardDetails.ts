@@ -170,7 +170,36 @@ export async function loadCardDetails(admin: any, p: {
     }
   }
 
+  // The general manager: PO and PF from the Trust System (live, as in the Excel) when it has the
+  // project — our PO documents / production rows are often missing or behind. Margin = PO − PF −
+  // production expenses (USD). Also when we have no project record of our own.
+  if (level === 'all' && p.trustRows?.length) {
+    const t = trustTotals(p.trustRows);
+    const base: CardMoney = finance ?? { level };
+    const po = poUsd || t.poUsd;
+    const pfUsd = t.pfUsd || base.pfUsd || 0;
+    const expenses = base.expensesUsd ?? 0;
+    finance = {
+      ...base, level, poUsd: po, pfUsd, pfTl: t.pfTl || base.pfTl,
+      paidUsd: t.paidUsd, paidTl: t.paidTl,
+      marginUsd: po ? Math.round((po - pfUsd - expenses) * 100) / 100 : null,
+      source: poUsd ? 'app' : 'trust',
+      ...(finance ? {} : { dealValue: proj?.deal_value ?? null, currency: proj?.currency ?? null, marginTarget: proj?.margin_target_pct ?? null }),
+    };
+  }
+
   return { money: level, extra, items, installs, finance };
+}
+
+/** A project's totals from its Trust System rows: PO once per type (merged cell), PF / paid summed. */
+export function trustTotals(rows: TrustRow[]) {
+  const seen = new Set<string>();
+  let poUsd = 0;
+  for (const r of rows) { const t = (r.type ?? '').toUpperCase(); if (!seen.has(t)) { seen.add(t); poUsd += num(r.poUsd); } }
+  return {
+    poUsd, pfUsd: rows.reduce((a, r) => a + num(r.pfUsd), 0), pfTl: rows.reduce((a, r) => a + num(r.pfTl), 0),
+    paidUsd: rows.reduce((a, r) => a + num(r.paidUsd1) + num(r.paidUsd2), 0), paidTl: rows.reduce((a, r) => a + num(r.paidTl1) + num(r.paidTl2), 0),
+  };
 }
 
 /** A Trust System row as a Production table row — money cut to the viewer's level like ours. */
@@ -214,6 +243,7 @@ function withTypeTotals(raw: TrustRow[], items: CardItemDetail[], level: MoneyLe
     if (level === 'all' && po) {
       const pf = raw.filter(r => (r.type ?? '').toUpperCase() === t).reduce((a, r) => a + num(r.pfUsd), 0);
       if (pf > 0) out.multiplier = Math.round((po / pf) * 10) / 10;
+      out.typeMarginUsd = Math.round((po - pf) * 100) / 100;
     }
     return out;
   });
