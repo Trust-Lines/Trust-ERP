@@ -329,7 +329,7 @@ function InstallTile({ item }: { item: BoardCardItem }) {
       role={editable ? 'button' : undefined} tabIndex={editable ? 0 : undefined}
       onClick={open} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } }}
       title={editable ? 'Installation date — click to change (also changes T-Lines PM → Installation)' : 'Installation date (T-Lines PM → Installation)'}
-      className={`relative z-10 flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-[4px] bg-ui-surface-elevated px-1.5 py-1 ${editable ? 'cursor-pointer hover:brightness-95' : ''}`}
+      className={`relative flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-[4px] bg-ui-surface-elevated px-1.5 py-1 ${editable ? 'cursor-pointer hover:brightness-95' : ''}`}
     >
       <span className="text-[8px] font-semibold uppercase leading-none tracking-[0.5px] opacity-70">Install</span>
       {parts ? (
