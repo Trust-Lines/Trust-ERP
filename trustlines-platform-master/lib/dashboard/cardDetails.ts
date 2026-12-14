@@ -10,6 +10,7 @@
 // draft. Margin = PO − PF − production expenses, in USD only; TL amounts are shown apart and stay
 // out of it until accounting turns them into dollars.
 import { loadProjectFinance } from '@/lib/finance/projectTotals';
+import type { TrustRow } from '@/lib/trust/items';
 import { projectNumber } from '@/lib/keyClients/match';
 import { NO_PF_ROLES } from '@/lib/production/access';
 import { SALES_DELIVER_ROLES } from '@/lib/sales/roles';
@@ -37,6 +38,8 @@ export async function loadCardDetails(admin: any, p: {
   level: MoneyLevel;
   /** The Finance tab is on for this role (Roles page). */
   financeTab: boolean;
+  /** The project's rows from the Trust System (lib/trust/items) — when given, the Production table shows these. */
+  trustRows?: TrustRow[] | null;
 }): Promise<CardDetails> {
   const { projectId, no, level } = p;
   const seesPf = level === 'all' || level === 'pf';
@@ -90,7 +93,7 @@ export async function loadCardDetails(admin: any, p: {
   const containerById = new Map(((containers ?? []) as any[]).map(c => [c.id, c]));
   const containerOf = new Map(links.map(l => [l.production_item_id, containerById.get(l.container_id)]));
 
-  const items: CardItemDetail[] = rows.map(r => {
+  const items: CardItemDetail[] = p.trustRows?.length ? p.trustRows.map(r => trustItem(r, level, seesPf, seesPo, pfMoney)) : rows.map(r => {
     const c = containerOf.get(r.id);
     const d: CardItemDetail = {
       id: r.id, type: r.type, source: r.source, orderType: r.order_type, status: r.status,
@@ -165,6 +168,25 @@ export async function loadCardDetails(admin: any, p: {
   }
 
   return { money: level, extra, items, installs, finance };
+}
+
+/** A Trust System row as a Production table row — money cut to the viewer's level like ours. */
+function trustItem(r: TrustRow, level: MoneyLevel, seesPf: boolean, seesPo: boolean, pfMoney: boolean): CardItemDetail {
+  const day = (v: string | null) => (v ? v.slice(0, 10) : null);
+  const type = (r.type ?? '').toLowerCase().replace(/(^|[\s/-])\w/g, m => m.toUpperCase());
+  const d: CardItemDetail = {
+    id: r.id, type, source: 'trust', orderType: r.orderType ?? null, status: r.status ?? null,
+    note: r.statusNote ?? null, description: r.description ?? null, poSign: r.poSignStatus ?? null,
+    dates: { std: day(r.std), etd: day(r.etd), rtd: day(r.rtd), rtr: day(r.rtr), rdy: day(r.rdy), ftd: day(r.ftd), snd: day(r.snd), target: null },
+    container: r.containerNo ? { no: r.containerNo, status: null, carrier: null, vessel: null, departure: day(r.containerDate), eta: null, arrival: null, destination: null } : null,
+  };
+  if (seesPf) {
+    Object.assign(d, { vendor: r.vendor?.name ?? null, pfCode: r.pfCode ?? null, pfSign: r.pfSignStatus ?? null });
+    if (pfMoney) Object.assign(d, { pfUsd: num(r.pfUsd), pfTl: num(r.pfTl) });
+  }
+  if (seesPo) Object.assign(d, { poUsd: num(r.poUsd ?? r.invoice), poTl: num(r.invoiceTl), invoiceNo: r.invoiceNumber ?? null, invoiceDate: day(r.invoiceDate) });
+  if (level === 'all') Object.assign(d, { paidUsd: num(r.paidUsd1) + num(r.paidUsd2), paidTl: num(r.paidTl1) + num(r.paidTl2) });
+  return d;
 }
 
 /** The sum a PO document prints (lib/pdf/PurchaseOrderPdf): quantity × unit price over every item. */

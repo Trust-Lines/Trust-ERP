@@ -516,7 +516,7 @@ function RowsTable({ tab, rows, money, today }: { tab: Extract<CardTab, { view: 
         </table>
       </div>
       <p className="m-0 text-[12px] text-ui-text-secondary">
-        From the production board.{money === 'po' ? ' Prices: PO only.' : money === 'pf' ? ' Prices: PF only.' : ''}
+        {rows.some(i => i.source === 'trust') ? 'Live from the Trust System.' : 'From the production board.'}{money === 'po' ? ' Prices: PO only.' : money === 'pf' ? ' Prices: PF only.' : ''}
       </p>
     </Panel>
   );
