@@ -61,6 +61,14 @@ export default async function TeamPage() {
     profiles = profiles.map(p => ({ ...p, sees_all_projects: seeAll.has(p.id as string) }));
   }
 
+  // dashboard_only (migration 168) — same: a missing column just means nobody is flagged.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const dashRes = await (adm as any).from('profiles').select('id').eq('dashboard_only', true);
+  if (!dashRes.error && dashRes.data) {
+    const dashOnly = new Set((dashRes.data as { id: string }[]).map(p => p.id));
+    profiles = profiles.map(p => ({ ...p, dashboard_only: dashOnly.has(p.id as string) }));
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const metaRes = await (adm as any).from('profiles')
     .select('id, company_side, office, department, skills, manager_id, region_ids, service_line_ids');

@@ -1,3 +1,4 @@
+import { DASHBOARD_ONLY_KEY, DASHBOARD_PAGE_KEY } from './dashboardOnly';
 import { SALES_HANDOFF_ROLES, SALES_INTAKE_ROLES, SALES_TEAM_ADMIN_ROLES } from '@/lib/sales/roles';
 import { TLINES_DASHBOARD_ROLES } from '@/lib/keyClients/roles';
 import { PROJECT_FINANCE_READ_ROLES } from '@/lib/finance/projectTotals';
@@ -278,6 +279,8 @@ export type PermMap = Record<string, boolean>;
 
 export function permCan(perms: PermMap | null | undefined, key: string): boolean {
   if (!perms) return false;
+  // Dashboard-only people (migration 168): no page but the Dashboard, whatever the role allows.
+  if (perms[DASHBOARD_ONLY_KEY] === true && key.startsWith('page.')) return key === DASHBOARD_PAGE_KEY;
   return perms.all === true || perms[key] === true;
 }
 
@@ -358,6 +361,7 @@ export const PERM_DEFAULT_ON = new Set(['page.my_workspace', 'page.it_requests',
 
 /** Whether `role` (with its effective permission map) may open the page behind `key`. */
 export function pageAllowed(role: string | null | undefined, perms: PermMap | null | undefined, key: string): boolean {
+  if (perms?.[DASHBOARD_ONLY_KEY] === true) return key === DASHBOARD_PAGE_KEY;   // migration 168
   if (role === 'general_manager') return true;   // full system-wide authority
   if (!perms) return false;
   if (perms.all === true) return true;

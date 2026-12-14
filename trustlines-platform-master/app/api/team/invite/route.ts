@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveRequestUser } from '@/lib/permissions/requestUser';
 import { logAudit } from '@/lib/audit/log';
+import { DASHBOARD_ONLY_EXEMPT } from '@/lib/permissions/dashboardOnly';
 import { isOffice, defaultCompanySideForRole, defaultDepartmentForRole } from '@/lib/profile/metadata';
 import { appBaseUrl } from '@/lib/env/appUrl';
 import type { UserRole } from '@/types/database';
@@ -27,6 +28,7 @@ export async function POST(req: NextRequest) {
     is_pm_supervisor?: boolean;
     sales_region_id?: string | null;
     office?: string | null;
+    dashboard_only?: boolean;
   };
 
   const { email, full_name, role, pm_client_id, is_pm_supervisor, sales_region_id, office } = body;
@@ -66,6 +68,18 @@ export async function POST(req: NextRequest) {
     if (error && !/column|schema cache/i.test(error.message ?? '')) console.error('[invite] org metadata:', error.message);
   }
 
+  // "Dashboard only" (migration 168): the new person sees nothing but the Dashboard. Never on
+  // the full-authority roles.
+  async function applyDashboardOnly(profileId: string): Promise<string | null> {
+    if (body.dashboard_only !== true || DASHBOARD_ONLY_EXEMPT.includes(role)) return null;
+    const { error } = await admin.from('profiles').update({ dashboard_only: true }).eq('id', profileId);
+    if (!error) return null;
+    console.error('[invite] dashboard_only:', error.message);
+    return /column|schema cache/i.test(error.message ?? '')
+      ? 'Run migration 168_profiles_dashboard_only.sql in Supabase, then tick "Dashboard only" on this person again (Team → Edit).'
+      : 'Could not set "Dashboard only" — tick it again in Team → Edit.';
+  }
+
   async function applyPmScope(profileId: string) {
     if (role !== 'tlines_pm') return;
     const { error } = await admin.from('profiles')
@@ -101,10 +115,11 @@ export async function POST(req: NextRequest) {
       await applyPmScope(newUserId);
       await applySalesScope(newUserId);
       await applyOrgMetadata(newUserId);
-      await logAudit({ actorId: userId, action: 'team.invited', resource: `profile:${newUserId}`, newValue: { email, role, office: office ?? null, emailSent: false } });
+      const dashWarning = await applyDashboardOnly(newUserId);
+      await logAudit({ actorId: userId, action: 'team.invited', resource: `profile:${newUserId}`, newValue: { email, role, dashboard_only: body.dashboard_only === true, office: office ?? null, emailSent: false } });
       return NextResponse.json({
         success: true, userId: newUserId, full_name, office: office?.trim() || null,
-        emailSent: false, emailError: inviteError.message,
+        emailSent: false, emailError: inviteError.message, dashWarning,
       });
     }
 
@@ -113,11 +128,12 @@ export async function POST(req: NextRequest) {
     await applyPmScope(newUserId);
     await applySalesScope(newUserId);
     await applyOrgMetadata(newUserId);
+    const dashWarning = await applyDashboardOnly(newUserId);
 
     const { error: resetErr } = await admin.auth.resetPasswordForEmail(email, { redirectTo });
     console.log('[invite] existing user — reset email sent:', resetErr ? resetErr.message : 'OK');
-    await logAudit({ actorId: userId, action: 'team.invited', resource: `profile:${newUserId}`, newValue: { email, role, office: office ?? null, alreadyExisted: true } });
-    return NextResponse.json({ success: true, userId: newUserId, alreadyExisted: true });
+    await logAudit({ actorId: userId, action: 'team.invited', resource: `profile:${newUserId}`, newValue: { email, role, dashboard_only: body.dashboard_only === true, office: office ?? null, alreadyExisted: true } });
+    return NextResponse.json({ success: true, userId: newUserId, alreadyExisted: true, dashWarning });
   }
 
   newUserId = inviteData.user?.id ?? '';
@@ -127,7 +143,8 @@ export async function POST(req: NextRequest) {
   await applyPmScope(newUserId);
   await applySalesScope(newUserId);
   await applyOrgMetadata(newUserId);
+  const dashWarning = await applyDashboardOnly(newUserId);
 
-  await logAudit({ actorId: userId, action: 'team.invited', resource: `profile:${newUserId}`, newValue: { email, role, office: office ?? null } });
-  return NextResponse.json({ success: true, userId: newUserId, full_name, office: office?.trim() || null });
+  await logAudit({ actorId: userId, action: 'team.invited', resource: `profile:${newUserId}`, newValue: { email, role, dashboard_only: body.dashboard_only === true, office: office ?? null } });
+  return NextResponse.json({ success: true, userId: newUserId, full_name, office: office?.trim() || null, dashWarning });
 }
