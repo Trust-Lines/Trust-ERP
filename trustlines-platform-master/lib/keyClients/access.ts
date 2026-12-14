@@ -12,7 +12,12 @@ import { KEY_CLIENT_ADMIN_ROLES } from './roles';
  * API guard for the TLines dashboard data: the page.tlines_dashboard switch (Roles & Permissions).
  * `canManage` = may edit the key client list.
  */
-export async function requireTlinesDashboard(): Promise<
+/**
+ * `page`: which page's switch lets the person in — the TLines dashboard page by default; the board's
+ * card actions (tasks, stage moves, PM assignment) pass 'page.dashboard', the board itself, so every
+ * T-Lines PM who works the board can use them (each route still limits what they may change).
+ */
+export async function requireTlinesDashboard(page = 'page.tlines_dashboard'): Promise<
   | { user: User; role: string; admin: any; canManage: boolean; deny: null }
   | { user: null; role: null; admin: null; canManage: false; deny: NextResponse }
 > {
@@ -22,7 +27,7 @@ export async function requireTlinesDashboard(): Promise<
   const { data } = await admin.from('profiles').select('role').eq('id', user.id).single();
   const role = (data as { role?: string } | null)?.role ?? null;
   const perms = await getRolePermissions(admin, role);
-  if (!role || !pageAllowed(role, perms, 'page.tlines_dashboard')) {
+  if (!role || !pageAllowed(role, perms, page)) {
     return { user: null, role: null, admin: null, canManage: false, deny: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
   }
   return { user, role, admin, canManage: perms.all === true || KEY_CLIENT_ADMIN_ROLES.includes(role), deny: null };

@@ -15,7 +15,7 @@ import { HANDOVER_STAGES, handOverToTrust, type HandoverResult } from '@/lib/boa
 const PM_ROLES = ['tlines_pm', 'trustlines_pm', 'project_manager'];
 
 export async function PUT(req: Request) {
-  const { user, role, admin, canManage, deny } = await requireTlinesDashboard();
+  const { user, role, admin, canManage, deny } = await requireTlinesDashboard('page.dashboard');
   if (deny) return deny;
   const anyProject = canManage || (await seesAllProjects(user.id));
   if (!anyProject && !PM_ROLES.includes(role)) return NextResponse.json({ error: 'You can’t change dashboard stages' }, { status: 403 });
