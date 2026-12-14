@@ -1,6 +1,7 @@
 'use client';
 
 import { MultiFilter } from '@/components/platform/production/MultiFilter';
+import { StatusPill, statusText } from './StatusPill';
 import { BOARD_STAGE_LABEL, type StageOverride } from '@/lib/board/stageOverride';
 import * as React from 'react';
 import Link from 'next/link';
@@ -60,6 +61,8 @@ export interface BoardCardItem {
   note?: string | null;
   /** Status chips: the deal's stage, or each Trust type's production status. */
   statuses?: string[];
+  /** Trust cards: per type, the rows' statuses as written in the Trust System — coloured like the Excel. */
+  statusChips?: { type: string; statuses: string[] }[];
   /** The card's two people for the stage it's in (board_assignees, per stage): the Trust PM
    *  (userId) and the T-Lines PM (tlinesUserId). */
   assign?: { kind: string; stage: string; label: string; userId: string | null; tlinesUserId?: string | null };
@@ -266,7 +269,26 @@ function Card({ item, section, onOpen }: {
             PM set
           </span>
         )}
-        {item.statuses && item.statuses.length > 0 && (
+        {item.statusChips && item.statusChips.length > 0 ? (
+          // Per type, each status in the Excel colours; a status opens the card on those rows.
+          <span className="flex flex-wrap gap-1">
+            {item.statusChips.map(g => (
+              <span key={g.type} className="inline-flex h-5 items-center gap-1 rounded-full py-0.5 pl-2 pr-0.5 text-[10px] font-semibold leading-none" style={{ background: fg, color: tint }}>
+                {g.type}
+                {g.statuses.map(st => (
+                  <button
+                    key={st} type="button" title={`Open ${g.type} · ${statusText(st)} rows`}
+                    onClick={e => { e.stopPropagation(); onOpen(item, section, { type: g.type, status: st }); }}
+                    onKeyDown={e => e.stopPropagation()}
+                    className="cursor-pointer rounded-full border-0 bg-transparent p-0 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-ui-focus-ring"
+                  >
+                    <StatusPill status={st} small />
+                  </button>
+                ))}
+              </span>
+            ))}
+          </span>
+        ) : item.statuses && item.statuses.length > 0 && (
           <span className="flex flex-wrap gap-1">
             {item.statuses.map(s => (
               <span key={s} className="inline-flex h-4 items-center rounded-full px-1.5 text-[10px] font-semibold leading-none"
@@ -354,7 +376,9 @@ function InstallTile({ item }: { item: BoardCardItem }) {
   );
 }
 
-type OpenCard = (item: BoardCardItem, section: BoardSection) => void;
+/** Open a card on given rows: a type and one of its statuses (from a status chip). */
+export type CardFocus = { type: string; status: string };
+type OpenCard = (item: BoardCardItem, section: BoardSection, focus?: CardFocus) => void;
 
 // Figma stage block (node 818:12765): a dashed outline in the stage tone around a tinted stage
 // bar (dot, uppercase label, count, chevron that opens / closes the stage) and its cards.
@@ -964,7 +988,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   assignees: { id: string; full_name: string }[];
   canEdit: boolean;
 }) {
-  const [open, setOpen] = React.useState<{ item: BoardCardItem; section: BoardSection } | null>(null);
+  const [open, setOpen] = React.useState<{ item: BoardCardItem; section: BoardSection; focus?: CardFocus } | null>(null);
   const [assigned, setAssigned] = React.useState<Record<string, string | null>>({});
   const assignOptions = React.useMemo(() => users.map(u => ({ value: u.id, label: u.full_name })), [users]);
   const pmOptions = React.useMemo(() => users.filter(u => u.role === 'tlines_pm').map(u => ({ value: u.id, label: u.full_name })), [users]);
@@ -1020,7 +1044,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
     router.refresh();
   }, [router]);
   const moveCtx = React.useMemo(() => ({ canMove: canSetStage, canSetInstall: canSetInstallDate, saveInstall: (i: BoardCardItem, d: string | null) => void saveInstall(i, d), dragging, setDragging, move: (i: BoardCardItem, to: string) => void move(i, to, dragging?.item === i ? dragging.from : undefined) }), [canSetStage, canSetInstallDate, saveInstall, dragging, move]);
-  const handleOpen: OpenCard = (item, section) => setOpen({ item, section });
+  const handleOpen: OpenCard = (item, section, focus) => setOpen({ item, section, focus });
   // The step filter offers the board's own steps, in board order.
   // Leads aren't a step here (the Clients / Leads picker shows them); Deal Closed sits where the
   // deal closes, after Clients Opportunity.
@@ -1060,7 +1084,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
       ) : (
         <Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} />
       )}
-      {open && <BoardItemView item={open.item} section={open.section} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
+      {open && <BoardItemView item={open.item} section={open.section} focus={open.focus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
         staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canAssign} canSetStage={canSetStage} onClose={() => setOpen(null)} />}
     </AssignContext.Provider>
     </MoveContext.Provider>

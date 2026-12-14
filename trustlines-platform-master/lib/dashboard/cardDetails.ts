@@ -113,7 +113,10 @@ export async function loadCardDetails(admin: any, p: {
       if (pfMoney) Object.assign(d, { pfUsd: num(r.pf_usd), pfTl: num(r.pf_tl), expensesUsd: num(r.expenses_usd), expensesTl: num(r.expenses_tl) });
     }
     if (seesPo) Object.assign(d, { poUsd: num(r.invoice), poTl: num(r.invoice_tl), invoiceNo: r.invoice_number ?? null, invoiceDate: r.invoice_date ?? null });
-    if (level === 'all') Object.assign(d, { paidUsd: num(r.paid_usd1) + num(r.paid_usd2), paidTl: num(r.paid_tl1) + num(r.paid_tl2) });
+    if (level === 'all') {
+      const paidUsd = num(r.paid_usd1) + num(r.paid_usd2), paidTl = num(r.paid_tl1) + num(r.paid_tl2);
+      Object.assign(d, { paidUsd, paidTl, remainingUsd: Math.max(0, num(r.pf_usd) - paidUsd), remainingTl: Math.max(0, num(r.pf_tl) - paidTl) });
+    }
     return d;
   });
 
@@ -185,7 +188,10 @@ function trustItem(r: TrustRow, level: MoneyLevel, seesPf: boolean, seesPo: bool
     if (pfMoney) Object.assign(d, { pfUsd: num(r.pfUsd), pfTl: num(r.pfTl) });
   }
   if (seesPo) Object.assign(d, { poUsd: num(r.poUsd ?? r.invoice), poTl: num(r.invoiceTl), invoiceNo: r.invoiceNumber ?? null, invoiceDate: day(r.invoiceDate) });
-  if (level === 'all') Object.assign(d, { paidUsd: num(r.paidUsd1) + num(r.paidUsd2), paidTl: num(r.paidTl1) + num(r.paidTl2) });
+  if (level === 'all') {
+    const paidUsd = num(r.paidUsd1) + num(r.paidUsd2), paidTl = num(r.paidTl1) + num(r.paidTl2);
+    Object.assign(d, { paidUsd, paidTl, remainingUsd: Math.max(0, num(r.pfUsd) - paidUsd), remainingTl: Math.max(0, num(r.pfTl) - paidTl), paymentRule: (r as any).paymentRule ?? null });
+  }
   return d;
 }
 

@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import { StatusPill } from './StatusPill';
+import type { CardFocus } from './BranchBoard';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -50,7 +52,7 @@ const notYet = () => toast.info('Not connected yet');
 
 interface CardData { project: CardProject | null; deals: CardDeal[]; details: CardDetails | null; allowed: string[]; prospectId?: string | null }
 
-export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, onClose }: {
+export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, focus = null, onClose }: {
   item: BoardCardItem;
   section: BoardSection;
   /** Set the card's company here: 'any' always, 'empty' only while it has none. */
@@ -67,6 +69,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   canEditTrustTasks?: boolean;
   /** Stage → move the project to another board stage by hand (the API checks it too). */
   canSetStage?: boolean;
+  /** Opened from a status chip: show the table with these rows, highlighted. */
+  focus?: CardFocus | null;
   onClose: () => void;
 }) {
   const [data, setData] = React.useState<CardData | null>(null);
@@ -87,6 +91,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   }, [item]);
 
   const today = React.useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const focusDone = React.useRef(false);
   const tabs = React.useMemo(
     () => (data ? buildCardTabs({ deals: data.deals, project: data.project, trustItems: item.trustItems ?? null, details: data.details ?? null, today, allowed: data.allowed }) : []),
     [data, item.trustItems, today],
@@ -156,6 +161,14 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   // so every card of the project shares them; a card without one keeps its own lists.
   const cardNo = item.projectNo ?? projectNumber(item.badgeTop);
   const boardTasksApi = `/api/tlines-dashboard/trust-tasks/${cardNo ? `no-${cardNo}` : `${item.kind}-${item.id}`}`;
+
+  // Opened from a status chip: the After Closed step, on the Production table (else PO + PF / Shipping).
+  React.useEffect(() => {
+    if (!focus || focusDone.current || !tabs.length) return;
+    focusDone.current = true;
+    const t = ['production', 'po_pf', 'shipping'].map(k => tabs.find(x => x.key === k)).find(Boolean);
+    if (t) { setStep('after'); setSelected(t.key); }
+  }, [focus, tabs]);
 
   const pick = (phase: CardPhase) => {
     const t = phase === 'project' ? tabs.find(x => x.phase === 'project') : tabs.filter(x => x.phase === phase).at(-1);
@@ -332,7 +345,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
           </div>
           <div role="tabpanel" className="min-w-0 flex-1 overflow-y-auto rounded-[8px] border border-solid border-ui-divider bg-ui-surface p-6">
             {error ? <p className="m-0 text-[13px] font-medium" style={{ color: 'var(--status-t10-fg)' }}>{error}</p>
-              : active ? <Detail tab={active} project={data?.project ?? null} details={data?.details ?? null} today={today} onOpenDeal={setOpenDeal} />
+              : active ? <Detail tab={active} project={data?.project ?? null} details={data?.details ?? null} today={today} onOpenDeal={setOpenDeal} focus={focus} />
               : data && <EmptyState size="sm" icon={<CircleDashed />} title="No stages yet" description="Its Potential, Opportunity and project stages show up here as it moves along." />}
           </div>
         </div>
@@ -362,8 +375,8 @@ function Chip({ tone, icon, children }: { tone: ChipTone; icon?: LucideIcon; chi
   );
 }
 
-function Detail({ tab, project, details, today, onOpenDeal }: {
-  tab: CardTab; project: CardProject | null; details: CardDetails | null; today: string; onOpenDeal: (d: CardDeal) => void;
+function Detail({ tab, project, details, today, onOpenDeal, focus = null }: {
+  tab: CardTab; project: CardProject | null; details: CardDetails | null; today: string; onOpenDeal: (d: CardDeal) => void; focus?: CardFocus | null;
 }) {
   if (tab.view === 'deal') {
     const d = tab.deal;
@@ -381,7 +394,7 @@ function Detail({ tab, project, details, today, onOpenDeal }: {
   if (tab.view === 'installation') return <InstallDetail installs={tab.installs} />;
   if (tab.view === 'items') {
     return details?.items.length
-      ? <RowsTable tab={tab} rows={details.items} money={details.money} today={today} />
+      ? <RowsTable tab={tab} rows={details.items} money={details.money} today={today} focus={focus} />
       : <ItemsTable tab={tab} today={today} />;
   }
   return <FinanceDetail finance={tab.finance} />;
@@ -435,12 +448,17 @@ function ProjectDetail({ project, extra, money }: { project: CardProject | null;
 }
 
 /** PO + PF / Production / Shipping from our production rows, money cut to the viewer's level. */
-function RowsTable({ tab, rows, money, today }: { tab: Extract<CardTab, { view: 'items' }>; rows: CardItemDetail[]; money: MoneyLevel; today: string }) {
+function RowsTable({ tab, rows, money, today, focus = null }: { tab: Extract<CardTab, { view: 'items' }>; rows: CardItemDetail[]; money: MoneyLevel; today: string; focus?: CardFocus | null }) {
+  // Rows a status chip pointed at: highlighted, the first scrolled into view.
+  const isFocus = (r: CardItemDetail) => !!focus && (typeLabel(r.type) ?? r.type).toLowerCase() === focus.type.toLowerCase()
+    && (r.status ?? '').toUpperCase().replace(/ /g, '_') === focus.status.toUpperCase().replace(/ /g, '_');
+  const firstFocus = React.useRef<HTMLTableRowElement>(null);
+  React.useEffect(() => { firstFocus.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [focus]);
   const pf = money === 'all' || money === 'pf';
   const po = money === 'all' || money === 'po';
   const has = (k: keyof CardItemDetail) => rows.some(r => r[k] !== undefined);
   type Col = { label: string; cell: (r: CardItemDetail) => React.ReactNode; num?: boolean; total?: (rs: CardItemDetail[]) => string };
-  const sumOf = (k: 'pfUsd' | 'pfTl' | 'poUsd' | 'poTl' | 'expensesUsd' | 'paidUsd', cur: string) =>
+  const sumOf = (k: 'pfUsd' | 'pfTl' | 'poUsd' | 'poTl' | 'expensesUsd' | 'paidUsd' | 'remainingUsd' | 'remainingTl', cur: string) =>
     (rs: CardItemDetail[]) => money_(rs.reduce((a, r) => a + (r[k] ?? 0), 0), cur);
   const cols: Col[] =
     tab.key === 'po_pf' ? [
@@ -462,16 +480,35 @@ function RowsTable({ tab, rows, money, today }: { tab: Extract<CardTab, { view: 
       ] : []),
       ...(money === 'all' ? [
         { label: 'Paid $', num: true, cell: (r: CardItemDetail) => money_(r.paidUsd, 'USD'), total: sumOf('paidUsd', 'USD') },
+        ...(has('remainingUsd') ? [
+          { label: 'Remaining $', num: true, cell: (r: CardItemDetail) => money_(r.remainingUsd, 'USD'), total: sumOf('remainingUsd', 'USD') },
+          { label: 'Remaining TL', num: true, cell: (r: CardItemDetail) => money_(r.remainingTl, 'TL'), total: sumOf('remainingTl', 'TL') },
+        ] : []),
       ] : []),
     ] : tab.key === 'production' ? [
-      { label: 'Status', cell: r => typeLabel(r.status) ?? '—' },
+      // As the Trust System / Excel rows: status in its colours, every date, the container — and for
+      // the general manager what is still to pay (PF side: never shown to the T-Lines side).
+      { label: 'Order type', cell: r => typeLabel(r.orderType) ?? '—' },
+      ...(pf ? [
+        { label: 'Vendor', cell: (r: CardItemDetail) => r.vendor || '—' },
+        { label: 'PF code', cell: (r: CardItemDetail) => r.pfCode || '—' },
+      ] : []),
+      { label: 'Status', cell: r => <StatusPill status={r.status} /> },
       { label: 'Note', cell: r => r.note || '—' },
       { label: 'STD', cell: r => fmtDate(r.dates.std) ?? '—' },
       { label: 'ETD', cell: r => fmtDate(r.dates.etd) ?? '—' },
       { label: 'RTD', cell: r => fmtDate(r.dates.rtd) ?? '—' },
+      { label: 'RTR', cell: r => fmtDate(r.dates.rtr) ?? '—' },
       { label: 'RDY', cell: r => fmtDate(r.dates.rdy) ?? '—' },
       { label: 'FTD', cell: r => fmtDate(r.dates.ftd) ?? '—' },
-      { label: 'Target', cell: r => fmtDate(r.dates.target) ?? '—' },
+      { label: 'SND', cell: r => fmtDate(r.dates.snd) ?? '—' },
+      { label: 'Container', cell: r => (r.container?.no ? [r.container.no, fmtDate(r.container.departure)].filter(Boolean).join(' · ') : '—') },
+      ...(rows.some(r => r.dates.target) ? [{ label: 'Target', cell: (r: CardItemDetail) => fmtDate(r.dates.target) ?? '—' }] : []),
+      ...(money === 'all' && has('remainingUsd') ? [
+        { label: 'Paid $', num: true, cell: (r: CardItemDetail) => money_(r.paidUsd, 'USD'), total: sumOf('paidUsd', 'USD') },
+        { label: 'Remaining $', num: true, cell: (r: CardItemDetail) => money_(r.remainingUsd, 'USD'), total: sumOf('remainingUsd', 'USD') },
+        { label: 'Remaining TL', num: true, cell: (r: CardItemDetail) => money_(r.remainingTl, 'TL'), total: sumOf('remainingTl', 'TL') },
+      ] : []),
     ] : [
       { label: 'Container', cell: r => r.container?.no || '—' },
       { label: 'Status', cell: r => typeLabel(r.container?.status ?? null) ?? '—' },
@@ -494,8 +531,11 @@ function RowsTable({ tab, rows, money, today }: { tab: Extract<CardTab, { view: 
             </tr>
           </thead>
           <tbody>
-            {shown.map(r => (
-              <tr key={r.id} className="border-b border-solid border-ui-divider align-top text-ui-body last:border-b-0">
+            {shown.map((r, i) => {
+              const hot = isFocus(r);
+              const first = hot && shown.findIndex(isFocus) === i;
+              return (
+              <tr key={r.id} ref={first ? firstFocus : undefined} className={`border-b border-solid border-ui-divider align-top text-ui-body last:border-b-0 ${hot ? 'bg-[var(--status-t7-bg)] outline-2 -outline-offset-2 outline-[var(--status-t7-fg)]' : ''}`}>
                 <td className="px-4 py-2.5">
                   <span className="font-semibold">{typeLabel(r.type) ?? r.type}</span>
                   {r.source && r.source !== 'project' && <span className="ml-1.5 text-[11px] text-ui-text-secondary">({typeLabel(r.source)})</span>}
@@ -503,7 +543,8 @@ function RowsTable({ tab, rows, money, today }: { tab: Extract<CardTab, { view: 
                 </td>
                 {cols.map(c => <td key={c.label} className={`px-4 py-2.5 ${c.num ? 'whitespace-nowrap text-right tabular-nums' : ''}`}>{c.cell(r)}</td>)}
               </tr>
-            ))}
+              );
+            })}
           </tbody>
           {totals && (
             <tfoot>
