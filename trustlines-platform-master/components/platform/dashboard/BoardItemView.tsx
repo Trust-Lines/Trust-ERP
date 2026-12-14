@@ -22,7 +22,7 @@ import {
   buildCardTabs, isShipped, type CardDeal, type CardDetails, type CardInstall, type CardItemDetail, type CardMoney, type CardPhase,
   type CardProject, type CardProjectExtra, type CardTab, type ChipTone, type MoneyLevel,
 } from '@/lib/dashboard/cardTabs';
-import { typeLabel, type TrustItem } from '@/lib/trust/board';
+import { typeLabel, FULL_SOLUTION, type TrustItem } from '@/lib/trust/board';
 import { STAGE_LABELS } from '@/lib/workflow/machine';
 import type { ProjectStage } from '@/types/database';
 import type { BoardCardItem, BoardSection } from './BranchBoard';
@@ -458,7 +458,8 @@ function ProjectDetail({ project, extra, money }: { project: CardProject | null;
 
 /** PO + PF / Production / Shipping from our production rows, money cut to the viewer's level. */
 /** The rows a status chip points at (type + status), as in the Trust System / Excel. */
-const matchesFocus = (focus: CardFocus, r: CardItemDetail) => (typeLabel(r.type) ?? r.type).toLowerCase() === focus.type.toLowerCase()
+// A "Full Solution" chip stands for every type: match on the status alone.
+const matchesFocus = (focus: CardFocus, r: CardItemDetail) => (focus.type === FULL_SOLUTION || (typeLabel(r.type) ?? r.type).toLowerCase() === focus.type.toLowerCase())
   && (r.status ?? '').toUpperCase().replace(/ /g, '_') === focus.status.toUpperCase().replace(/ /g, '_');
 
 /** Second pop-up over the card: every detail of those rows, money cut to the viewer's level. */
