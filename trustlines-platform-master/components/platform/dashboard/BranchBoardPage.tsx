@@ -16,7 +16,7 @@ import { buildMatcher, nameTokens, projectNumber } from '@/lib/keyClients/match'
 import { quickViewLink } from '@/lib/marketing/quickViewLink';
 import { KEY_CLIENT_ADMIN_ROLES } from '@/lib/keyClients/roles';
 import { NO_PF_ROLES } from '@/lib/production/access';
-import { classifyTrustProject, loadTrustProjects, typeLabel, typeStatuses, type TrustItem, type TrustStage } from '@/lib/trust/board';
+import { classifyTrustProject, loadTrustProjects, typeLabel, typeStatuses, typeStatusChips, type TrustItem, type TrustStage } from '@/lib/trust/board';
 import { BranchBoard, type BoardColumn, type BoardSection, type BoardCardItem, type BoardGantt } from '@/components/platform/dashboard/BranchBoard';
 import type { DashboardGanttData } from '@/components/platform/dashboard/DashboardGantt';
 import { loadGanttStageData } from '@/lib/installations/ganttData';
@@ -329,6 +329,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       // The Technical note lists PF codes: never for tlines_pm.
       note: noPf ? null : e.note,
       statuses: typeStatuses(p),
+      statusChips: typeStatusChips(p),
       projectNo: p.projectNo,
       trustItems: cardItems(p.items),
       closedISO: closedByNo.get(projectNumber(p.projectNo) ?? '') ?? null,

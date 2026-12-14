@@ -62,6 +62,19 @@ export function typeStatuses(p: TrustProject): string[] {
   return [...byType].map(([t, ss]) => `${t} · ${[...ss].join(', ')}`);
 }
 
+/** Per type, its rows' statuses as the Trust System writes them ("WAITING_PAYMENT") — the card's coloured chips. */
+export function typeStatusChips(p: TrustProject): { type: string; statuses: string[] }[] {
+  const byType = new Map<string, Set<string>>();
+  for (const i of p.items ?? []) {
+    const t = typeLabel(i.type);
+    const s = (i.status ?? '').trim().toUpperCase();
+    if (!t || !s) continue;
+    if (!byType.has(t)) byType.set(t, new Set());
+    byType.get(t)!.add(s);
+  }
+  return [...byType].map(([type, ss]) => ({ type, statuses: [...ss] }));
+}
+
 const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))];
 
 /** Section, card note and date for one Trust project. `today` is yyyy-mm-dd. */

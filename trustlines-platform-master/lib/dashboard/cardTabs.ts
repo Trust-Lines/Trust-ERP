@@ -67,6 +67,10 @@ export interface CardItemDetail {
   poUsd?: number; poTl?: number; invoiceNo?: string | null; invoiceDate?: string | null;
   // general manager
   paidUsd?: number; paidTl?: number;
+  /** General manager only: PF still to pay (PF − paid). */
+  remainingUsd?: number; remainingTl?: number;
+  /** The row's payment rule (Trust System), PF side. */
+  paymentRule?: string | null;
 }
 
 export interface CardProjectExtra {
