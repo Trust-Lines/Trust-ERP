@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { canEditInstallations } from '@/lib/installations/access';
 import { applyStageOverrides, loadStageOverrides } from '@/lib/board/stageOverride';
 import { LiveRefresh } from '@/components/platform/shared/LiveRefresh';
 import { createClient } from '@/lib/supabase/server';
@@ -392,7 +393,9 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     pm_name: string | null; status: string | null; blockers: string | null;
   };
   let installRows: InstallRow[] = [];
-  const mayOpenInstallations = pageAllowed(userRole, await getRolePermissions(admin, userRole), 'page.installation');
+  const rolePerms = await getRolePermissions(admin, userRole);
+  const mayOpenInstallations = pageAllowed(userRole, rolePerms, 'page.installation');
+  const maySetInstallDate = mayOpenInstallations && canEditInstallations(userRole, rolePerms);
   if (regionCodes.length > 0 && mayOpenInstallations) {
     const { data, error } = await admin.from('installations')
       .select('id, project_no, project_name, branch, city_state, planned_start, planned_finish, team, scope, pm_name, status, blockers')
@@ -615,7 +618,15 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       } });
     }
   }
-  const placedColumns = applyStageOverrides(allColumns, overrides, extra);
+  const placed = applyStageOverrides(allColumns, overrides, extra);
+  // Every card's installation date: the installation plan's planned start for its number (the first
+  // row not completed) — the same date T-Lines PM → Installation shows.
+  const installDateByNo = new Map<string, string | null>();
+  for (const i of [...installRows].sort((a, b) => Number(a.status === 'Completed') - Number(b.status === 'Completed') || String(a.planned_start ?? '9').localeCompare(String(b.planned_start ?? '9')))) {
+    const no = projectNumber(String(i.project_no ?? '').replace(/^#+\s*/, ''));
+    if (no && !installDateByNo.has(no)) installDateByNo.set(no, i.planned_start);
+  }
+  const placedColumns = placed.map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, items: s.items.map(it => (it.projectNo ? { ...it, installDate: installDateByNo.get(it.projectNo) ?? null, regionCode: c.regionCode } : it)) })) }));
   const columns = !ownOnly ? placedColumns : placedColumns.map(c => ({
     ...c,
     sections: c.sections.map(s => ({ ...s, items: s.items.filter(i => (i.assign?.tlinesUserId ?? i.tlinesPmId ?? null) === user.id) })),
@@ -761,6 +772,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       meId={user.id}
       canAssign={KEY_CLIENT_ADMIN_ROLES.includes(userRole)}
       canSetStage={KEY_CLIENT_ADMIN_ROLES.includes(userRole) || ['tlines_pm', 'trustlines_pm', 'project_manager'].includes(userRole)}
+      canSetInstallDate={maySetInstallDate}
       // A server element passed as a prop into a client component is checked like a list child in
       // dev (React 19 / Next 16) — the key only silences that false "unique key" warning.
       top={isDashboard
