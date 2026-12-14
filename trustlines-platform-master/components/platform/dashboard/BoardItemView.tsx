@@ -93,7 +93,9 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   const today = React.useMemo(() => new Date().toISOString().slice(0, 10), []);
   const focusDone = React.useRef(false);
   // Opened from a status chip: those rows' full details in a second pop-up on top.
-  const [rowDetail, setRowDetail] = React.useState(false);
+  // and any row of the tables opens its own details the same way (onlyId).
+  const [rowDetail, setRowDetail] = React.useState<{ focus: CardFocus; onlyId?: string } | null>(null);
+  const openRow = React.useCallback((r: CardItemDetail) => setRowDetail({ focus: { type: typeLabel(r.type) ?? r.type, status: r.status ?? '' }, onlyId: r.id }), []);
   const tabs = React.useMemo(
     () => (data ? buildCardTabs({ deals: data.deals, project: data.project, trustItems: item.trustItems ?? null, details: data.details ?? null, today, allowed: data.allowed }) : []),
     [data, item.trustItems, today],
@@ -170,7 +172,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
     focusDone.current = true;
     const t = ['production', 'po_pf', 'shipping'].map(k => tabs.find(x => x.key === k)).find(Boolean);
     if (t) { setStep('after'); setSelected(t.key); }
-    setRowDetail(true);
+    setRowDetail({ focus });
   }, [focus, tabs]);
 
   const pick = (phase: CardPhase) => {
@@ -348,14 +350,14 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
           </div>
           <div role="tabpanel" className="min-w-0 flex-1 overflow-y-auto rounded-[8px] border border-solid border-ui-divider bg-ui-surface p-6">
             {error ? <p className="m-0 text-[13px] font-medium" style={{ color: 'var(--status-t10-fg)' }}>{error}</p>
-              : active ? <Detail tab={active} project={data?.project ?? null} details={data?.details ?? null} today={today} onOpenDeal={setOpenDeal} focus={focus} />
+              : active ? <Detail tab={active} project={data?.project ?? null} details={data?.details ?? null} today={today} onOpenDeal={setOpenDeal} focus={focus} onOpenRow={openRow} />
               : data && <EmptyState size="sm" icon={<CircleDashed />} title="No stages yet" description="Its Potential, Opportunity and project stages show up here as it moves along." />}
           </div>
         </div>
         </>)}
       </div>
-      {rowDetail && focus && data?.details && (
-        <RowDetailModal focus={focus} rows={data.details.items} money={data.details.money} onClose={() => setRowDetail(false)} />
+      {rowDetail && data?.details && (
+        <RowDetailModal focus={rowDetail.focus} onlyId={rowDetail.onlyId} rows={data.details.items} money={data.details.money} onClose={() => setRowDetail(null)} />
       )}
       {openDeal && (
         <OpportunityQuickView opportunityId={openDeal.id} kind={openDeal.kind} assignees={assignees} canEdit={canEdit} onClose={() => setOpenDeal(null)} />
@@ -381,8 +383,9 @@ function Chip({ tone, icon, children }: { tone: ChipTone; icon?: LucideIcon; chi
   );
 }
 
-function Detail({ tab, project, details, today, onOpenDeal, focus = null }: {
+function Detail({ tab, project, details, today, onOpenDeal, focus = null, onOpenRow }: {
   tab: CardTab; project: CardProject | null; details: CardDetails | null; today: string; onOpenDeal: (d: CardDeal) => void; focus?: CardFocus | null;
+  onOpenRow?: (r: CardItemDetail) => void;
 }) {
   if (tab.view === 'deal') {
     const d = tab.deal;
@@ -400,7 +403,7 @@ function Detail({ tab, project, details, today, onOpenDeal, focus = null }: {
   if (tab.view === 'installation') return <InstallDetail installs={tab.installs} />;
   if (tab.view === 'items') {
     return details?.items.length
-      ? <RowsTable tab={tab} rows={details.items} money={details.money} today={today} focus={focus} />
+      ? <RowsTable tab={tab} rows={details.items} money={details.money} today={today} focus={focus} onOpenRow={onOpenRow} />
       : <ItemsTable tab={tab} today={today} />;
   }
   return <FinanceDetail finance={tab.finance} />;
@@ -459,8 +462,8 @@ const matchesFocus = (focus: CardFocus, r: CardItemDetail) => (typeLabel(r.type)
   && (r.status ?? '').toUpperCase().replace(/ /g, '_') === focus.status.toUpperCase().replace(/ /g, '_');
 
 /** Second pop-up over the card: every detail of those rows, money cut to the viewer's level. */
-function RowDetailModal({ focus, rows, money: level, onClose }: { focus: CardFocus; rows: CardItemDetail[]; money: MoneyLevel; onClose: () => void }) {
-  const hit = rows.filter(r => matchesFocus(focus, r));
+function RowDetailModal({ focus, onlyId, rows, money: level, onClose }: { focus: CardFocus; onlyId?: string; rows: CardItemDetail[]; money: MoneyLevel; onClose: () => void }) {
+  const hit = onlyId ? rows.filter(r => r.id === onlyId) : rows.filter(r => matchesFocus(focus, r));
   const fields = (r: CardItemDetail): [string, React.ReactNode][] => ([
     ['Order type', typeLabel(r.orderType)],
     ['Status', <StatusPill key="s" status={r.status} />],
@@ -508,7 +511,7 @@ function RowDetailModal({ focus, rows, money: level, onClose }: { focus: CardFoc
   );
 }
 
-function RowsTable({ tab, rows, money, today, focus = null }: { tab: Extract<CardTab, { view: 'items' }>; rows: CardItemDetail[]; money: MoneyLevel; today: string; focus?: CardFocus | null }) {
+function RowsTable({ tab, rows, money, today, focus = null, onOpenRow }: { tab: Extract<CardTab, { view: 'items' }>; rows: CardItemDetail[]; money: MoneyLevel; today: string; focus?: CardFocus | null; onOpenRow?: (r: CardItemDetail) => void }) {
   // Rows a status chip pointed at: highlighted, the first scrolled into view.
   const isFocus = (r: CardItemDetail) => !!focus && matchesFocus(focus, r);
   const firstFocus = React.useRef<HTMLTableRowElement>(null);
@@ -609,7 +612,13 @@ function RowsTable({ tab, rows, money, today, focus = null }: { tab: Extract<Car
               const hot = isFocus(r);
               const first = hot && shown.findIndex(isFocus) === i;
               return (
-              <tr key={r.id} ref={first ? firstFocus : undefined} className={`border-b border-solid border-ui-divider align-top text-ui-body last:border-b-0 ${hot ? 'bg-[var(--status-t7-bg)] outline-2 -outline-offset-2 outline-[var(--status-t7-fg)]' : ''}`}>
+              <tr
+                key={r.id} ref={first ? firstFocus : undefined}
+                tabIndex={onOpenRow ? 0 : undefined} title={onOpenRow ? 'Open this row' : undefined}
+                onClick={onOpenRow ? () => onOpenRow(r) : undefined}
+                onKeyDown={onOpenRow ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenRow(r); } } : undefined}
+                className={`border-b border-solid border-ui-divider align-top text-ui-body last:border-b-0 ${onOpenRow ? 'cursor-pointer hover:bg-ui-hover-bg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-focus-ring' : ''} ${hot ? 'bg-[var(--status-t7-bg)] outline-2 -outline-offset-2 outline-[var(--status-t7-fg)]' : ''}`}
+              >
                 <td className="px-4 py-2.5">
                   <span className="font-semibold">{typeLabel(r.type) ?? r.type}</span>
                   {r.source && r.source !== 'project' && <span className="ml-1.5 text-[11px] text-ui-text-secondary">({typeLabel(r.source)})</span>}
