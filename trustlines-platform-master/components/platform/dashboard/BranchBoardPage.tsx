@@ -85,8 +85,6 @@ const OPPORTUNITY_EDIT_ROLES = [...SALES_HANDOFF_ROLES, ...MARKETING_ROLES];
 const boardTone = (k: string) => ({ accent: `var(--board-${k}-fg)`, bg: `var(--board-${k}-bg)`, solid: `var(--board-${k}-fg)` });
 const SECTION_DEFS = [
   { key: 'opportunity',   label: 'Clients Opportunity',    ...boardTone('opportunity') },
-  // Everyone else's open deals (not a key client) — hidden until the board's Leads button.
-  { key: 'leads',         label: 'Leads',                  ...boardTone('opportunity') },
   { key: 'finalization',  label: 'Finalization',           ...boardTone('finalization') },
   { key: 'technical',     label: 'Technical / PO + PF',    ...boardTone('technical') },
   { key: 'to_production', label: 'To Production',          ...boardTone('to-production') },
@@ -194,12 +192,10 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // they're signed; everything else waits until it's a project.
   const loadClientOpps = async (): Promise<ClientOpportunityRow[]> => {
     try {
-      // Key clients' deals and the leads' (everyone else's, the Leads section).
-      const r = await loadClientOpportunities(admin, { includeLeads: true });
-      // Opportunities only — a Potential never shows on the board (Clients Opportunity or Leads).
-      // Clients: only deals with a project number, like the PROJECTS PROGRESS sheet. Leads: every
-      // open one ("full", behind the Leads button).
-      return Object.values(r.regions).flat().filter(o => o.kind === 'opportunity' && !!o.region && regionCodes.includes(o.region) && (!!o.projectNo || !o.isClient));
+      // Key clients' Opportunities with a project number only, like the PROJECTS PROGRESS sheet.
+      // No Potentials, and no Leads (other people's unsigned deals): those live in Sales, not here.
+      const r = await loadClientOpportunities(admin);
+      return Object.values(r.regions).flat().filter(o => o.kind === 'opportunity' && o.isClient && !!o.projectNo && !!o.region && regionCodes.includes(o.region));
     } catch (e) {
       console.error('[dashboard] client opportunities unavailable (migration 134?):', e instanceof Error ? e.message : e);
       return [];
@@ -261,6 +257,9 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     return { key: tokens.length ? `n:${tokens.join(' ')}` : 'n:', name: base || 'No client' };
   };
   const trustProjects = trust.projects;
+  // A number the Trust System already has is a closed job: its Trust card stands for it, so its
+  // still-open Sales deal (ClickUp not moved to DEAL CLOSED yet) gets no second card.
+  const trustNos = new Set(trustProjects.map(p => projectNumber(p.projectNo)).filter((n): n is string => !!n));
   // A project number's Trust System name ("HUB"), for the account of cards named after their brand.
   const trustNameByNo = new Map<string, string>();
   for (const tp of trustProjects) { const n = projectNumber(tp.projectNo); if (n && tp.name && !trustNameByNo.has(n)) trustNameByNo.set(n, tp.name); }
@@ -472,7 +471,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   const allColumns: BoardColumn[] = visibleRegions.map(r => {
     const regionProjects = projects.filter(p => p.region === r.code);
     // Like the PROJECTS PROGRESS sheet: grouped by client (A–Z), newest first within a client.
-    const regionOpportunities = opportunities.filter(o => o.region === r.code)
+    const regionOpportunities = opportunities.filter(o => o.region === r.code && !trustNos.has(projectNumber(o.projectNo) ?? ''))
       .sort((a, b) => a.client.localeCompare(b.client) || b.createdAt.localeCompare(a.createdAt));
 
     const toDealCard = (o: ClientOpportunityRow): BoardCardItem => {
@@ -506,8 +505,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         source: 'Sales deal (ClickUp nightly sync / edited in the app)',
       };
     };
-    const opportunityItems = regionOpportunities.filter(o => o.isClient).map(toDealCard);
-    const leadItems = regionOpportunities.filter(o => !o.isClient).map(toDealCard);
+    const opportunityItems = regionOpportunities.map(toDealCard);
 
     const toCardItem = (p: ProjectRow): BoardCardItem => {
       const [top, bottom] = projectBadge(p.code);
@@ -587,7 +585,6 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
 
     const itemsByKey: Record<string, BoardCardItem[]> = {
       opportunity:   opportunityItems,                     // already in client order
-      leads:         leadItems,
       finalization:  trustItems(r.code, 'finalization').sort(byDate),
       technical:     trustItems(r.code, 'technical').sort(byDate),
       to_production: trustItems(r.code, 'to_production').sort(byDate),

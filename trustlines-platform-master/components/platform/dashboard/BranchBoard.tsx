@@ -847,9 +847,11 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
     };
     const keepPeople = (i: BoardCardItem) => (!company || (company === NO_COMPANY ? !i.company : i.company === company))
       && byPerson(i, 'trust_pm', trustPm) && byPerson(i, 'tlines_pm', tlinesPm);
-    const forAudience = (sec: BoardSection) => (audience === 'leads' ? sec.key === 'leads' : audience === 'both' || sec.key !== 'leads');
+    // No Leads on the board any more (they live in Sales): a remembered "Leads" choice shows the clients.
+    const aud = leadCount ? audience : 'clients';
+    const forAudience = (sec: BoardSection) => (aud === 'leads' ? sec.key === 'leads' : aud === 'both' || sec.key !== 'leads');
     // "Leads" alone: only the Leads rows, by their own date (the step picker is for client steps).
-    const stage = audience === 'leads' ? '' : pickedStage;
+    const stage = aud === 'leads' ? '' : pickedStage;
     return (shown.length ? shown : columns).map(column => ({
       ...column,
       sections: stage === DEAL_CLOSED
@@ -861,7 +863,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
     }))
       // The by-PM "Unassigned" column only shows while the filters leave it a card.
       .filter(c => c.regionCode !== `pm:${NOBODY}` || c.sections.some(s => s.items.length > 0));
-  }, [columns, picked, dateFrom, dateTo, pickedStage, stageSpells, company, audience, trustPm, tlinesPm, personOf]);
+  }, [columns, picked, dateFrom, dateTo, pickedStage, stageSpells, company, audience, leadCount, trustPm, tlinesPm, personOf]);
 
   // Stages / Accounts, remembered per browser. Every account starts open; a click folds it.
   const [view, setView] = React.useState<BoardView>('stages');
@@ -905,7 +907,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
               {offerPm && <ColumnsByToggle by={columnsBy} onBy={changeColumnsBy} />}
               {accounts && <ViewToggle view={view} onView={changeView} />}
               <FilterSelect aria-label="Companies" value={company} options={COMPANY_OPTIONS} onValueChange={v => setCompany(v ?? '')} className={FILTER_CLS} />
-              <FilterSelect aria-label="Clients or leads" value={audience} options={audienceOptions} onValueChange={v => changeAudience((v || 'clients') as Audience)} className={FILTER_CLS} />
+              {leadCount > 0 && <FilterSelect aria-label="Clients or leads" value={audience} options={audienceOptions} onValueChange={v => changeAudience((v || 'clients') as Audience)} className={FILTER_CLS} />}
               {!salesView && (
                 <>
                   <FilterSelect aria-label="Trust PM" value={trustPm} options={trustPmOptions} onValueChange={v => setTrustPm(v ?? '')} className={FILTER_CLS} />
