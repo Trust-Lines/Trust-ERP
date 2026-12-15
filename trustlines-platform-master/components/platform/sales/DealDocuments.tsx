@@ -12,6 +12,8 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { ConfirmModal, Modal, ModalClose, ModalContent, modalSecondaryButtonClass } from '@/components/ui/modal';
 import { Field } from '@/components/ui/field';
 import { CURRENCIES, estimateTotals, formatMoney, lineTotal, type LineItem } from '@/lib/sales/documents';
+import { productLine, type SalesProduct } from '@/lib/sales/products';
+import { ProductPicker } from './StandardProducts';
 import type { SalesContract, SalesEstimate } from '@/types/database';
 
 // Deal panel → "Estimate & Contract": the two Sales steps between Design and Closed Deal.
@@ -38,8 +40,16 @@ async function call<T>(url: string, method: string, body?: unknown): Promise<T> 
   return b as T;
 }
 
-export function DealDocuments({ opportunityId, dealTitle, defaultCurrency, canEdit = true }: {
+/** The newest estimate, for the deal window's summary. */
+export type EstimateSummary = { number: string; status: string; total: number; currency: string } | null;
+
+export function DealDocuments({ opportunityId, dealTitle, defaultCurrency, canEdit = true, newEstimateRequest = 0, onAccess, onSummary }: {
   opportunityId: string; dealTitle: string; defaultCurrency?: string | null; canEdit?: boolean;
+  /** Bumped by the deal window's "Make an estimate" button: opens a new estimate. */
+  newEstimateRequest?: number;
+  /** Whether this person may make estimates here (Sales roles, migration 131 applied). */
+  onAccess?: (ok: boolean) => void;
+  onSummary?: (latest: EstimateSummary) => void;
 }) {
   const [contactEmail, setContactEmail] = useState<string | null>(null);
   const [estimates, setEstimates] = useState<Estimate[] | null>(null);
@@ -60,6 +70,12 @@ export function DealDocuments({ opportunityId, dealTitle, defaultCurrency, canEd
     setNotReady(!!b.notReady); setEstimates(b.estimates ?? []); setContracts(b.contracts ?? []); setContactEmail(b.contactEmail ?? null);
   }, [opportunityId]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (newEstimateRequest > 0) setEditEstimate('new'); }, [newEstimateRequest]);
+  useEffect(() => { onAccess?.(!hidden && !notReady && estimates !== null); }, [hidden, notReady, estimates, onAccess]);
+  useEffect(() => {
+    const e = estimates?.[0];
+    onSummary?.(e ? { number: e.number, status: e.status, total: Number(e.total), currency: e.currency } : null);
+  }, [estimates, onSummary]);
 
   const act = (kind: 'estimate' | 'contract', id: string, action: string, ok: string) => async () => {
     try { await call(`/api/sales/documents/${kind}/${id}`, 'POST', { action }); toast.success(ok); await load(); }
@@ -93,9 +109,9 @@ export function DealDocuments({ opportunityId, dealTitle, defaultCurrency, canEd
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] font-semibold uppercase tracking-wide text-ui-text-secondary">Estimates</span>
-          {canEdit && <Button size="sm" variant="secondary" onClick={() => setEditEstimate('new')}><Plus /> New estimate</Button>}
+          {canEdit && <Button size="sm" variant="secondary" onClick={() => setEditEstimate('new')}><Plus /> Make an estimate</Button>}
         </div>
-        {estimates.length === 0 ? <p className="m-0 text-[12px] text-ui-text-secondary">No estimate yet — price the design for the customer.</p> : (
+        {estimates.length === 0 ? <p className="m-0 text-[12px] text-ui-text-secondary">No estimate yet — “Make an estimate” and pick from the standard products.</p> : (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {estimates.map(e => (
               <li key={e.id} className="rounded-[8px] border border-ui-divider p-3">
@@ -220,6 +236,23 @@ function EstimateEditor({ opportunityId, estimate, defaults, onClose, onSaved }:
   const parsed: LineItem[] = items.map(i => ({ description: i.description, quantity: Number(i.quantity) || 0, unit: i.unit || null, unit_price: Number(i.unit_price) || 0 }));
   const totals = useMemo(() => estimateTotals(parsed, Number(discount) || 0, Number(tax) || 0), [parsed, discount, tax]);
   const setItem = (idx: number, patch: Partial<(typeof items)[number]>) => setItems(list => list.map((x, i) => (i === idx ? { ...x, ...patch } : x)));
+  const blank = (x: (typeof items)[number]) => !x.description.trim() && !x.unit_price.trim();
+  // A picked product: one more of it if the same line is already there, else a new line
+  // (taking the place of the empty starter line).
+  function addProduct(p: SalesProduct) {
+    const line = productLine(p);
+    setItems(list => {
+      const at = list.findIndex(x => x.description === line.description && Number(x.unit_price) === line.unit_price);
+      if (at >= 0) return list.map((x, i) => (i === at ? { ...x, quantity: String((Number(x.quantity) || 0) + 1) } : x));
+      const row = { description: line.description, quantity: '1', unit: line.unit ?? '', unit_price: String(line.unit_price) };
+      return [...list.filter(x => !blank(x)), row];
+    });
+    if (p.currency !== currency) toast.warning(`${p.name} is priced in ${p.currency}; this estimate is in ${currency}. Check the price.`);
+  }
+  const addedCount = (p: SalesProduct) => {
+    const d = productLine(p).description;
+    return items.filter(x => x.description === d).reduce((s, x) => s + (Number(x.quantity) || 0), 0);
+  };
 
   async function save() {
     setSaving(true);
@@ -233,9 +266,13 @@ function EstimateEditor({ opportunityId, estimate, defaults, onClose, onSaved }:
 
   return (
     <Modal open onOpenChange={o => { if (!o) onClose(); }}>
-      <ModalContent size="lg" title={estimate ? `Edit ${estimate.number}` : 'New estimate'} description="The customer sees these lines, the totals and the notes."
+      <ModalContent size="xl" className="max-w-[1240px]" title={estimate ? `Edit ${estimate.number}` : 'Make an estimate'} description="Pick standard products on the left — each becomes a line you can still change. The customer sees the lines, the totals and the notes."
         footer={<><ModalClose render={<Button variant="secondary" className={modalSecondaryButtonClass} />}>Cancel</ModalClose><Button loading={saving} onClick={save}>Save draft</Button></>}>
-        <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div className="flex max-h-[60vh] min-h-0 flex-col lg:max-h-[68vh]">
+          <ProductPicker currency={currency} addedCount={addedCount} onAdd={addProduct} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_120px_160px]">
             <Field label="Title" className={field}>{id => <Input id={id} value={title} onChange={e => setTitle(e.target.value)} />}</Field>
             <Field label="Currency" className={field}><Select aria-label="Currency" value={currency} options={CURRENCIES.map(c => ({ value: c, label: c }))} onValueChange={v => setCurrency(v ?? 'USD')} /></Field>
@@ -257,7 +294,7 @@ function EstimateEditor({ opportunityId, estimate, defaults, onClose, onSaved }:
                 ))}
               </tbody>
             </table>
-            <Button size="xs" variant="ghost" className="mt-1" onClick={() => setItems(l => [...l, { description: '', quantity: '1', unit: '', unit_price: '' }])}><Plus /> Add line</Button>
+            <Button size="xs" variant="ghost" className="mt-1" onClick={() => setItems(l => [...l, { description: '', quantity: '1', unit: '', unit_price: '' }])}><Plus /> Add a custom line</Button>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_220px]">
             <Field label="Notes for the customer" className={field}>{id => <Textarea id={id} rows={4} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Scope, exclusions, payment terms…" />}</Field>
@@ -272,6 +309,7 @@ function EstimateEditor({ opportunityId, estimate, defaults, onClose, onSaved }:
               <div className="flex justify-between border-t border-ui-divider pt-2 text-[14px] font-semibold"><span>Total</span><span className="tabular-nums">{formatMoney(totals.total, currency)}</span></div>
             </div>
           </div>
+        </div>
         </div>
       </ModalContent>
     </Modal>

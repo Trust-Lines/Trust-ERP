@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Loader2 } from 'lucide-react';
+import { ChevronDown, Loader2 } from 'lucide-react';
+import { DealSummary } from './opportunity-quick-view/DealSummary';
+import type { EstimateSummary } from '@/components/platform/sales/DealDocuments';
 import { TaskList } from '@/components/platform/shared/TaskList';
 import { DealProgressPanel } from '@/components/platform/shared/DealProgressPanel';
 import { OPPORTUNITY_STAGE_LABEL } from '@/lib/marketing/classification';
@@ -48,6 +50,16 @@ export function OpportunityQuickView({ opportunityId, kind = 'opportunity', assi
   const [removingFile, setRemovingFile] = useState<NeedFile | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const popupOpen = pendingStage !== null || askConvert || !!deletingNote || !!removingFile;
+
+  // "Make an estimate": the header button opens the estimate editor of the Estimate & Contract card
+  // (shown only when this person can make estimates here — Sales roles).
+  const [estimateRequest, setEstimateRequest] = useState(0);
+  const [canEstimate, setCanEstimate] = useState(false);
+  const [latestEstimate, setLatestEstimate] = useState<EstimateSummary | undefined>(undefined);
+  const onEstimateAccess = useCallback((ok: boolean) => setCanEstimate(ok), []);
+  const onEstimateSummary = useCallback((e: EstimateSummary) => setLatestEstimate(e), []);
+  // Every editable field lives under "All details" — closed unless the panel was opened to fill one in.
+  const [detailsOpen, setDetailsOpen] = useState(focusFields.length > 0);
 
   // Opened to fill something in: bring the first highlighted field into view once the data is here.
   const scrolledToFocus = useRef(false);
@@ -108,6 +120,7 @@ export function OpportunityQuickView({ opportunityId, kind = 'opportunity', assi
           title={title} kind={kind} opp={opp} project={rec.project} statusLabel={statusLabel}
           tags={tags} tagOptions={rec.tagOptions} canEdit={canEdit} saving={rec.saving} converting={rec.converting}
           onTagsChange={next => saveField('tags', next)} onConvert={() => setAskConvert(true)} onClose={onClose}
+          onMakeEstimate={kind === 'opportunity' && canEdit && canEstimate ? () => setEstimateRequest(n => n + 1) : undefined}
         />
 
         <div className="flex min-h-0 flex-1 gap-4">
@@ -119,10 +132,29 @@ export function OpportunityQuickView({ opportunityId, kind = 'opportunity', assi
             ) : (
               <div className="flex flex-col gap-4">
                 <ClickUpConflicts kind={kind} id={opportunityId} canEdit={canEdit} onChanged={() => void rec.reload()} />
+
+                {/* The deal at a glance: client, contact, place, size, owner, source, next step, estimate. */}
+                <DealSummary
+                  kind={kind} opp={opp} prospect={rec.prospect} contactLabel={rec.contactLabel}
+                  assignees={assignees} estimate={kind === 'opportunity' && canEstimate ? latestEstimate : undefined}
+                />
+
                 {kind === 'opportunity' && (
                   <>
+                    {/* System drawing: Design → Estimate → Contract → Closed Deal (migration 131). */}
+                    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                      <Card title="Estimate & Contract">
+                        <DealDocuments
+                          opportunityId={opportunityId} dealTitle={title} defaultCurrency={(opp.currency as string | null) ?? null} canEdit={canEdit}
+                          newEstimateRequest={estimateRequest} onAccess={onEstimateAccess} onSummary={onEstimateSummary}
+                        />
+                      </Card>
+                      <Card title="Design">
+                        <DealDesign opportunityId={opportunityId} />
+                      </Card>
+                    </div>
                     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-                      <Card title="Start here">
+                      <Card title="To do">
                         <StillToFillIn missing={missingForDeal(opp)} stage={String(opp.stage)} />
                         <TaskList apiBasePath={apiBase} assignees={assignees} />
                       </Card>
@@ -130,26 +162,9 @@ export function OpportunityQuickView({ opportunityId, kind = 'opportunity', assi
                         <DealProgressPanel stage={String(opp.stage) as OpportunityStage} progress={rec.progress} />
                       </Card>
                     </div>
-                    {/* System drawing: Design → Estimate → Contract → Closed Deal (migration 131). */}
-                    <Card title="Design">
-                      <DealDesign opportunityId={opportunityId} />
-                    </Card>
-                    <Card title="Estimate & Contract">
-                      <DealDocuments opportunityId={opportunityId} dealTitle={title} defaultCurrency={(opp.currency as string | null) ?? null} canEdit={canEdit} />
-                    </Card>
                   </>
                 )}
 
-                <DealFieldCards
-                  kind={kind} opp={opp} need={rec.need} contacts={rec.contacts} contactLabel={rec.contactLabel}
-                  assignees={assignees} canEdit={canEdit} focusFields={focusFields}
-                  saveField={saveField} onStageChange={changeStage}
-                  onContactChange={(id, name) => { rec.setContactLabel(name ?? ''); saveField('primary_contact_id', id); }}
-                />
-
-                {docNotes.length > 0 && (
-                  <Card title="Documents"><DocumentsList docs={docNotes} /></Card>
-                )}
                 {!!opp.source_description_raw && (
                   <Card title="Description">
                     <div className="whitespace-pre-wrap text-[13px] leading-[1.6] text-ui-body">{String(opp.source_description_raw)}</div>
@@ -157,6 +172,34 @@ export function OpportunityQuickView({ opportunityId, kind = 'opportunity', assi
                 )}
 
                 <FilesCard files={rec.files} project={rec.project} canEdit={canEdit} dealFiles={dealFiles} onRemove={setRemovingFile} />
+
+                {/* Every field, editable — folded away so the window opens on what matters. */}
+                <section className="rounded-[8px] border border-ui-divider">
+                  <button
+                    type="button" onClick={() => setDetailsOpen(o => !o)} aria-expanded={detailsOpen}
+                    className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left"
+                  >
+                    <span className="flex flex-col">
+                      <span className="text-[16px] font-semibold leading-[1.45] text-ui-heading">All details</span>
+                      <span className="text-[12px] text-ui-text-secondary">Stage, owners, contact, value & dates, location, ClickUp fields — edit here</span>
+                    </span>
+                    <ChevronDown className={`size-4 shrink-0 text-ui-text-secondary transition-transform ${detailsOpen ? 'rotate-180' : ''}`} aria-hidden />
+                  </button>
+                  {detailsOpen && (
+                    <div className="border-t border-ui-divider p-3.5">
+                      <DealFieldCards
+                        kind={kind} opp={opp} need={rec.need} contacts={rec.contacts} contactLabel={rec.contactLabel}
+                        assignees={assignees} canEdit={canEdit} focusFields={focusFields}
+                        saveField={saveField} onStageChange={changeStage}
+                        onContactChange={(id, name) => { rec.setContactLabel(name ?? ''); saveField('primary_contact_id', id); }}
+                      />
+                    </div>
+                  )}
+                </section>
+
+                {docNotes.length > 0 && (
+                  <Card title="Documents"><DocumentsList docs={docNotes} /></Card>
+                )}
               </div>
             )}
           </div>
