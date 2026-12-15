@@ -340,7 +340,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       title: brand ?? p.name,
       subtitle: p.address,
       account: accountOf(brand ?? p.name, undefined, undefined, [p.name]),
-      company: companyByNo.get(p.projectNo) ?? null,
+      // By the number the company list uses ("13P" → "13"), as the Company API looks it up.
+      company: companyByNo.get(projectNumber(p.projectNo) ?? p.projectNo) ?? null,
       category: (p.types ?? []).map(typeLabel).filter(Boolean).join(', ') || null,
       pmName: null, pmLabel: '',
       assign: assignFor('trust', p.id, e.stage, `#${p.projectNo}`, p.projectNo),
