@@ -185,6 +185,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: 'edit.roles',     label: 'Manage roles & permissions' },
       { key: 'edit.production', label: 'Change production board / statuses' },
       { key: 'edit.won_deals', label: 'Decide on won deals with no project', hint: 'Won deals — no project: put one on the board in a stage (Completed for a finished job) or mark it as not a project, and undo. GM and ops manager until set separately.' },
+      { key: 'edit.sales_products', label: 'Manage standard products', hint: 'Deal window → Make an estimate → Standard products: add, change and remove the products and sale prices salespeople pick from. GM, ops and sales & marketing manager until set separately.' },
       { key: 'edit.board_company', label: 'Set the company of any dashboard card', hint: 'Dashboard card → Company, on any card that has none yet (Store Maker / Premium Store Fitout / Design Build). Off → a T-Lines PM can still set it on their own cards. GM and ops manager until set separately; a person marked "Coordinator" on Team gets it too.' },
       { key: 'edit.board_assign', label: 'Assign dashboard cards (Trust PM / T-Lines PM)', hint: 'Dashboard card → the Trust PM and T-Lines PM pickers. Off → the card shows who is assigned but can’t change it. GM, ops and sales & marketing manager until set separately; a person marked "Coordinator" on Team gets it too.' },
       { key: 'edit.board_tasks', label: 'Assign dashboard card tasks', hint: 'Dashboard card → T Lines / Trust Lines Tasks: add tasks for anyone, reassign, rename and delete. Off → people can still add tasks for themselves and tick their own. GM, ops and sales & marketing manager until set separately; a person marked "Coordinator" on Team gets it too.' },
@@ -342,6 +343,8 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   // Setting any card's company was the General / Ops managers (a T-Lines PM: their own cards).
   'edit.board_company': ['general_manager', 'ops_manager'],
   // Won deals — no project (migration 172): a new page, the managers first.
+  // Standard products for estimates (migration 173): a new list, the managers first.
+  'edit.sales_products': ['general_manager', 'ops_manager', 'sales_marketing_manager'],
   'page.won_deals': ['general_manager', 'ops_manager'],
   'edit.won_deals': ['general_manager', 'ops_manager'],
   // Who could edit the installation plan before it had its own switch (lib/installations/access).

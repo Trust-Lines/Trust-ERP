@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CircleCheck, CircleDashed, Hash, Loader2, SendHorizontal, SquareArrowOutUpRight, X } from 'lucide-react';
+import { Calculator, CircleCheck, CircleDashed, Hash, Loader2, SendHorizontal, SquareArrowOutUpRight, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ToneChip } from '@/components/ui/tone-chip';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import type { Deal, ProjectInfo, Tag } from './types';
 import type { DealKind } from './useDealRecord';
 
 /** Title ("Deal" over it), project code / status / tag chips, saving spinner, Convert, Contact Profile and Close. */
-export function QuickViewHeader({ title, kind, opp, project, statusLabel, tags, tagOptions, canEdit, saving, converting, onTagsChange, onConvert, onClose }: {
+export function QuickViewHeader({ title, kind, opp, project, statusLabel, tags, tagOptions, canEdit, saving, converting, onTagsChange, onConvert, onMakeEstimate, onClose }: {
   title: string;
   kind: DealKind;
   opp: Deal | null;
@@ -27,6 +27,8 @@ export function QuickViewHeader({ title, kind, opp, project, statusLabel, tags, 
   converting: boolean;
   onTagsChange: (tags: Tag[]) => void;
   onConvert: () => void;
+  /** Set when this person can make estimates on this deal: shows "Make an estimate". */
+  onMakeEstimate?: () => void;
   onClose: () => void;
 }) {
   const canConvert = kind === 'potential' && canEdit && opp && !opp.converted_opportunity_id && !['lost', 'cancelled'].includes(String(opp.status));
@@ -64,6 +66,12 @@ export function QuickViewHeader({ title, kind, opp, project, statusLabel, tags, 
           <Button variant="accent" size="md" onClick={onConvert} loading={converting}>
             <SendHorizontal className="size-4" aria-hidden />
             Convert to Opportunity
+          </Button>
+        )}
+        {onMakeEstimate && (
+          <Button variant="accent" size="md" onClick={onMakeEstimate}>
+            <Calculator className="size-4" aria-hidden />
+            Make an estimate
           </Button>
         )}
         {kind === 'potential' && !!opp?.converted_opportunity_id && <ToneChip tone="t9" icon={CircleCheck}>Converted — with Sales</ToneChip>}
