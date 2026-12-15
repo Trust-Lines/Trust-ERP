@@ -52,7 +52,7 @@ const notYet = () => toast.info('Not connected yet');
 
 interface CardData { project: CardProject | null; deals: CardDeal[]; details: CardDetails | null; allowed: string[]; prospectId?: string | null }
 
-export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, focus = null, onClose }: {
+export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, focus = null, dealFocus = null, onClose }: {
   item: BoardCardItem;
   section: BoardSection;
   /** Set the card's company here: 'any' always, 'empty' only while it has none. */
@@ -71,6 +71,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   canSetStage?: boolean;
   /** Opened from a status chip: show the table with these rows, highlighted. */
   focus?: CardFocus | null;
+  /** Opened from a data alert: show this deal's tab (Before Closed). Changing it switches the tab. */
+  dealFocus?: { id: string; kind: 'opportunity' | 'potential' } | null;
   onClose: () => void;
 }) {
   const [data, setData] = React.useState<CardData | null>(null);
@@ -174,6 +176,14 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
     if (t) { setStep('after'); setSelected(t.key); }
     setRowDetail({ focus });
   }, [focus, tabs]);
+
+  // Opened from a data alert: that deal's tab, on its step.
+  const dealKey = dealFocus ? `${dealFocus.kind}:${dealFocus.id}` : null;
+  React.useEffect(() => {
+    if (!dealKey) return;
+    const t = tabs.find(x => x.key === dealKey);
+    if (t) { setStep(t.phase === 'project' ? 'after' : 'before'); setSelected(t.key); }
+  }, [dealKey, tabs]);
 
   const pick = (phase: CardPhase) => {
     const t = phase === 'project' ? tabs.find(x => x.phase === 'project') : tabs.filter(x => x.phase === phase).at(-1);

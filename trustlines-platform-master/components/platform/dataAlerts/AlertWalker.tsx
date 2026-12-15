@@ -9,17 +9,28 @@ import { OpportunityQuickView } from '@/components/platform/marketing/Opportunit
 import { parseQuickView, type QuickViewTarget } from '@/lib/marketing/quickViewLink';
 import type { AlertDetail } from '@/lib/dataAlerts/checks';
 
-interface Alert { id: string; title: string; body: string; details: AlertDetail[] | null }
+interface Alert { id: string; check_key: string; subject_key: string; title: string; body: string; details: AlertDetail[] | null }
+
+/** One record to show: its deal (when it has one) and the project number its card carries. */
+interface Target { deal: QuickViewTarget | null; no: string | null }
+
+/** "262" / "#262" → "262"; codes like "R-12P" or "T1" don't name a board card. */
+function subjectNumber(subject: string | null | undefined): string | null {
+  const m = String(subject ?? '').trim().match(/^#?(\d+)$/);
+  return m ? m[1] : null;
+}
 
 // Dashboard ?alert=<id>&i=<n>: walks the user through one data alert's records on the board. Each
-// record opens as its card when it is on the board, else as its deal; a bar on top says what is
-// wrong and steps to the other records ("2 of 2"), so a duplicate is seen next to its twin.
+// record opens in its project card (the deal's own card, else the card with the alert's project
+// number) on that deal's tab; only a record with no card at all opens as the deal window. A bar
+// at the bottom says what is wrong and steps to the other records ("2 of 2").
 export function AlertWalker<T>({ alertId, startAt, findCard, openCard, closeCard, assignees }: {
   alertId: string;
   startAt: number;
-  /** The board card for a deal id, when it is on the board. */
-  findCard: (id: string) => T | null;
-  openCard: (card: T) => void;
+  /** The board card for a deal id, else for a project number. */
+  findCard: (dealId: string | null, projectNo: string | null) => T | null;
+  /** Open the card, on this deal's tab when given. */
+  openCard: (card: T, deal: QuickViewTarget | null) => void;
   closeCard: () => void;
   assignees: { id: string; full_name: string }[];
 }) {
@@ -40,23 +51,30 @@ export function AlertWalker<T>({ alertId, startAt, findCard, openCard, closeCard
     return () => { live = false; };
   }, [alertId, startAt]);
 
-  const targets = React.useMemo(
-    () => (alert?.details ?? []).map(d => (d.href ? parseQuickView(d.href) : null)),
-    [alert],
-  );
+  // Whatever card was open before belongs to something else.
+  React.useEffect(() => { closeCard(); }, []);
+
+  const targets = React.useMemo<Target[]>(() => {
+    if (!alert) return [];
+    const no = subjectNumber(alert.subject_key);
+    const list = (alert.details ?? []).map(d => ({ deal: d.href ? parseQuickView(d.href) : null, no }));
+    // A card placed with no deal behind it: the card itself.
+    return list.length ? list : no ? [{ deal: null, no }] : [];
+  }, [alert]);
   const count = targets.length;
 
-  // Show record `index`: its card on the board, else its deal.
+  // Show record `index`: its project card on the board, else its deal.
   React.useEffect(() => {
     const t = targets[index];
     if (!t) { setDeal(null); return; }
-    const card = findCard(t.id);
-    if (card) { setDeal(null); setOnBoard(true); openCard(card); } else { closeCard(); setOnBoard(false); setDeal(t); }
+    const card = findCard(t.deal?.id ?? null, t.no);
+    if (card) { setDeal(null); setOnBoard(true); openCard(card, t.deal); }
+    else { closeCard(); setOnBoard(false); setDeal(t.deal); }
     // findCard / openCard / closeCard come from the board and change with it; the record is what matters.
   }, [targets, index]);
 
   const close = () => { closeCard(); setDeal(null); router.replace('/dashboard', { scroll: false }); };
-  const label = alert?.details?.[index]?.label ?? '';
+  const label = alert?.details?.[index]?.label ?? (alert ? `#${alert.subject_key}` : '');
 
   return (
     <>
@@ -88,7 +106,9 @@ export function AlertWalker<T>({ alertId, startAt, findCard, openCard, closeCard
         {alert && <p className="m-0 text-ui-body">{alert.body}</p>}
         {alert && count > 0 && (
           <p className="m-0 text-[12px] text-ui-text-secondary">
-            Showing: <b>{label}</b> — {onBoard ? 'its card on the board' : 'its deal (it has no card on the board)'}
+            Showing: <b>{label}</b> — {onBoard
+              ? (targets[index]?.deal ? 'in its project card — Before Closed, on this deal' : 'its project card')
+              : (targets[index]?.deal ? 'its deal (it has no card on the board)' : 'no card on the board')}
           </p>
         )}
       </div>
