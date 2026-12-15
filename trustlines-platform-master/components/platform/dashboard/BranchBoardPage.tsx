@@ -211,18 +211,28 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // A card's name comes from its Sales deal (lib/board/cardName.ts): the Brand when filled
   // ("VIC" for #1188), else the lead's customer name, else the Trust / project name. The deal is
   // found by project number AND address. Read on every page load, so a Sales edit shows at once.
+  // Every deal's company by project number — won and lost deals too, as the Company API reads it
+  // (app/api/tlines-dashboard/company): else a Trust card shows "Choose the company" while the API
+  // finds one on a closed deal and refuses.
+  const anyDealCompanyByNo = new Map<string, string>();
   const loadDealNames = async (): Promise<DealName[]> => {
     type Row = { id: string; title: string | null; brand: string | null; external_project_code: string | null; project_id?: string | null;
-      prospects: { organization_name: string | null; display_name: string | null } | null };
-    const toDeal = (kind: DealName['kind']) => (r: Row): DealName => ({
+      industry_raw: string | null; prospects: { organization_name: string | null; display_name: string | null } | null };
+    const toDeal = (kind: DealName['kind']) => (r: Row): DealName => {
+      const no = projectNumber(r.external_project_code);
+      const c = serviceLineFromIndustry(r.industry_raw) ?? serviceLineFromCode(r.external_project_code);
+      if (no && c && !anyDealCompanyByNo.has(no)) anyDealCompanyByNo.set(no, c);
+      return dealName(kind, r);
+    };
+    const dealName = (kind: DealName['kind'], r: Row): DealName => ({
       kind, id: r.id, projectNo: r.external_project_code, projectId: r.project_id ?? null, address: r.title, brand: r.brand,
       customer: r.prospects?.organization_name || r.prospects?.display_name || null,
     });
     try {
       const [o, pt] = await Promise.all([
-        admin.from('opportunities').select('id, title, brand, external_project_code, project_id, prospects(organization_name, display_name)')
+        admin.from('opportunities').select('id, title, brand, external_project_code, project_id, industry_raw, prospects(organization_name, display_name)')
           .is('deleted_at', null).order('updated_at', { ascending: false }).limit(5000),
-        admin.from('prospect_potentials').select('id, title, brand, external_project_code, prospects(organization_name, display_name)')
+        admin.from('prospect_potentials').select('id, title, brand, external_project_code, industry_raw, prospects(organization_name, display_name)')
           .is('deleted_at', null).order('updated_at', { ascending: false }).limit(5000),
       ]) as unknown as [{ data: Row[] | null }, { data: Row[] | null }];
       return [...(o.data ?? []).map(toDeal('opportunity')), ...(pt.data ?? []).map(toDeal('potential'))];
@@ -303,7 +313,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   const trustByNo = new Map(trustProjects.map(p => [p.projectNo, cardItems(p.items)]));
   // A Trust System card only has a number: its company is that of our project / deal with the
   // same number (project: service_line or code prefix; deal: ClickUp Industry or code prefix).
-  const companyByNo = new Map<string, string>();
+  // Any deal with the number first (closed ones included), then an open deal, then our project wins.
+  const companyByNo = new Map<string, string>(anyDealCompanyByNo);
   for (const o of opportunities) {
     const c = serviceLineFromIndustry(o.industry) ?? serviceLineFromCode(o.projectCode);
     if (o.projectNo && c) companyByNo.set(o.projectNo, c);
