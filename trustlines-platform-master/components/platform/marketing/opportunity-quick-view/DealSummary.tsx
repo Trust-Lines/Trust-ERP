@@ -22,7 +22,7 @@ const ESTIMATE_STATUS: Record<string, string> = {
 
 /**
  * The deal at a glance — the few things a salesperson needs before anything else, read-only.
- * Every value is edited further down ("All details"); empty ones say what's missing.
+ * Every value is edited in the field cards right below; empty ones say what's missing.
  */
 export function DealSummary({ kind, opp, prospect, contactLabel, assignees, estimate }: {
   kind: DealKind;

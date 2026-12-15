@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ChevronDown, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { DealSummary } from './opportunity-quick-view/DealSummary';
 import type { EstimateSummary } from '@/components/platform/sales/DealDocuments';
 import { TaskList } from '@/components/platform/shared/TaskList';
@@ -58,8 +58,6 @@ export function OpportunityQuickView({ opportunityId, kind = 'opportunity', assi
   const [latestEstimate, setLatestEstimate] = useState<EstimateSummary | undefined>(undefined);
   const onEstimateAccess = useCallback((ok: boolean) => setCanEstimate(ok), []);
   const onEstimateSummary = useCallback((e: EstimateSummary) => setLatestEstimate(e), []);
-  // Every editable field lives under "All details" — closed unless the panel was opened to fill one in.
-  const [detailsOpen, setDetailsOpen] = useState(focusFields.length > 0);
 
   // Opened to fill something in: bring the first highlighted field into view once the data is here.
   const scrolledToFocus = useRef(false);
@@ -139,6 +137,14 @@ export function OpportunityQuickView({ opportunityId, kind = 'opportunity', assi
                   assignees={assignees} estimate={kind === 'opportunity' && canEstimate ? latestEstimate : undefined}
                 />
 
+                {/* Every field, editable right here — Sales keeps the deal up to date from this window. */}
+                <DealFieldCards
+                  kind={kind} opp={opp} need={rec.need} contacts={rec.contacts} contactLabel={rec.contactLabel}
+                  assignees={assignees} canEdit={canEdit} focusFields={focusFields}
+                  saveField={saveField} onStageChange={changeStage}
+                  onContactChange={(id, name) => { rec.setContactLabel(name ?? ''); saveField('primary_contact_id', id); }}
+                />
+
                 {kind === 'opportunity' && (
                   <>
                     {/* System drawing: Design → Estimate → Contract → Closed Deal (migration 131). */}
@@ -172,30 +178,6 @@ export function OpportunityQuickView({ opportunityId, kind = 'opportunity', assi
                 )}
 
                 <FilesCard files={rec.files} project={rec.project} canEdit={canEdit} dealFiles={dealFiles} onRemove={setRemovingFile} />
-
-                {/* Every field, editable — folded away so the window opens on what matters. */}
-                <section className="rounded-[8px] border border-ui-divider">
-                  <button
-                    type="button" onClick={() => setDetailsOpen(o => !o)} aria-expanded={detailsOpen}
-                    className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left"
-                  >
-                    <span className="flex flex-col">
-                      <span className="text-[16px] font-semibold leading-[1.45] text-ui-heading">All details</span>
-                      <span className="text-[12px] text-ui-text-secondary">Stage, owners, contact, value & dates, location, ClickUp fields — edit here</span>
-                    </span>
-                    <ChevronDown className={`size-4 shrink-0 text-ui-text-secondary transition-transform ${detailsOpen ? 'rotate-180' : ''}`} aria-hidden />
-                  </button>
-                  {detailsOpen && (
-                    <div className="border-t border-ui-divider p-3.5">
-                      <DealFieldCards
-                        kind={kind} opp={opp} need={rec.need} contacts={rec.contacts} contactLabel={rec.contactLabel}
-                        assignees={assignees} canEdit={canEdit} focusFields={focusFields}
-                        saveField={saveField} onStageChange={changeStage}
-                        onContactChange={(id, name) => { rec.setContactLabel(name ?? ''); saveField('primary_contact_id', id); }}
-                      />
-                    </div>
-                  )}
-                </section>
 
                 {docNotes.length > 0 && (
                   <Card title="Documents"><DocumentsList docs={docNotes} /></Card>
