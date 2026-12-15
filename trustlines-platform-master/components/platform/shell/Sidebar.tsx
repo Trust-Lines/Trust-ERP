@@ -24,6 +24,7 @@ import {
   Palette,
   Users,
   ScrollText,
+  TriangleAlert,
   Settings,
   Bell,
   FolderSearch, FolderSync, ListRestart,
@@ -206,6 +207,8 @@ const ADMIN_NAV: NavItem[] = [
   { label: 'Dropbox Wizard',      href: '/dropbox-wizard', icon: FolderSearch, perm: 'page.dropbox_wizard' },
   { label: 'Dropbox Matching',    href: '/dropbox-matching', icon: FolderSync, perm: 'page.dropbox_wizard' },
   { label: 'Audit Log',           href: '/audit',          icon: ScrollText,   perm: 'page.audit' },
+  // What the daily data checks found (lib/dataAlerts, migration 169). The page itself is GM / Ops only.
+  { label: 'Data Alerts',         href: '/data-alerts',    icon: TriangleAlert, perm: 'page.audit' },
   { label: 'Settings',            href: '/settings',       icon: Settings,     perm: 'page.settings' },
 ];
 

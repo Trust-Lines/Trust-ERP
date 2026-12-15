@@ -39,6 +39,10 @@
     {
       "path": "/api/cron/board-snapshot",
       "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/cron/data-alerts",
+      "schedule": "15 7 * * *"
     }
   ]
 }
