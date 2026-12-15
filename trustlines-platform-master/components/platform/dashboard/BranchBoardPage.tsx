@@ -196,9 +196,10 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     try {
       // Key clients' deals and the leads' (everyone else's, the Leads section).
       const r = await loadClientOpportunities(admin, { includeLeads: true });
-      // Clients: only deals with a project number, like the PROJECTS PROGRESS sheet — a numberless
-      // Potential is too early. Leads: every open one ("full", behind the Leads button).
-      return Object.values(r.regions).flat().filter(o => !!o.region && regionCodes.includes(o.region) && (!!o.projectNo || !o.isClient));
+      // Opportunities only — a Potential never shows on the board (Clients Opportunity or Leads).
+      // Clients: only deals with a project number, like the PROJECTS PROGRESS sheet. Leads: every
+      // open one ("full", behind the Leads button).
+      return Object.values(r.regions).flat().filter(o => o.kind === 'opportunity' && !!o.region && regionCodes.includes(o.region) && (!!o.projectNo || !o.isClient));
     } catch (e) {
       console.error('[dashboard] client opportunities unavailable (migration 134?):', e instanceof Error ? e.message : e);
       return [];
@@ -642,7 +643,9 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       if (a.stage.endsWith(':tlines_pm')) tlinesAnyStage.set(`${a.item_kind}:${a.item_id}`, a.user_id);
     }
     for (const no of unplaced) {
-      const d = deals.find(x => projectNumber(x.external_project_code) === no && x.region);
+      // A Potential placed in Clients Opportunity stays off the board, like the open ones above.
+      const d = deals.find(x => projectNumber(x.external_project_code) === no && x.region
+        && !(x.kind === 'potential' && overrides.get(no)?.stage === 'opportunity'));
       const col = d ? allColumns.findIndex(c => c.regionCode === d.region) : -1;
       if (!d || col < 0) continue;
       const date = (d.external_created_at ?? d.created_at).slice(0, 10);
