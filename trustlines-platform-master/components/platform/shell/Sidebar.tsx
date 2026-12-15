@@ -25,6 +25,7 @@ import {
   Users,
   ScrollText,
   TriangleAlert,
+  Flag,
   Settings,
   Bell,
   FolderSearch, FolderSync, ListRestart,
@@ -118,6 +119,8 @@ const TLINES_PM_NAV: NavItem[] = [
   { label: 'PM Workspace', href: '/pm',        icon: ClipboardList,   perm: 'page.pm' },
   // The installation plan (was the "Installation_Planning" workbook).
   { label: 'Installation', href: '/tlines-pm/installation', icon: CalendarRange, perm: 'page.installation' },
+  // Won deals no system has a project for (migration 172): someone decides what each one is.
+  { label: 'Won deals — no project', href: '/won-deals', icon: Flag, perm: 'page.won_deals' },
   // "My meetings" moved to My Workspace → Calendar & Meetings (2026-11-11).
 ];
 
