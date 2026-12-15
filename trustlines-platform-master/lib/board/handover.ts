@@ -11,8 +11,7 @@ import { scopeToCategories } from '@/lib/sales/scope';
 import { projectNumber } from '@/lib/keyClients/match';
 import type { ScopeType } from '@/types/database';
 
-/** Stages that mean "handed to Trust Lines". Later ones are where older jobs get placed — no new Trust project for those. */
-export const HANDOVER_STAGES = new Set(['finalization', 'technical']);
+export { HANDOVER_STAGES } from '@/lib/board/handoverRule';
 
 export type HandoverResult = { opened: boolean; existed?: boolean; error?: string; skipped?: string };
 

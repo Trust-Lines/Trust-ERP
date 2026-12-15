@@ -30,6 +30,7 @@ import { useRouter } from 'next/navigation';
 import { SERVICE_LINES, serviceLineLabel } from '@/lib/regions';
 import { HEADING } from '@/components/platform/shared/panelStyles';
 import { BOARD_STAGES, BOARD_STAGE_LABEL, isBoardStage } from '@/lib/board/stageOverride';
+import { opensInTrust, trustOpenWarning } from '@/lib/board/handoverRule';
 import { isoDateToUS as fmtDate } from '@/lib/formatters';
 
 // Design: Figma "TRUST-LINES ERP" → "Page content" (node 359:25337, new version 908:25017) — the
@@ -130,11 +131,14 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   const [savingStage, setSavingStage] = React.useState(false);
   async function saveStage(value: string) {
     if (!stageNo || (value === 'auto' ? !item.override : value === item.override?.stage)) return;
+    // A move that opens the project in the Trust System is asked first, every time.
+    const openInTrust = value !== 'auto' && item.kind !== 'trust' && opensInTrust(value, section.key);
+    if (openInTrust && !window.confirm(trustOpenWarning(stageNo, BOARD_STAGE_LABEL[value as keyof typeof BOARD_STAGE_LABEL] ?? value))) return;
     setSavingStage(true);
     try {
       const res = await fetch('/api/tlines-dashboard/stage', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectNo: stageNo, stage: value === 'auto' ? null : value, from: section.key }),
+        body: JSON.stringify({ projectNo: stageNo, stage: value === 'auto' ? null : value, from: section.key, openInTrust }),
       });
       const b = await res.json().catch(() => null);
       if (!res.ok) throw new Error(b?.error ?? 'Could not save the stage');
