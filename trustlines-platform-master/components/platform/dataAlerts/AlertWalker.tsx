@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { OpportunityQuickView } from '@/components/platform/marketing/OpportunityQuickView';
 import { parseQuickView, type QuickViewTarget } from '@/lib/marketing/quickViewLink';
 import type { AlertDetail } from '@/lib/dataAlerts/checks';
 
@@ -24,21 +23,21 @@ function subjectNumber(subject: string | null | undefined): string | null {
 // record opens in its project card (the deal's own card, else the card with the alert's project
 // number) on that deal's tab; only a record with no card at all opens as the deal window. A bar
 // at the bottom says what is wrong and steps to the other records ("2 of 2").
-export function AlertWalker<T>({ alertId, startAt, findCard, openCard, closeCard, assignees }: {
+export function AlertWalker<T>({ alertId, startAt, findCard, openCard, openDealCard, closeCard }: {
   alertId: string;
   startAt: number;
   /** The board card for a deal id, else for a project number. */
   findCard: (dealId: string | null, projectNo: string | null) => T | null;
   /** Open the card, on this deal's tab when given. */
   openCard: (card: T, deal: QuickViewTarget | null) => void;
+  /** A deal with no card on the board: the same project screen, built for the deal alone. */
+  openDealCard: (deal: QuickViewTarget, label: string, sub: string | null) => void;
   closeCard: () => void;
-  assignees: { id: string; full_name: string }[];
 }) {
   const router = useRouter();
   const [alert, setAlert] = React.useState<Alert | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [index, setIndex] = React.useState(startAt);
-  const [deal, setDeal] = React.useState<QuickViewTarget | null>(null);
   const [onBoard, setOnBoard] = React.useState(true);
 
   React.useEffect(() => {
@@ -66,19 +65,20 @@ export function AlertWalker<T>({ alertId, startAt, findCard, openCard, closeCard
   // Show record `index`: its project card on the board, else its deal.
   React.useEffect(() => {
     const t = targets[index];
-    if (!t) { setDeal(null); return; }
+    if (!t) return;
     const card = findCard(t.deal?.id ?? null, t.no);
-    if (card) { setDeal(null); setOnBoard(true); openCard(card, t.deal); }
-    else { closeCard(); setOnBoard(false); setDeal(t.deal); }
+    const d = alert?.details?.[index];
+    if (card) { setOnBoard(true); openCard(card, t.deal); }
+    else if (t.deal) { setOnBoard(false); openDealCard(t.deal, d?.label ?? 'Sales deal', d?.sub ?? null); }
+    else { closeCard(); setOnBoard(false); }
     // findCard / openCard / closeCard come from the board and change with it; the record is what matters.
   }, [targets, index]);
 
-  const close = () => { closeCard(); setDeal(null); router.replace('/dashboard', { scroll: false }); };
+  const close = () => { closeCard(); router.replace('/dashboard', { scroll: false }); };
   const label = alert?.details?.[index]?.label ?? (alert ? `#${alert.subject_key}` : '');
 
   return (
     <>
-      {deal && <OpportunityQuickView opportunityId={deal.id} kind={deal.kind} assignees={assignees} onClose={() => setDeal(null)} />}
       <div
         role="region" aria-label="Data alert"
         // A card or deal pop-up is open under this bar: a click here must not count as a click outside it.
@@ -108,7 +108,7 @@ export function AlertWalker<T>({ alertId, startAt, findCard, openCard, closeCard
           <p className="m-0 text-[12px] text-ui-text-secondary">
             Showing: <b>{label}</b> — {onBoard
               ? (targets[index]?.deal ? 'in its project card — Before Closed, on this deal' : 'its project card')
-              : (targets[index]?.deal ? 'its deal (it has no card on the board)' : 'no card on the board')}
+              : (targets[index]?.deal ? 'in the project screen, on this deal — it has no card on the board' : 'no card on the board')}
           </p>
         )}
       </div>

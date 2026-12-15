@@ -175,6 +175,18 @@ const COMPANY_OPTIONS = [
   { value: NO_COMPANY, label: 'No company' },
 ];
 
+/** A deal with no card on the board (a data alert's record): its popup still opens, under this stage. */
+const OFF_BOARD: BoardSection = {
+  key: 'none', label: 'Not on the board', accent: 'var(--status-t7-fg)', bg: 'var(--status-t7-bg)', items: [], emptyLabel: '',
+};
+function offBoardItem(deal: { id: string; kind: 'opportunity' | 'potential' }, title: string, sub: string | null): BoardCardItem {
+  return {
+    id: deal.id, kind: 'opportunity', badgeTop: '', badgeBottom: '', title, subtitle: sub, category: null,
+    pmName: null, pmLabel: '', onHold: false, dateISO: null, dateLabel: null, href: '',
+    assign: { kind: deal.kind, stage: '', label: '', userId: null },
+  };
+}
+
 export interface BoardSection {
   key: string;
   label: string;
@@ -1101,11 +1113,13 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
       ) : (
         <Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} />
       )}
-      {open && <BoardItemView item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
+      {open && <BoardItemView key={open.item.id} item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
         staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canAssign} canSetStage={canSetStage} onClose={() => setOpen(null)} />}
       {alertId && /^[0-9a-f-]{36}$/i.test(alertId) && (
         <AlertWalker key={`${alertId}:${alertStart}`} alertId={alertId} startAt={alertStart} findCard={findCard}
-          openCard={(c, deal) => setOpen({ item: c.item, section: c.section, dealFocus: deal })} closeCard={() => setOpen(null)} assignees={assignees} />
+          openCard={(c, deal) => setOpen({ item: c.item, section: c.section, dealFocus: deal })}
+          openDealCard={(deal, label, sub) => setOpen({ item: offBoardItem(deal, label, sub), section: OFF_BOARD, dealFocus: deal })}
+          closeCard={() => setOpen(null)} />
       )}
     </AssignContext.Provider>
     </MoveContext.Provider>
