@@ -24,6 +24,18 @@ export async function POST() {
   }
 }
 
+/** One alert, for the dashboard's alert walker (?alert=<id>). */
+export async function GET(req: NextRequest) {
+  const g = await requireRole(ADMINS, 'Only the General Manager or Ops Manager can see data alerts');
+  if (g.deny) return g.deny;
+  const id = req.nextUrl.searchParams.get('id') ?? '';
+  if (!UUID.test(id)) return NextResponse.json({ error: 'Pick an alert' }, { status: 400 });
+  const { data, error } = await g.admin.from('data_alerts').select('id, title, body, details, resolved_at').eq('id', id).maybeSingle();
+  if (error) return NextResponse.json({ error: 'Could not load the alert' }, { status: 500 });
+  if (!data) return NextResponse.json({ error: 'This alert no longer exists' }, { status: 404 });
+  return NextResponse.json({ alert: data });
+}
+
 export async function PATCH(req: NextRequest) {
   const g = await requireRole(ADMINS, 'Only the General Manager or Ops Manager can change data alerts');
   if (g.deny) return g.deny;

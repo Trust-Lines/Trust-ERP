@@ -119,14 +119,17 @@ export function DataAlertsClient({ alerts, loadError }: { alerts: AlertRow[]; lo
                         </span>
                         <span className="text-[12px] text-ui-text-secondary">{CHECK_LABEL[a.check_key] ?? a.check_key}</span>
                       </div>
-                      <h2 className={cn('m-0 text-[16px] font-semibold', HEADING)}>{a.title}</h2>
+                      <h2 className={cn('m-0 text-[16px] font-semibold', HEADING)}>
+                        {/* Show me: the dashboard opens this alert's cards one after the other. */}
+                        <Link href={`/dashboard?alert=${a.id}`} className="hover:underline">{a.title}</Link>
+                      </h2>
                       <p className="m-0 text-[13px] text-ui-body">{a.body}</p>
                       {!!a.details?.length && (
                         <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
                           {a.details.map((d, i) => (
                             <li key={i} className="flex flex-wrap items-center gap-2 text-[13px]">
                               {d.href ? (
-                                <Link href={d.href} className="inline-flex items-center gap-1 font-medium text-ui-link hover:underline">
+                                <Link href={`/dashboard?alert=${a.id}&i=${i}`} className="inline-flex items-center gap-1 font-medium text-ui-link hover:underline" title="Show it on the dashboard">
                                   {d.label} <ExternalLink size={12} aria-hidden />
                                 </Link>
                               ) : <span className="font-medium">{d.label}</span>}
