@@ -648,6 +648,8 @@ const FILTERS_KEY = 'dashboard.filters.v1';
 type Audience = 'clients' | 'leads' | 'both';
 /** Step-picker value: cards whose deal closed in the range, whatever step they're in now. */
 const DEAL_CLOSED = 'deal_closed';
+/** One board column's width (px) on every screen; past the screen's width the board scrolls sideways. */
+const BOARD_COL_MIN = 400;
 
 /** The board's date filter state — owned by BranchBoard so the dashboard layout can show it in
  *  the page heading while the board still filters by it. */
@@ -944,12 +946,15 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
           {kpis}
         </div>
       )}
-      {/* items-start: columns must NOT stretch to match the tallest one (grid's default). */}
+      {/* items-start: columns must NOT stretch to match the tallest one (grid's default).
+          Every column keeps one fixed width (BOARD_COL_MIN) on every screen: a wide screen spreads
+          them out, a smaller one scrolls sideways (scrollbar / Shift + wheel) instead of squeezing the
+          cards. Phones stack the columns. */}
       <div
         className={byPmNow
-          ? `grid items-start overflow-x-auto pb-2 [grid-template-columns:repeat(var(--board-cols),minmax(320px,1fr))] ${pageScroll ? 'gap-4' : 'gap-2.5'}`
-          : `grid grid-cols-1 items-start sm:grid-cols-2 xl:[grid-template-columns:repeat(var(--board-cols),minmax(0,1fr))] ${pageScroll ? 'gap-4' : 'gap-2.5'}`}
-        style={{ '--board-cols': visible.length } as React.CSSProperties}
+          ? `grid items-start overflow-x-auto pb-2 [grid-template-columns:repeat(var(--board-cols),minmax(var(--board-col-min),1fr))] ${pageScroll ? 'gap-4' : 'gap-2.5'}`
+          : `grid grid-cols-1 items-start md:overflow-x-auto md:pb-2 md:[grid-template-columns:repeat(var(--board-cols),minmax(var(--board-col-min),1fr))] ${pageScroll ? 'gap-4' : 'gap-2.5'}`}
+        style={{ '--board-cols': visible.length, '--board-col-min': `${BOARD_COL_MIN}px` } as React.CSSProperties}
       >
         {visible.map(column => (
           <Column
