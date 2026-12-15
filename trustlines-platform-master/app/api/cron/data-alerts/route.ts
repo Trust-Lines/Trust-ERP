@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { runDataAlerts } from '@/lib/dataAlerts/run';
+import { runDataAlertsLogged } from '@/lib/dataAlerts/trigger';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-// Daily: the system checks its own data (lib/dataAlerts) and tells the General Managers about new
+// Every 15 minutes (migration 170; was daily): the system checks its own data (lib/dataAlerts) and tells the General Managers about new
 // problems (migration 169). Scheduled in vercel.json after the ClickUp sync and the board snapshot;
 // Vercel calls it with `Authorization: Bearer $CRON_SECRET`.
 async function run(req: NextRequest) {
@@ -13,8 +13,10 @@ async function run(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
-    const report = await runDataAlerts(createAdminClient() as any);
-    return NextResponse.json({ ok: true, ...report });
+    // The Trust System can't tell us about its changes, so it is checked on this timer.
+    const r = await runDataAlertsLogged(createAdminClient() as any, 'schedule');
+    if (r.error) return NextResponse.json({ error: r.error }, { status: 500 });
+    return NextResponse.json({ ok: true, ran: r.ran });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Data alerts failed';
     console.error('[data-alerts]', message);

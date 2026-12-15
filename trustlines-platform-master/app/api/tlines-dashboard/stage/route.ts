@@ -1,8 +1,9 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { requireTlinesDashboard } from '@/lib/keyClients/access';
 import { logAudit } from '@/lib/audit/log';
 import { BOARD_STAGE_LABEL, isBoardStage } from '@/lib/board/stageOverride';
 import { seesAllProjects } from '@/lib/permissions/ownProjects';
+import { runDataAlertsLogged } from '@/lib/dataAlerts/trigger';
 import { HANDOVER_STAGES, handOverToTrust, type HandoverResult } from '@/lib/board/handover';
 
 // TLines dashboard → card → Stage: a PM puts a project in a board stage by hand
@@ -63,5 +64,7 @@ export async function PUT(req: Request) {
     handover = await handOverToTrust(admin, projectNo);
     if (handover.opened) await logAudit({ actorId: user.id, action: 'project.opened_in_trust', resource: `project_no:${projectNo}`, newValue: { via: 'dashboard' } });
   }
+  // A card moved: check the data again once the answer is out (lib/dataAlerts).
+  after(() => runDataAlertsLogged(admin, 'board_stage'));
   return NextResponse.json({ ok: true, stage, handover });
 }

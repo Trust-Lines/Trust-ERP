@@ -13,6 +13,8 @@ export async function POST() {
   if (g.deny) return g.deny;
   try {
     const report = await runDataAlerts(g.admin);
+    // Logged like the automatic runs, so the dashboard shows when it was last checked.
+    await g.admin.from('data_alert_runs').insert({ trigger: 'manual', found: report.found, opened: report.opened, resolved: report.resolved, skipped: report.skipped }).then(() => null, () => null);
     await logAudit({ actorId: g.user.id, action: 'data_alerts.run', resource: 'data_alerts', newValue: { ...report } });
     return NextResponse.json({ ok: true, ...report });
   } catch (e) {
