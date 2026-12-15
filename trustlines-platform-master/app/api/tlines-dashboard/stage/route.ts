@@ -5,7 +5,8 @@ import { logAudit } from '@/lib/audit/log';
 import { BOARD_STAGE_LABEL, isBoardStage } from '@/lib/board/stageOverride';
 import { seesAllProjects } from '@/lib/permissions/ownProjects';
 import { runDataAlertsLogged } from '@/lib/dataAlerts/trigger';
-import { HANDOVER_STAGES, handOverToTrust, type HandoverResult } from '@/lib/board/handover';
+import { handOverToTrust, type HandoverResult } from '@/lib/board/handover';
+import { opensInTrust } from '@/lib/board/handoverRule';
 
 // TLines dashboard → card → Stage: a PM puts a project in a board stage by hand
 // (board_stage_overrides, migration 166). Body: { projectNo, stage, note? } — stage null (or
@@ -62,8 +63,12 @@ export async function PUT(req: Request) {
   // the Trust System with its deal's details, unless it is there already).
   const fromBefore = (body?.from as string | undefined) ?? before?.stage ?? null;
   let handover: HandoverResult | null = null;
-  if (stage && HANDOVER_STAGES.has(stage) && (fromBefore === 'opportunity' || fromBefore === null || fromBefore === 'none')) {
-    handover = await handOverToTrust(admin, projectNo);
+  if (opensInTrust(stage, fromBefore)) {
+    // Only when the person confirmed it on the board (a project opened there isn't removed by
+    // moving the card back) — an unconfirmed move just moves the card.
+    handover = body?.openInTrust === true
+      ? await handOverToTrust(admin, projectNo)
+      : { opened: false, skipped: 'not confirmed on the board' };
     if (handover.opened) await logAudit({ actorId: user.id, action: 'project.opened_in_trust', resource: `project_no:${projectNo}`, newValue: { via: 'dashboard' } });
   }
   // A card moved: check the data again once the answer is out (lib/dataAlerts).

@@ -3,6 +3,7 @@
 import { MultiFilter } from '@/components/platform/production/MultiFilter';
 import { StatusPill, statusText } from './StatusPill';
 import { BOARD_STAGE_LABEL, type StageOverride } from '@/lib/board/stageOverride';
+import { opensInTrust, trustOpenWarning } from '@/lib/board/handoverRule';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -1045,9 +1046,12 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   const [dragging, setDragging] = React.useState<{ item: BoardCardItem; from: string } | null>(null);
   const move = React.useCallback(async (item: BoardCardItem, to: string, from?: string) => {
     setDragging(null);
+    // A move that opens the project in the Trust System is asked first, every time.
+    const openInTrust = item.kind !== 'trust' && opensInTrust(to, from);
+    if (openInTrust && !window.confirm(trustOpenWarning(item.projectNo, BOARD_STAGE_LABEL[to as keyof typeof BOARD_STAGE_LABEL] ?? to))) return;
     const res = await fetch('/api/tlines-dashboard/stage', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectNo: item.projectNo, stage: to, from }),
+      body: JSON.stringify({ projectNo: item.projectNo, stage: to, from, openInTrust }),
     }).catch(() => null);
     const b = res ? await res.json().catch(() => null) : null;
     if (!res?.ok) { toast.error(b?.error ?? 'Could not move the card'); return; }
