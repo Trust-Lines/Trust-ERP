@@ -50,6 +50,9 @@ export async function collectAlerts(admin: any): Promise<{ found: FoundAlert[]; 
 
   // PM-placed projects nobody else knows. Needs the Trust System; skipped (not resolved) without it.
   const { data: placedRows, error: placedErr } = await admin.from('board_stage_overrides').select('project_no, stage, set_at').limit(5000);
+  // Placed on purpose from "Won deals — no project" (migration 172): known to have no other source.
+  const { data: decidedRows } = await admin.from('won_deal_decisions').select('project_no').eq('decision', 'placed').limit(5000);
+  const placedOnPurpose = new Set(((decidedRows ?? []) as { project_no: string }[]).map(r => r.project_no));
   const trust = await loadTrustProjects({ includeDone: true });
   if (placedErr || trust.error) {
     skipped.push('placed_without_source');
@@ -62,7 +65,7 @@ export async function collectAlerts(admin: any): Promise<{ found: FoundAlert[]; 
       if (no && !dealByNo.has(no)) dealByNo.set(no, d);
     }
     found.push(...placedWithoutSource({
-      placed: (placedRows ?? []).filter((r: any) => isBoardStage(r.stage)).map((r: any) => ({
+      placed: (placedRows ?? []).filter((r: any) => isBoardStage(r.stage) && !placedOnPurpose.has(r.project_no)).map((r: any) => ({
         projectNo: r.project_no, stage: r.stage, stageLabel: BOARD_STAGE_LABEL[r.stage as keyof typeof BOARD_STAGE_LABEL], setAt: r.set_at,
       })),
       trustNos: new Set(trust.projects.map(p => projectNumber(p.projectNo)).filter((n): n is string => !!n)),
