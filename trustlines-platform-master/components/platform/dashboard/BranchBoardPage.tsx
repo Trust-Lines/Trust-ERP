@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { isoDateToUS as fmtDate } from '@/lib/formatters';
 import { ownProjectsOnly, seesAllProjects } from '@/lib/permissions/ownProjects';
-import { boardAssignAllowed } from '@/lib/board/assignAccess';
+import { BOARD_COMPANY_KEY, boardAssignAllowed, boardRightAllowed } from '@/lib/board/assignAccess';
 import { isInstalling as installingOn, loadStageSpells } from '@/lib/board/stageHistory';
 import { withDashboardOnly } from '@/lib/permissions/dashboardOnly';
 import { DataAlertsStrip } from '@/components/platform/dataAlerts/DataAlertsStrip';
@@ -168,7 +168,10 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   const coordinator = await seesAllProjects(user.id);
   const assignedRegions = coordinator ? [] : await getAssignedRegions(admin, user.id);
   // Trust PM / T-Lines PM pickers on the cards: Roles → "Assign dashboard cards", or a Coordinator.
-  const mayAssign = boardAssignAllowed(userRole, withDashboardOnly(await getRolePermissions(admin, userRole), (profileData as { dashboard_only?: boolean } | null)?.dashboard_only === true), coordinator);
+  const myPerms = withDashboardOnly(await getRolePermissions(admin, userRole), (profileData as { dashboard_only?: boolean } | null)?.dashboard_only === true);
+  const mayAssign = boardAssignAllowed(userRole, myPerms, coordinator);
+  // Company on any card without one: Roles → "Set the company of any dashboard card", or a Coordinator.
+  const mayCompanyAny = boardRightAllowed(BOARD_COMPANY_KEY, userRole, myPerms, coordinator);
   const visibleRegions = REGIONS.filter(r => regionAllows(assignedRegions, r.code));
   const regionCodes = visibleRegions.map(r => r.code);
 
@@ -791,7 +794,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       assignees={marketingAssignees ?? []}
       canEdit={canEditOpportunities}
       // A card's company is set once from here (only while it has none); changing it is done on the project.
-      companyEdit={['general_manager', 'ops_manager', 'tlines_pm'].includes(userRole) ? 'empty' : 'none'}
+      companyEdit={mayCompanyAny || userRole === 'tlines_pm' ? 'empty' : 'none'}
       canCreateTask={SALES_INTAKE_ROLES.includes(userRole)}
       trustError={trust.error}
       users={boardUsers}

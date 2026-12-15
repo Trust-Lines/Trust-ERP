@@ -3,6 +3,7 @@ import { requireUser } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/audit/log';
 import { projectNumber } from '@/lib/keyClients/match';
+import { BOARD_COMPANY_KEY, canDoOnBoard } from '@/lib/board/assignAccess';
 import { SERVICE_LINES, SERVICE_LINE_VALUES, serviceLineFromCode, serviceLineFromIndustry } from '@/lib/regions';
 
 export const dynamic = 'force-dynamic';
@@ -12,9 +13,9 @@ export const dynamic = 'force-dynamic';
 //   PUT { kind: 'opportunity'|'potential'|'project'|'trust', id, no, serviceLine }
 // Stored where the board reads it: a deal card → the deal's Industry (industry_raw); a project /
 // Trust / installation card → our project(s) with that number (service_line), else the deals with
-// that number. Set once, only while the card has no company: General / Ops managers on
-// any card, a T-Lines PM on their own. Changing an existing company is done on the project. Audit-logged.
-const MANAGERS = ['general_manager', 'ops_manager'];
+// that number. Set once, only while the card has no company: on any card with Roles →
+// "Set the company of any dashboard card" (GM / ops until set separately) or as a Coordinator,
+// a T-Lines PM on their own. Changing an existing company is done on the project. Audit-logged.
 const UUID = /^[0-9a-f-]{36}$/i;
 
 type Deal = { id: string; industry_raw: string | null; external_project_code: string | null };
@@ -29,7 +30,7 @@ export async function PUT(req: Request) {
   const admin = createAdminClient() as any;
   const { data: prof } = await admin.from('profiles').select('role').eq('id', user.id).single();
   const role = (prof as { role?: string } | null)?.role ?? '';
-  const manager = MANAGERS.includes(role);
+  const manager = await canDoOnBoard(admin, user.id, BOARD_COMPANY_KEY);
   if (!manager && role !== 'tlines_pm') return NextResponse.json({ error: 'You can’t set a card’s company' }, { status: 403 });
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
