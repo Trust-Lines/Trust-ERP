@@ -961,7 +961,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   );
 }
 
-export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canSetStage = false, canSetInstallDate = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
+export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
   /** /dashboard only: the "View as Gantt chart" toggle and, while it shows, its data. */
   gantt?: BoardGantt;
   /** 'dashboard' = Figma "General Manager" (767:13745) on /dashboard: General / Dashboard crumbs,
@@ -984,6 +984,8 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   /** Sales roles: Clients + Leads first, no PM filters. */
   salesView?: boolean;
   canAssign?: boolean;
+  /** Add / change the card's meeting tasks (T Lines / Trust Lines Tasks). */
+  canEditTrustTasks?: boolean;
   /** Move a project to another stage by hand (board_stage_overrides): dashboard managers and PMs. */
   canSetStage?: boolean;
   /** Set a card's installation date (writes T-Lines PM → Installation): who may edit that plan. */
@@ -1114,7 +1116,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
         <Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} />
       )}
       {open && <BoardItemView key={open.item.id} item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
-        staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canAssign} canSetStage={canSetStage} onClose={() => setOpen(null)} />}
+        staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage} onClose={() => setOpen(null)} />}
       {alertId && /^[0-9a-f-]{36}$/i.test(alertId) && (
         <AlertWalker key={`${alertId}:${alertStart}`} alertId={alertId} startAt={alertStart} findCard={findCard}
           openCard={(c, deal) => setOpen({ item: c.item, section: c.section, dealFocus: deal })}

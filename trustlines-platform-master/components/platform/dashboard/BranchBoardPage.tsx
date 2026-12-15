@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { isoDateToUS as fmtDate } from '@/lib/formatters';
 import { ownProjectsOnly, seesAllProjects } from '@/lib/permissions/ownProjects';
+import { boardAssignAllowed } from '@/lib/board/assignAccess';
 import { isInstalling as installingOn, loadStageSpells } from '@/lib/board/stageHistory';
 import { withDashboardOnly } from '@/lib/permissions/dashboardOnly';
 import { DataAlertsStrip } from '@/components/platform/dataAlerts/DataAlertsStrip';
@@ -164,7 +165,10 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   }
 
   // A Coordinator (profiles.sees_all_projects) sees every region too, not only their assigned ones.
-  const assignedRegions = (await seesAllProjects(user.id)) ? [] : await getAssignedRegions(admin, user.id);
+  const coordinator = await seesAllProjects(user.id);
+  const assignedRegions = coordinator ? [] : await getAssignedRegions(admin, user.id);
+  // Trust PM / T-Lines PM pickers on the cards: Roles → "Assign dashboard cards", or a Coordinator.
+  const mayAssign = boardAssignAllowed(userRole, withDashboardOnly(await getRolePermissions(admin, userRole), (profileData as { dashboard_only?: boolean } | null)?.dashboard_only === true), coordinator);
   const visibleRegions = REGIONS.filter(r => regionAllows(assignedRegions, r.code));
   const regionCodes = visibleRegions.map(r => r.code);
 
@@ -360,7 +364,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         trustError={trust.error}
         users={boardUsers}
       meId={user.id}
-        canAssign={KEY_CLIENT_ADMIN_ROLES.includes(userRole)}
+        canAssign={mayAssign}
+        canEditTrustTasks={KEY_CLIENT_ADMIN_ROLES.includes(userRole)}
         layout={layout}
         top={isDashboard
           ? <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><DailyOverview fullName={profile?.full_name ?? ''} role={userRole} />{alertsStrip}</div>
@@ -782,7 +787,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       trustError={trust.error}
       users={boardUsers}
       meId={user.id}
-      canAssign={KEY_CLIENT_ADMIN_ROLES.includes(userRole)}
+      canAssign={mayAssign}
+      canEditTrustTasks={KEY_CLIENT_ADMIN_ROLES.includes(userRole)}
       canSetStage={KEY_CLIENT_ADMIN_ROLES.includes(userRole) || ['tlines_pm', 'trustlines_pm', 'project_manager'].includes(userRole)}
       canSetInstallDate={maySetInstallDate}
       // A server element passed as a prop into a client component is checked like a list child in

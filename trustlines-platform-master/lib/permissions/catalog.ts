@@ -182,6 +182,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: 'edit.team',      label: 'Invite / edit / remove members' },
       { key: 'edit.roles',     label: 'Manage roles & permissions' },
       { key: 'edit.production', label: 'Change production board / statuses' },
+      { key: 'edit.board_assign', label: 'Assign dashboard cards (Trust PM / T-Lines PM)', hint: 'Dashboard card → the Trust PM and T-Lines PM pickers. Off → the card shows who is assigned but can’t change it. GM, ops and sales & marketing manager until set separately; a person marked "Coordinator" on Team gets it too.' },
       { key: 'edit.board_tasks', label: 'Assign dashboard card tasks', hint: 'Dashboard card → T Lines / Trust Lines Tasks: add tasks for anyone, reassign, rename and delete. Off → people can still add tasks for themselves and tick their own. GM, ops and sales & marketing manager until set separately; a person marked "Coordinator" on Team gets it too.' },
       { key: 'edit.it', label: 'Handle IT tickets & equipment', hint: 'Close tickets as solved / not solved, Access Computer, and add / edit / delete IT items. GM and Ops Manager until set separately.' },
       { key: 'edit.payments', label: 'Edit payments', hint: 'Finance → Payments: paid amounts and dates, transaction / invoice numbers, QuickBook. GM and accounting until set separately.' },
@@ -332,6 +333,8 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   'edit.it': ['general_manager', 'ops_manager'],
   // Dashboard card tasks were managed by the key-client admins (lib/keyClients/roles).
   'edit.board_tasks': ['general_manager', 'ops_manager', 'sales_marketing_manager'],
+  // Setting a card's Trust PM / T-Lines PM was the key-client admins too.
+  'edit.board_assign': ['general_manager', 'ops_manager', 'sales_marketing_manager'],
   // Who could edit the installation plan before it had its own switch (lib/installations/access).
   'edit.installation': ['general_manager', 'ops_manager', 'tlines_pm', 'trustlines_pm'],
   // Deleting a whole project from the Production Board was these roles only.
