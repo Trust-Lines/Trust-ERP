@@ -617,6 +617,15 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       admin.from('prospect_potentials').select(cols).or(pattern).is('deleted_at', null).limit(200),
     ]) as unknown as [{ data: DealRow[] | null }, { data: DealRow[] | null }];
     const deals = [...(o.data ?? []).map(d => ({ ...d, kind: 'opportunity' as const })), ...(pt.data ?? []).map(d => ({ ...d, kind: 'potential' as const }))];
+    // These cards are not among the ones whose "Assign to" was read above (open deals, Trust projects):
+    // read theirs too, or a PM's pick looks gone after a reload.
+    const placedAssign = await fetchInChunks(deals.map(d => d.id), chunk => admin.from('board_assignees')
+      .select('item_kind, item_id, stage, user_id').in('item_id', chunk))
+      .catch(() => []) as { item_kind: string; item_id: string; stage: string; user_id: string }[];
+    for (const a of placedAssign) {
+      assigneeOf.set(`${a.item_kind}:${a.item_id}:${a.stage}`, a.user_id);
+      if (a.stage.endsWith(':tlines_pm')) tlinesAnyStage.set(`${a.item_kind}:${a.item_id}`, a.user_id);
+    }
     for (const no of unplaced) {
       const d = deals.find(x => projectNumber(x.external_project_code) === no && x.region);
       const col = d ? allColumns.findIndex(c => c.regionCode === d.region) : -1;
