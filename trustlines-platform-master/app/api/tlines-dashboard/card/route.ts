@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getRolePermissions } from '@/lib/permissions/server';
 import { pageAllowed } from '@/lib/permissions/catalog';
-import { projectNumber } from '@/lib/keyClients/match';
+import { PROJECT_NO_RE, projectNumber } from '@/lib/keyClients/match';
 import { loadCardDetails, moneyLevel } from '@/lib/dashboard/cardDetails';
 import { CARD_TAB_PERMS, type CardDeal, type CardProject } from '@/lib/dashboard/cardTabs';
 
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
   const level = moneyLevel(role, (perms as { all?: boolean } | null)?.all === true);
 
   const q = new URL(req.url).searchParams;
-  const no = /^\d{2,10}$/.test(q.get('no') ?? '') ? q.get('no')! : null;
+  const no = PROJECT_NO_RE.test(q.get('no') ?? '') ? q.get('no')! : null;
   const kind = q.get('kind') ?? '';
   const id = UUID.test(q.get('id') ?? '') ? q.get('id')! : null;
 

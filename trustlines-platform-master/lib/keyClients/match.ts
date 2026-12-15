@@ -77,9 +77,18 @@ export function buildMatcher(clients: KeyClientDef[], links: KeyClientLink[] = [
   return { byName, forOpportunity, includedItem };
 }
 
-/** "STSE507" / "442-NW" / "#507" → "507" (the number the TLines sheet shows). */
+/** A board project number: "507", or a T-series hotel job ("T1"). */
+export const PROJECT_NO_RE = /^(\d{1,10}|T\d{1,6})$/;
+
+/**
+ * "STSE507" / "442-NW" / "#507" → "507" (the number the TLines sheet shows). ClickUp's T series
+ * (hotel jobs: "T1", "T 9", "T1-ST3") → "T1" / "T9" — its own numbers, not #1 / #9.
+ */
 export function projectNumber(code: string | null | undefined): string | null {
-  const m = String(code ?? '').match(/\d{2,}/);
+  const s = String(code ?? '');
+  const t = s.match(/^\s*#?\s*T\s*-?\s*(\d{1,6})(?!\d)/i);
+  if (t) return `T${Number(t[1])}`;
+  const m = s.match(/\d{2,}/);
   return m ? m[0] : null;
 }
 

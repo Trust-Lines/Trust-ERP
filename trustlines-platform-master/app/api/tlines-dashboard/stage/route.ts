@@ -1,4 +1,5 @@
 import { NextResponse, after } from 'next/server';
+import { PROJECT_NO_RE } from '@/lib/keyClients/match';
 import { requireTlinesDashboard } from '@/lib/keyClients/access';
 import { logAudit } from '@/lib/audit/log';
 import { BOARD_STAGE_LABEL, isBoardStage } from '@/lib/board/stageOverride';
@@ -22,8 +23,9 @@ export async function PUT(req: Request) {
   if (!anyProject && !PM_ROLES.includes(role)) return NextResponse.json({ error: 'You can’t change dashboard stages' }, { status: 403 });
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
-  const projectNo = typeof body?.projectNo === 'string' ? body.projectNo.trim().replace(/^#/, '') : '';
-  if (!/^[0-9]{1,8}$/.test(projectNo)) return NextResponse.json({ error: 'This card has no project number' }, { status: 400 });
+  const projectNo = typeof body?.projectNo === 'string' ? body.projectNo.trim().replace(/^#/, '').toUpperCase() : '';
+  // "507", or a T-series hotel job ("T1"; migration 171).
+  if (!PROJECT_NO_RE.test(projectNo) || projectNo.length > 8) return NextResponse.json({ error: 'This card has no project number' }, { status: 400 });
   const raw = body?.stage;
   const stage = raw === null || raw === 'auto' || raw === '' ? null : raw;
   if (stage !== null && !isBoardStage(stage)) return NextResponse.json({ error: 'Pick a stage' }, { status: 400 });
