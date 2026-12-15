@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { parseQuickView, type QuickViewTarget } from '@/lib/marketing/quickViewLink';
+import { PROJECT_NO_RE } from '@/lib/keyClients/match';
 import type { AlertDetail } from '@/lib/dataAlerts/checks';
 
 interface Alert { id: string; check_key: string; subject_key: string; title: string; body: string; details: AlertDetail[] | null }
@@ -13,10 +14,10 @@ interface Alert { id: string; check_key: string; subject_key: string; title: str
 /** One record to show: its deal (when it has one) and the project number its card carries. */
 interface Target { deal: QuickViewTarget | null; no: string | null }
 
-/** "262" / "#262" → "262"; codes like "R-12P" or "T1" don't name a board card. */
+/** "262" / "#262" → "262", "T1" → "T1"; codes like "R-12P" don't name a board card. */
 function subjectNumber(subject: string | null | undefined): string | null {
-  const m = String(subject ?? '').trim().match(/^#?(\d+)$/);
-  return m ? m[1] : null;
+  const s = String(subject ?? '').trim().replace(/^#/, '').toUpperCase();
+  return PROJECT_NO_RE.test(s) ? s : null;
 }
 
 // Dashboard ?alert=<id>&i=<n>: walks the user through one data alert's records on the board. Each
@@ -31,7 +32,7 @@ export function AlertWalker<T>({ alertId, startAt, findCard, openCard, openDealC
   /** Open the card, on this deal's tab when given. */
   openCard: (card: T, deal: QuickViewTarget | null) => void;
   /** A deal with no card on the board: the same project screen, built for the deal alone. */
-  openDealCard: (deal: QuickViewTarget, label: string, sub: string | null) => void;
+  openDealCard: (deal: QuickViewTarget, label: string, sub: string | null, projectNo: string | null) => void;
   closeCard: () => void;
 }) {
   const router = useRouter();
@@ -69,7 +70,7 @@ export function AlertWalker<T>({ alertId, startAt, findCard, openCard, openDealC
     const card = findCard(t.deal?.id ?? null, t.no);
     const d = alert?.details?.[index];
     if (card) { setOnBoard(true); openCard(card, t.deal); }
-    else if (t.deal) { setOnBoard(false); openDealCard(t.deal, d?.label ?? 'Sales deal', d?.sub ?? null); }
+    else if (t.deal) { setOnBoard(false); openDealCard(t.deal, d?.label ?? 'Sales deal', d?.sub ?? null, t.no); }
     else { closeCard(); setOnBoard(false); }
     // findCard / openCard / closeCard come from the board and change with it; the record is what matters.
   }, [targets, index]);

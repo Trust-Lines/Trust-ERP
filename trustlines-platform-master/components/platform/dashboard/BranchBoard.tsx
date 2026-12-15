@@ -179,9 +179,11 @@ const COMPANY_OPTIONS = [
 const OFF_BOARD: BoardSection = {
   key: 'none', label: 'Not on the board', accent: 'var(--status-t7-fg)', bg: 'var(--status-t7-bg)', items: [], emptyLabel: '',
 };
-function offBoardItem(deal: { id: string; kind: 'opportunity' | 'potential' }, title: string, sub: string | null): BoardCardItem {
+function offBoardItem(deal: { id: string; kind: 'opportunity' | 'potential' }, title: string, sub: string | null, projectNo: string | null): BoardCardItem {
+  // With its number the popup offers Stage, so a PM can put the project on the board from here.
   return {
-    id: deal.id, kind: 'opportunity', badgeTop: '', badgeBottom: '', title, subtitle: sub, category: null,
+    projectNo,
+    id: deal.id, kind: 'opportunity', badgeTop: projectNo ? `#${projectNo}` : '', badgeBottom: '', title, subtitle: sub, category: null,
     pmName: null, pmLabel: '', onHold: false, dateISO: null, dateLabel: null, href: '',
     assign: { kind: deal.kind, stage: '', label: '', userId: null },
   };
@@ -1120,7 +1122,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
       {alertId && /^[0-9a-f-]{36}$/i.test(alertId) && (
         <AlertWalker key={`${alertId}:${alertStart}`} alertId={alertId} startAt={alertStart} findCard={findCard}
           openCard={(c, deal) => setOpen({ item: c.item, section: c.section, dealFocus: deal })}
-          openDealCard={(deal, label, sub) => setOpen({ item: offBoardItem(deal, label, sub), section: OFF_BOARD, dealFocus: deal })}
+          openDealCard={(deal, label, sub, no) => setOpen({ item: offBoardItem(deal, label, sub, no), section: OFF_BOARD, dealFocus: deal })}
           closeCard={() => setOpen(null)} />
       )}
     </AssignContext.Provider>

@@ -68,6 +68,14 @@ describe('projectNumber', () => {
     expect(projectNumber('#330-EXT2')).toBe('330');
     expect(projectNumber(null)).toBeNull();
   });
+  it('reads ClickUp\'s T series (hotel jobs) as its own numbers', () => {
+    expect(projectNumber('T1')).toBe('T1');
+    expect(projectNumber('T 9')).toBe('T9');
+    expect(projectNumber('T1-ST3')).toBe('T1');
+    expect(projectNumber('#t12')).toBe('T12');
+    expect(projectNumber('STSE507')).toBe('507');
+    expect(projectNumber('TL 507')).toBe('507');
+  });
 });
 
 describe('buildMatcher — Potentials and explicit includes', () => {

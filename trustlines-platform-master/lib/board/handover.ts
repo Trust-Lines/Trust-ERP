@@ -30,6 +30,8 @@ async function dealFor(admin: any, projectNo: string) {
 
 export async function handOverToTrust(admin: any, projectNo: string): Promise<HandoverResult> {
   try {
+    // The Trust System numbers its projects with digits; a T-series job ("T1") isn't opened there.
+    if (!/^\d+$/.test(projectNo)) return { opened: false, skipped: 'T-series number — the Trust System takes digits only' };
     const deal = await dealFor(admin, projectNo);
     if (!deal) return { opened: false, skipped: 'no Sales deal with this number' };
     if (!deal.region) return { opened: false, skipped: 'its deal has no region' };
