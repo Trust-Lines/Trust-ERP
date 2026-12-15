@@ -991,7 +991,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   assignees: { id: string; full_name: string }[];
   canEdit: boolean;
 }) {
-  const [open, setOpen] = React.useState<{ item: BoardCardItem; section: BoardSection; focus?: CardFocus } | null>(null);
+  const [open, setOpen] = React.useState<{ item: BoardCardItem; section: BoardSection; focus?: CardFocus; dealFocus?: { id: string; kind: 'opportunity' | 'potential' } | null } | null>(null);
   const [assigned, setAssigned] = React.useState<Record<string, string | null>>({});
   const assignOptions = React.useMemo(() => users.map(u => ({ value: u.id, label: u.full_name })), [users]);
   const pmOptions = React.useMemo(() => users.filter(u => u.role === 'tlines_pm').map(u => ({ value: u.id, label: u.full_name })), [users]);
@@ -1052,12 +1052,15 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   const searchParams = useSearchParams();
   const alertId = searchParams.get('alert');
   const alertStart = Math.max(0, Number(searchParams.get('i')) || 0);
-  const findCard = React.useCallback((id: string) => {
-    for (const c of columns) for (const s of c.sections) {
-      const item = s.items.find(i => i.id === id);
-      if (item) return { item, section: s };
-    }
-    return null;
+  // The deal's own card, else the project's card (same number) — a project card shows every deal
+  // of its number, so both deals of a duplicate open in the one project screen.
+  const findCard = React.useCallback((id: string | null, no: string | null) => {
+    const all = columns.flatMap(c => c.sections.flatMap(s => s.items.map(item => ({ item, section: s }))));
+    const own = id ? all.find(c => c.item.id === id) : undefined;
+    if (own) return own;
+    if (!no) return null;
+    const same = all.filter(c => (c.item.projectNo ?? projectNumber(c.item.badgeTop)) === no);
+    return same.find(c => c.item.kind !== 'opportunity') ?? same[0] ?? null;
   }, [columns]);
   // The step filter offers the board's own steps, in board order.
   // Leads aren't a step here (the Clients / Leads picker shows them); Deal Closed sits where the
@@ -1098,11 +1101,11 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
       ) : (
         <Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} />
       )}
-      {open && <BoardItemView item={open.item} section={open.section} focus={open.focus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
+      {open && <BoardItemView item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
         staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canAssign} canSetStage={canSetStage} onClose={() => setOpen(null)} />}
       {alertId && /^[0-9a-f-]{36}$/i.test(alertId) && (
         <AlertWalker key={`${alertId}:${alertStart}`} alertId={alertId} startAt={alertStart} findCard={findCard}
-          openCard={c => setOpen({ item: c.item, section: c.section })} closeCard={() => setOpen(null)} assignees={assignees} />
+          openCard={(c, deal) => setOpen({ item: c.item, section: c.section, dealFocus: deal })} closeCard={() => setOpen(null)} assignees={assignees} />
       )}
     </AssignContext.Provider>
     </MoveContext.Provider>

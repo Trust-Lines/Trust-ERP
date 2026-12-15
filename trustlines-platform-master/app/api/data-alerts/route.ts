@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   if (g.deny) return g.deny;
   const id = req.nextUrl.searchParams.get('id') ?? '';
   if (!UUID.test(id)) return NextResponse.json({ error: 'Pick an alert' }, { status: 400 });
-  const { data, error } = await g.admin.from('data_alerts').select('id, title, body, details, resolved_at').eq('id', id).maybeSingle();
+  const { data, error } = await g.admin.from('data_alerts').select('id, check_key, subject_key, title, body, details, resolved_at').eq('id', id).maybeSingle();
   if (error) return NextResponse.json({ error: 'Could not load the alert' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'This alert no longer exists' }, { status: 404 });
   return NextResponse.json({ alert: data });
