@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireTlinesDashboard } from '@/lib/keyClients/access';
 import { BOARD_STAGES } from '@/lib/board/stageOverride';
+import { canAssignBoard } from '@/lib/board/assignAccess';
 
 const KINDS = ['trust', 'opportunity', 'potential'];
 // installation / completed: the installation plan's cards (item_id = installations.id).
@@ -16,9 +17,12 @@ const ROLES = ['trust_pm', 'tlines_pm'];
 // is stored under the plain stage (so every assignment made before there were two stays the
 // Trust PM), the T-Lines PM under "<stage>:tlines_pm" — no schema change needed.
 export async function PUT(req: Request) {
-  const { user, admin, canManage, deny } = await requireTlinesDashboard('page.dashboard');
+  const { user, admin, deny } = await requireTlinesDashboard('page.dashboard');
   if (deny) return deny;
-  if (!canManage) return NextResponse.json({ error: 'You can’t assign dashboard cards' }, { status: 403 });
+  // Roles page → "Assign dashboard cards", or a Coordinator (Team).
+  if (!(await canAssignBoard(admin, user.id))) {
+    return NextResponse.json({ error: 'You can’t assign dashboard cards — ask the General Manager to turn on “Assign dashboard cards” for your role.' }, { status: 403 });
+  }
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
