@@ -77,7 +77,10 @@ export async function PUT(req: Request) {
 
   const current = [...projects.map(projectCompany), ...deals.map(dealCompany)].find(Boolean) ?? null;
   // Set once from the dashboard: an existing company is changed on the project itself.
-  if (current) return NextResponse.json({ error: 'This card already has a company — change it on the project' }, { status: 409 });
+  if (current) {
+    const name = SERVICE_LINES.find(s => s.value === current)?.label ?? current;
+    return NextResponse.json({ error: `${no ? `#${no}` : 'This card'} is already ${name} (from its ${projects.length ? 'project' : 'Sales deal'}) — reload the page; to change it, change it on the ${projects.length ? 'project' : 'deal'}.` }, { status: 409 });
+  }
   if (!manager) {
     // A T-Lines PM: only their own card.
     const ownProject = projects.some(p => p.tlines_pm_id === user.id);
