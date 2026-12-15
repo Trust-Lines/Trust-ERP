@@ -58,7 +58,7 @@ export function DataAlertsStripView({ high, medium, top, lastRunAt, lastRunFaile
           <ul className="m-0 flex min-w-0 flex-1 list-none flex-wrap gap-x-4 gap-y-1 p-0">
             {top.map(a => (
               <li key={a.id} className="min-w-0 max-w-[420px] truncate">
-                <Link href="/data-alerts" className="text-ui-body hover:underline" title={a.title}>{a.title}</Link>
+                <Link href={`/dashboard?alert=${a.id}`} scroll={false} className="text-ui-body hover:underline" title={`Show: ${a.title}`}>{a.title}</Link>
               </li>
             ))}
           </ul>
