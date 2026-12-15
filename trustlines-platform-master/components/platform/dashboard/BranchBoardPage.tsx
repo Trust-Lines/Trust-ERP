@@ -37,6 +37,7 @@ import { isoDateToUS as fmtDate } from '@/lib/formatters';
 import { ownProjectsOnly, seesAllProjects } from '@/lib/permissions/ownProjects';
 import { isInstalling as installingOn, loadStageSpells } from '@/lib/board/stageHistory';
 import { withDashboardOnly } from '@/lib/permissions/dashboardOnly';
+import { DataAlertsStrip } from '@/components/platform/dataAlerts/DataAlertsStrip';
 import type { StageSpell } from '@/lib/board/stageSpell';
 
 // Shared by /tlines-pm (layout "board", the branch board as it always was) and /dashboard
@@ -146,6 +147,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   const { data: profileData } = await supabase.from('profiles').select('*').eq('id', user.id).single();
   const profile = profileData as { role: string | null; full_name: string | null; company_side?: string | null } | null;
   const userRole = profile?.role ?? 'ops_manager';
+  // What the data checks found (lib/dataAlerts), live — the General Manager / Ops Manager only.
+  const alertsStrip = isDashboard && ['general_manager', 'ops_manager'].includes(userRole) ? <DataAlertsStrip /> : null;
 
   // One page, two dashboards — by the company the person works for (Team → company side):
   // T-Lines (the branch board below) or Trust Lines (lib/dashboard/trustView: the Trust System's
@@ -360,7 +363,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         canAssign={KEY_CLIENT_ADMIN_ROLES.includes(userRole)}
         layout={layout}
         top={isDashboard
-          ? <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><DailyOverview fullName={profile?.full_name ?? ''} role={userRole} /></div>
+          ? <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><DailyOverview fullName={profile?.full_name ?? ''} role={userRole} />{alertsStrip}</div>
           : <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><TopSummaryRow fullName={profile?.full_name ?? ''} role={userRole} kpis={t.kpis} /></div>}
         kpis={isDashboard ? (
           <div key="kpis" className={TILE_ROW}>
@@ -785,7 +788,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       // A server element passed as a prop into a client component is checked like a list child in
       // dev (React 19 / Next 16) — the key only silences that false "unique key" warning.
       top={isDashboard
-        ? <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><DailyOverview fullName={profile?.full_name ?? ''} role={userRole} /></div>
+        ? <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><DailyOverview fullName={profile?.full_name ?? ''} role={userRole} />{alertsStrip}</div>
         : <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><TopSummaryRow fullName={profile?.full_name ?? ''} role={userRole} kpis={kpis} /></div>}
     />
   );

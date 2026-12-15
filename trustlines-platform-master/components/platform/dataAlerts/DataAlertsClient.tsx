@@ -8,6 +8,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, RefreshCw, Undo2 } from 'luc
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageCrumbs } from '@/components/platform/shared/PageCrumbs';
+import { LiveRefresh } from '@/components/platform/shared/LiveRefresh';
 import { HEADING } from '@/components/platform/shared/panelStyles';
 import { CHECK_LABEL, type AlertDetail } from '@/lib/dataAlerts/checks';
 import { isoDateToUS as fmtDate } from '@/lib/formatters';
@@ -61,12 +62,14 @@ export function DataAlertsClient({ alerts, loadError }: { alerts: AlertRow[]; lo
 
   return (
     <div className="flex flex-col gap-[30px]">
+      {/* Live: alerts found or fixed while the page is open show up without reloading. */}
+      <LiveRefresh name="data-alerts-page" tables={['data_alerts', 'data_alert_runs']} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-[5px] leading-[1.35]">
           <PageCrumbs items={[{ label: 'Admin', href: '/team' }, { label: 'Data Alerts', href: '/data-alerts' }]} />
           <h1 className={cn('m-0 text-[28px] font-semibold leading-[1.35]', HEADING)}>Data Alerts</h1>
           <p className="m-0 text-[13px] text-ui-body">
-            The system checks its own data every morning and tells you what looks wrong — the same project number on several deals,
+            The system checks its own data whenever it changes (and every 15 minutes) and tells you what looks wrong — the same project number on several deals,
             cards on the board that no system has data for. New problems also come to your notifications.
           </p>
         </div>

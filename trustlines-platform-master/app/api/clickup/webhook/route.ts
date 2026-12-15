@@ -3,6 +3,7 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getTaskFull } from '@/lib/clickup/client';
 import { CONTACT_SOURCES, DEAL_SOURCES } from '@/lib/clickup/dailySync';
+import { runDataAlertsLogged } from '@/lib/dataAlerts/trigger';
 import { runTopUpSoon, syncChangedTask } from '@/lib/clickup/liveSync';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -46,6 +47,9 @@ export async function POST(req: NextRequest) {
       if (actorId) await runTopUpSoon(admin, actorId);
     } catch (e) {
       console.error('[clickup webhook]', taskId, e instanceof Error ? e.message : e);
+    } finally {
+      // A deal arrived or changed: check the data again (lib/dataAlerts, at most once a minute).
+      await runDataAlertsLogged(admin, 'clickup');
     }
   });
   return NextResponse.json({ ok: true });
