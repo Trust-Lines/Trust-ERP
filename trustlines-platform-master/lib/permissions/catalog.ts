@@ -186,6 +186,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: 'edit.production', label: 'Change production board / statuses' },
       { key: 'edit.won_deals', label: 'Decide on won deals with no project', hint: 'Won deals — no project: put one on the board in a stage (Completed for a finished job) or mark it as not a project, and undo. GM and ops manager until set separately.' },
       { key: 'edit.sales_products', label: 'Manage standard products', hint: 'Deal window → Make an estimate → Standard products: add, change and remove the products and sale prices salespeople pick from. GM, ops and sales & marketing manager until set separately.' },
+      { key: 'edit.board_timeline', label: 'Set project deadlines', hint: 'Dashboard card → Deadlines: make a project Priority (standard times from Finalization) and change any step’s days. Everyone who sees the card sees its warnings. GM and T-Lines PM until set separately.' },
       { key: 'edit.board_archive', label: 'Archive dashboard cards', hint: 'Dashboard card → Archive, and the board’s Archive list (see every archived project, restore it). The project leaves the board; all its board data is kept in the archive. GM only until set separately.' },
       { key: 'edit.board_company', label: 'Set the company of any dashboard card', hint: 'Dashboard card → Company, on any card that has none yet (Store Maker / Premium Store Fitout / Design Build). Off → a T-Lines PM can still set it on their own cards. GM and ops manager until set separately; a person marked "Coordinator" on Team gets it too.' },
       { key: 'edit.board_assign', label: 'Assign dashboard cards (Trust PM / T-Lines PM)', hint: 'Dashboard card → the Trust PM and T-Lines PM pickers. Off → the card shows who is assigned but can’t change it. GM, ops and sales & marketing manager until set separately; a person marked "Coordinator" on Team gets it too.' },
@@ -351,6 +352,8 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   // Production Board PO / USD and MULTIPLIER (migration 174): opt-in like the Trust System.
   // Dashboard Archive (migration 175): the GM decides which projects leave the board.
   'edit.board_archive': ['general_manager'],
+  // Dashboard stage deadlines (migration 176): the PMs plan their own projects.
+  'edit.board_timeline': ['general_manager', 'tlines_pm'],
   'prod.view_po': ['general_manager'],
   'prod.view_multiplier': ['general_manager'],
   'page.won_deals': ['general_manager', 'ops_manager'],
