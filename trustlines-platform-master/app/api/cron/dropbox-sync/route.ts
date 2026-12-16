@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDropboxClient } from '@/lib/dropbox/client';
+import { getDropboxClient, getProjectsDropboxClient, projectsDropboxConfigured } from '@/lib/dropbox/client';
 import { createRawAdminClient } from '@/lib/supabase/admin';
 import { processDropboxChanges } from '@/lib/dropbox/autoSync';
 
@@ -14,9 +14,14 @@ async function run(req: NextRequest) {
   }
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const r = await processDropboxChanges(createRawAdminClient() as any, getDropboxClient());
+    const admin = createRawAdminClient() as any;
+    const r = await processDropboxChanges(admin, getDropboxClient(), { budgetMs: 120_000 });
     if (r.status === 'missing_table') return NextResponse.json({ error: 'Migration 146 not applied' }, { status: 503 });
-    return NextResponse.json({ ok: true, ...r });
+    // The team (projects) Dropbox has no webhook of its own yet: this run keeps it current.
+    const projects = projectsDropboxConfigured()
+      ? await processDropboxChanges(admin, await getProjectsDropboxClient(), { budgetMs: 120_000, feed: 'projects' })
+      : null;
+    return NextResponse.json({ ok: true, ...r, projects });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Dropbox sync failed';
     console.error('[dropbox-sync]', message);

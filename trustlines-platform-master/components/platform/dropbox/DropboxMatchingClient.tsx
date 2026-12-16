@@ -20,7 +20,7 @@ interface Row {
   candidates: Candidate[];
 }
 interface Scan { folders: number; projectLike: number; remaining: number; done: boolean; meta: { startedAt: string; finishedAt: string | null } | null }
-interface Data { account: { name?: string; email?: string; team?: string | null } | null; scan: Scan; rows: Row[] }
+interface Data { account: { name?: string; email?: string; team?: string | null } | null; scan: Scan; rows: Row[]; roots?: string[] }
 
 type Filter = 'todo' | 'sure' | 'linked' | 'decided' | 'all';
 
@@ -120,6 +120,7 @@ export function DropboxMatchingClient() {
           <div className={cn('text-[14px] font-semibold', HEADING)}>
             {data.account ? `${data.account.name ?? ''} · ${data.account.email ?? ''}${data.account.team ? ` · team ${data.account.team}` : ''}` : 'Not reachable'}
           </div>
+          {!!data.roots?.length && <div className="mt-0.5 text-[11px] text-ui-text-secondary">Scans {data.roots.join(' · ')}</div>}
         </div>
         <div className="text-[12px] text-ui-body">
           {s.folders ? <>{s.folders.toLocaleString()} folders scanned · <b>{s.projectLike.toLocaleString()}</b> project folders{s.remaining ? ` · ${s.remaining.toLocaleString()} to go` : ''}</> : 'Not scanned yet'}
@@ -223,7 +224,7 @@ export function DropboxMatchingClient() {
                   <FolderSearch size={14} className="mt-2 shrink-0 text-ui-text-secondary" aria-hidden />
                   <input
                     value={manual[id] ?? ''} onChange={e => setManual(m => ({ ...m, [id]: e.target.value }))}
-                    placeholder="Or paste the folder path, e.g. /D-Projects/T LINES/…/STNE 409 - …"
+                    placeholder={`Or paste the folder path, e.g. ${data.roots?.[0] ?? '/D-Projects'}/T LINES/…/STNE 409 - …`}
                     className="h-8 min-w-0 flex-1 rounded-[4px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2.5 font-mono text-[11.5px] text-ui-body"
                   />
                   <Button size="sm" variant="outline" type="submit" disabled={busy === id || !manual[id]?.trim()}>Link path</Button>

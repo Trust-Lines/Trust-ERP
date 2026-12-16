@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from 'next/server';
-import { getDropboxClient } from '@/lib/dropbox/client';
+import { dropboxForPath } from '@/lib/dropbox/client';
 import { getVersionBaseFolder } from '@/lib/dropbox/paths';
 import { createClient, requireUser } from '@/lib/supabase/server';
 import type { ProdType } from '@/lib/dropbox/paths';
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const dbx    = getDropboxClient();
+    const dbx    = await dropboxForPath(scanFolder);
     const result = await dbx.filesListFolder({
       path:      scanFolder,
       recursive: false,

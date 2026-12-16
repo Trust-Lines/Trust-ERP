@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDropboxClient } from '@/lib/dropbox/client';
+import { dropboxForPath } from '@/lib/dropbox/client';
 import { requireUser } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { applyDocumentRevision, REVISION_DOC_COLS, type RevisionDoc } from '@/lib/dropbox/revisions';
@@ -31,14 +31,13 @@ export async function POST(request: NextRequest) {
   const { data: docs } = await q as { data: RevisionDoc[] | null };
   if (!docs?.length) return NextResponse.json({ revisions: [] });
 
-  const dbx = getDropboxClient();
   const revisions: { documentId: string; fileName: string; serverModified: string }[] = [];
 
   for (const doc of docs) {
     if (!doc.dropbox_path) continue;
     let file;
     try {
-      const meta = await dbx.filesGetMetadata({ path: doc.dropbox_path });
+      const meta = await (await dropboxForPath(doc.dropbox_path)).filesGetMetadata({ path: doc.dropbox_path });
       if (meta.result['.tag'] !== 'file') continue;
       file = meta.result;
     } catch { continue; }

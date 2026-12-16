@@ -1,5 +1,5 @@
 
-import { getDropboxClient } from './client';
+import { dropboxForPath, getDropboxClient } from './client';
 import {
   getDropboxPath,
   buildDropboxProjectPath,
@@ -83,7 +83,7 @@ export async function uploadRevisionToDropbox(p: {
 }
 
 export async function getDropboxTemporaryLink(path: string): Promise<string> {
-  const res = await getDropboxClient().filesGetTemporaryLink({ path });
+  const res = await (await dropboxForPath(path)).filesGetTemporaryLink({ path });
   return res.result.link;
 }
 

@@ -3,16 +3,17 @@ import { requireUser } from '@/lib/supabase/server';
 import { createRawAdminClient } from '@/lib/supabase/admin';
 import { roleCan } from '@/lib/permissions/server';
 import { logAudit } from '@/lib/audit/log';
-import { getDropboxClient } from '@/lib/dropbox/client';
+import { getProjectsDropboxClient, projectsDropboxConfigured } from '@/lib/dropbox/client';
 import { dropboxErrorInfo, dropboxErrorMessage } from '@/lib/dropbox/errors';
 import { matchProject, type MatchProject } from '@/lib/dropbox/match';
-import { projectFolders, resetScan, scanStatus, scanStep } from '@/lib/dropbox/folderScan';
+import { PROJECTS_SCAN_ROOTS, SCAN_ROOTS, projectFolders, resetScan, scanStatus, scanStep } from '@/lib/dropbox/folderScan';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 // Admin "Dropbox Matching": scan the connected Dropbox's folder tree, score each project against
 // it, and let a person link the right folder. Linking changes only projects.dropbox_root_path
 // (+ audit) — nothing in Dropbox is created, moved or renamed here.
+// The drive is the team (projects) Dropbox when its app is configured, else the first account.
 export const maxDuration = 300;
 const PERM = 'page.dropbox_wizard';
 
@@ -27,13 +28,14 @@ async function guard() {
   return { user, admin, deny: null };
 }
 
+const scanRoots = () => (projectsDropboxConfigured() ? PROJECTS_SCAN_ROOTS : SCAN_ROOTS);
 const missingTable = (m?: string) => !!m && /dropbox_folder_index|dropbox_project_links|schema cache|does not exist/i.test(m);
 
 export async function GET() {
   const { admin, deny } = await guard();
   if (deny) return deny;
   try {
-    const dbx = getDropboxClient();
+    const dbx = await getProjectsDropboxClient();
     const [acct, status, folders, projRes, linkRes] = await Promise.all([
       dbx.usersGetCurrentAccount().then(r => r.result).catch(() => null),
       scanStatus(admin),
@@ -60,7 +62,7 @@ export async function GET() {
     }));
     return NextResponse.json({
       account: acct ? { name: acct.name?.display_name, email: acct.email, team: (acct as any).team?.name ?? null } : null,
-      scan: status, rows,
+      scan: status, rows, roots: scanRoots(),
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -81,11 +83,10 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const action = String(body.action ?? '');
   const projectId = typeof body.projectId === 'string' ? body.projectId : '';
-  const dbx = getDropboxClient();
-
   try {
-    if (action === 'scan') return NextResponse.json(await scanStep(admin, dbx));
-    if (action === 'rescan') { await resetScan(admin, dbx); return NextResponse.json(await scanStatus(admin)); }
+    const dbx = await getProjectsDropboxClient();
+    if (action === 'scan') return NextResponse.json(await scanStep(admin, dbx, undefined, scanRoots()));
+    if (action === 'rescan') { await resetScan(admin, dbx, scanRoots()); return NextResponse.json(await scanStatus(admin)); }
 
     if (!projectId) return NextResponse.json({ error: 'projectId required' }, { status: 400 });
     const { data: proj } = await admin.from('projects').select('id, code, dropbox_root_path').eq('id', projectId).is('deleted_at', null).single();

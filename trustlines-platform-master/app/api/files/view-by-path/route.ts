@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDropboxClient } from '@/lib/dropbox/client';
+import { dropboxForPath } from '@/lib/dropbox/client';
 import { createClient, requireUser } from '@/lib/supabase/server';
 
 export async function GET(request: NextRequest) {
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const res = await getDropboxClient().filesGetTemporaryLink({ path });
+    const res = await (await dropboxForPath(path)).filesGetTemporaryLink({ path });
     return NextResponse.json({ link: res.result.link });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
