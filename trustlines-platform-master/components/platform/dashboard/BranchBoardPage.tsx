@@ -27,6 +27,8 @@ import { StatTile } from '@/components/platform/dashboard/StatTile';
 import { getRolePermissions } from '@/lib/permissions/server';
 import { pageAllowed } from '@/lib/permissions/catalog';
 import { BOARD_ARCHIVE_KEY, archiveKey, loadArchivedKeys } from '@/lib/board/archive';
+import { BOARD_TIMELINE_KEY, PLANNED_STAGES, cardTimeline, utcToday } from '@/lib/board/timeline';
+import { loadTimelineSettings } from '@/lib/board/timelineServer';
 import { defaultCompanySideForRole } from '@/lib/profile/metadata';
 import { trustDashboard } from '@/lib/dashboard/trustView';
 import { buildDealNames, type DealName } from '@/lib/board/cardName';
@@ -685,6 +687,30 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     if (allSpells[k]) stageSpells[k] = allSpells[k];
   }
 
+  // Stage deadlines (board_timelines, 176): every card past Clients Opportunity gets its plan —
+  // back from the installation date, or the standard times from Finalization when it is Priority.
+  const timelineSettings = await loadTimelineSettings(admin);
+  const planDay = utcToday();
+  // The day the card entered Finalization; else the first day we saw it past Opportunity.
+  const plannedFrom = (k: string): string | null => {
+    const spells = allSpells[k] ?? [];
+    const firstIn = (stages: string[]) => spells.filter(sp => stages.includes(sp.stage)).map(sp => sp.from).sort()[0] ?? null;
+    return firstIn(['finalization']) ?? firstIn(PLANNED_STAGES);
+  };
+  const timedColumns = columns.map(c => ({
+    ...c,
+    sections: c.sections.map(s => (!PLANNED_STAGES.includes(s.key) ? s : {
+      ...s,
+      items: s.items.map(i => ({
+        ...i,
+        timeline: cardTimeline({
+          stage: s.key, start: plannedFrom(`${i.kind}:${i.id}`), installDate: i.installDate ?? null,
+          setting: timelineSettings.get(archiveKey(i)) ?? { priority: false, days: {} },
+        }, planDay),
+      })),
+    })),
+  }));
+
   const { data: marketingAssignees } = await admin.from('profiles')
     .select('id, full_name')
     .in('role', ['marketing_pr', 'marketing_manager', 'sales_rep', 'sales_marketing_manager', 'ops_manager', 'general_manager'])
@@ -803,7 +829,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       gantt={gantt}
       layout={layout}
       kpis={dashboardKpis}
-      columns={columns}
+      columns={timedColumns}
       stageSpells={stageSpells}
       salesView={['sales_rep', 'sales_marketing_manager'].includes(userRole)}
       assignees={marketingAssignees ?? []}
@@ -819,6 +845,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       canSetStage={KEY_CLIENT_ADMIN_ROLES.includes(userRole) || ['tlines_pm', 'trustlines_pm', 'project_manager'].includes(userRole)}
       canSetInstallDate={maySetInstallDate}
       canArchive={pageAllowed(userRole, rolePerms, BOARD_ARCHIVE_KEY)}
+      canEditTimeline={pageAllowed(userRole, rolePerms, BOARD_TIMELINE_KEY)}
       // A server element passed as a prop into a client component is checked like a list child in
       // dev (React 19 / Next 16) — the key only silences that false "unique key" warning.
       top={isDashboard

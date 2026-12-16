@@ -17,6 +17,7 @@ import { OpportunityQuickView } from '@/components/platform/marketing/Opportunit
 import { ProspectQuickView } from '@/components/platform/marketing/ProspectQuickView';
 import { StepStrip, type ContactStep } from '@/components/platform/marketing/prospect-detail/StepStrip';
 import { BoardTaskPanel } from './BoardTaskPanel';
+import { BoardTimelinePanel } from './BoardTimelinePanel';
 import { projectNumber } from '@/lib/keyClients/match';
 import {
   buildCardTabs, isShipped, type CardDeal, type CardDetails, type CardInstall, type CardItemDetail, type CardMoney, type CardPhase,
@@ -53,7 +54,7 @@ const notYet = () => toast.info('Not connected yet');
 
 interface CardData { project: CardProject | null; deals: CardDeal[]; details: CardDetails | null; allowed: string[]; prospectId?: string | null }
 
-export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, focus = null, dealFocus = null, onArchive, onClose }: {
+export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, canEditTimeline = false, focus = null, dealFocus = null, onArchive, onClose }: {
   item: BoardCardItem;
   section: BoardSection;
   /** Set the card's company here: 'any' always, 'empty' only while it has none. */
@@ -76,6 +77,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   dealFocus?: { id: string; kind: 'opportunity' | 'potential' } | null;
   /** Archive the project (board_archive): only for people with the archive switch; absent = no button. */
   onArchive?: (reason: string) => Promise<void>;
+  /** Priority / step times on the Deadlines panel (Roles page → "Set project deadlines"). */
+  canEditTimeline?: boolean;
   onClose: () => void;
 }) {
   const [data, setData] = React.useState<CardData | null>(null);
@@ -365,6 +368,9 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
           <BoardTaskPanel title="Trust Lines Tasks" apiBasePath={boardTasksApi} query="?side=trust"
             assignees={staff} canEdit={canEditTrustTasks} meId={meId} />
         </div>
+
+        {/* ── Deadlines: the project's step plan and its warning (board_timelines, 176) ─── */}
+        {item.timeline && <div className="shrink-0"><BoardTimelinePanel item={item} canEdit={canEditTimeline} /></div>}
 
         {/* ── Body: stage tabs on the left, the selected stage's details ─── */}
         <div className="flex min-h-0 flex-1 gap-4">

@@ -21,6 +21,8 @@ import { toast } from 'sonner';
 import { BoardItemView } from './BoardItemView';
 import { BoardArchiveButton } from './BoardArchive';
 import { archiveKey } from '@/lib/board/archive';
+import { DeadlineChips, DeadlineStrip } from './BoardDeadlines';
+import type { CardTimeline } from '@/lib/board/timeline';
 import { BranchLogo } from './BranchLogo';
 import type { TrustItem } from '@/lib/trust/board';
 import { SERVICE_LINES } from '@/lib/regions';
@@ -92,6 +94,8 @@ export interface BoardCardItem {
   installDate?: string | null;
   /** Its column's region (for a new installation plan row). */
   regionCode?: string;
+  /** Stage deadlines (board_timelines, 176): its plan, current deadline and warning. */
+  timeline?: CardTimeline;
 }
 
 /** Who a card is assigned to: its Trust PM, or its T-Lines PM. */
@@ -289,6 +293,7 @@ function Card({ item, section, onOpen }: {
             PM set
           </span>
         )}
+        <DeadlineChips timeline={item.timeline} />
         {item.statusChips && item.statusChips.length > 0 ? (
           // Per type, each status in the Excel colours; a status opens the card on those rows.
           <span className="flex flex-wrap gap-1">
@@ -976,7 +981,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   );
 }
 
-export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
+export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
   /** /dashboard only: the "View as Gantt chart" toggle and, while it shows, its data. */
   gantt?: BoardGantt;
   /** 'dashboard' = Figma "General Manager" (767:13745) on /dashboard: General / Dashboard crumbs,
@@ -1007,6 +1012,8 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   canSetInstallDate?: boolean;
   /** Archive cards and see the archive (Roles page → "Archive dashboard cards"; GM until set). */
   canArchive?: boolean;
+  /** Make a project Priority / change its step times (Roles page → "Set project deadlines"). */
+  canEditTimeline?: boolean;
   /** Who may set a card's company in its popup: 'any' always, 'empty' only when it has none. */
   /** The viewer's id (task lists: an assignee may tick their own task done). */
   meId?: string | null;
@@ -1130,6 +1137,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
         dates={isDashboard && columns.length > 0 ? <DateFilters {...dates} stacked /> : undefined}
       />
       {top}
+      {columns.length > 0 && <DeadlineStrip columns={columns} onOpen={handleOpen} />}
       {trustError && (
         <p role="status" className="m-0 rounded-[8px] px-3 py-2 text-[13px] font-medium" style={{ background: 'var(--status-t0-bg)', color: 'var(--status-t0-fg)' }}>
           Trust System couldn’t be read — Finalization to Shipped are empty: {trustError}
@@ -1149,7 +1157,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
         <Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} archive={canArchive} />
       )}
       {open && <BoardItemView key={open.item.id} item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
-        staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage}
+        staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage} canEditTimeline={canEditTimeline}
         onArchive={canArchive ? reason => archiveCard(open.item, reason) : undefined} onClose={() => setOpen(null)} />}
       {alertId && /^[0-9a-f-]{36}$/i.test(alertId) && (
         <AlertWalker key={`${alertId}:${alertStart}`} alertId={alertId} startAt={alertStart} findCard={findCard}
