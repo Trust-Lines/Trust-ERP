@@ -6,7 +6,7 @@ import { logAudit } from '@/lib/audit/log';
 import { getDropboxClient, getProjectsDropboxClient, projectsDropboxConfigured } from '@/lib/dropbox/client';
 import { dropboxErrorInfo, dropboxErrorMessage } from '@/lib/dropbox/errors';
 import { matchProject, type MatchProject } from '@/lib/dropbox/match';
-import { PROJECTS_SCAN_ROOTS, SCAN_ROOTS, projectFolders, resetScan, scanStatus, scanStep } from '@/lib/dropbox/folderScan';
+import { PROJECTS_FALLBACK_ROOTS, PROJECTS_SCAN_ROOTS, SCAN_ROOTS, projectFolders, resetScan, scanStatus, scanStep } from '@/lib/dropbox/folderScan';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -61,13 +61,14 @@ export async function GET() {
     const rows = projects.map(p => ({
       project: { id: p.id, code: p.code, name: p.name, path: p.dropbox_root_path },
       link: links.get(p.id) ?? null,
-      ...(status.folders ? matchProject(p, folders, existing) : { status: 'none', candidates: [] }),
+      ...(status.folders ? matchProject(p, folders, existing, projectsDropboxConfigured() ? PROJECTS_FALLBACK_ROOTS : []) : { status: 'none', candidates: [] }),
     }));
     return NextResponse.json({
       account: acct ? { name: acct.name?.display_name, email: acct.email, team: (acct as any).team?.name ?? null } : null,
       // The other connected account (Archive): kept for system data, not part of matching.
       systemAccount: mainAcct ? { name: mainAcct.name?.display_name, email: mainAcct.email, team: (mainAcct as any).team?.name ?? null } : null,
       scan: status, rows, roots: scanRoots(),
+      fallbackRoots: projectsDropboxConfigured() ? PROJECTS_FALLBACK_ROOTS : [],
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

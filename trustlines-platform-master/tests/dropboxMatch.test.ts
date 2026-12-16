@@ -49,3 +49,19 @@ describe('matchProject', () => {
     expect(matchProject(proj({ code: 'STNW 395', dropbox_root_path: stored }), folders, new Set([stored.toLowerCase()])).status).toBe('linked');
   });
 });
+
+describe('fallback roots', () => {
+  const MAIN = '/TRUSTLINES/TRUST LINES DS/Supply/D-Projects/T LINES/1-Store Maker/T Lines NE Projects/Under Working/Clients/X';
+  const OLD = '/TRUSTLINES/TRUST LINES DS/Supply/Projects TO Orgnaize';
+  const p = { id: '1', code: 'STNE 409', name: 'STNE 409 - Briarcliff Manor,199 S Highland Ave, NY', region: 'TLINES_NE', service_line: 'store_maker', current_stage: 'production', dropbox_root_path: null };
+  it('prefers the main place over the old layout', () => {
+    const r = matchProject(p, [f(`${MAIN}/STNE 409 - Briarcliff`), f(`${OLD}/Work space/02 - CLIENTS/X/409 - Briarcliff`)], new Set(), [OLD]);
+    expect(r.candidates).toHaveLength(1);
+    expect(r.candidates[0].path).toContain('D-Projects');
+  });
+  it('falls back to the old layout when the main place has nothing', () => {
+    const r = matchProject(p, [f(`${OLD}/Work space/02 - CLIENTS/X/409 - Briarcliff`)], new Set(), [OLD]);
+    expect(r.candidates[0].path).toContain('Projects TO Orgnaize');
+    expect(r.candidates[0].reasons.join(' ')).toContain('old layout');
+  });
+});

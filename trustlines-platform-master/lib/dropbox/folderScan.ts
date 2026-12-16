@@ -13,8 +13,17 @@ import { dropboxErrorInfo, withDropboxRetry } from './errors';
 const roots = (v: string) => v.split(',').map(s => s.trim()).filter(Boolean);
 /** Where projects live in the first Dropbox. Comma-separated env override. */
 export const SCAN_ROOTS = roots(process.env.DROPBOX_SCAN_ROOTS ?? '/D-Projects');
-/** Where projects live in the team (projects) Dropbox. Comma-separated env override. */
-export const PROJECTS_SCAN_ROOTS = roots(process.env.DROPBOX_PROJECTS_SCAN_ROOTS ?? '/TRUSTLINES/TRUST LINES DS/Supply/D-Projects,/Trust Server');
+/**
+ * Where projects live in the team (projects) Dropbox: the main place, searched first. Only
+ * TRUSTLINES is searched — Trust Server, T LINES USA and Resource and Research never.
+ */
+export const PROJECTS_MAIN_ROOTS = roots(process.env.DROPBOX_PROJECTS_SCAN_ROOTS ?? '/TRUSTLINES/TRUST LINES DS/Supply/D-Projects/T LINES');
+/**
+ * Second choice: the old layout (projects split into "Presentation space" and "Work space").
+ * A folder here is offered only when the main place has nothing for the project.
+ */
+export const PROJECTS_FALLBACK_ROOTS = roots(process.env.DROPBOX_PROJECTS_FALLBACK_ROOTS ?? '/TRUSTLINES/TRUST LINES DS/Supply/Projects TO Orgnaize');
+export const PROJECTS_SCAN_ROOTS = [...PROJECTS_MAIN_ROOTS, ...PROJECTS_FALLBACK_ROOTS];
 const MAX_DEPTH = 10;      // below a root; project folders sit around depth 6–7
 const PARALLEL = 6;
 

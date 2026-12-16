@@ -107,12 +107,16 @@ export function scoreFolder(p: MatchProject, f: FolderRow): Candidate | null {
  * ambiguous — candidates, but no clear winner
  * none      — no folder carries the project's number
  */
-export function matchProject(p: MatchProject, folders: FolderRow[], existing: Set<string>): MatchResult {
-  const candidates = folders
+export function matchProject(p: MatchProject, folders: FolderRow[], existing: Set<string>, fallbackRoots: string[] = []): MatchResult {
+  // Folders under a fallback root (the old layout) count only when the main place has nothing.
+  const fb = fallbackRoots.map(r => r.toLowerCase().replace(/\/+$/, ''));
+  const isFallback = (path: string) => { const l = path.toLowerCase(); return fb.some(r => l === r || l.startsWith(r + '/')); };
+  const all = folders
     .map(f => scoreFolder(p, f))
-    .filter((c): c is Candidate => !!c)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 6);
+    .filter((c): c is Candidate => !!c);
+  const main = all.filter(c => !isFallback(c.path));
+  const pool = main.length ? main : all.map(c => ({ ...c, reasons: [...c.reasons, 'old layout (Projects TO Orgnaize)'] }));
+  const candidates = pool.sort((a, b) => b.score - a.score).slice(0, 6);
   if (p.dropbox_root_path && existing.has(p.dropbox_root_path.toLowerCase().replace(/\/+$/, ''))) {
     return { status: 'linked', candidates };
   }

@@ -21,7 +21,7 @@ interface Row {
 }
 interface Scan { folders: number; projectLike: number; remaining: number; done: boolean; meta: { startedAt: string; finishedAt: string | null } | null }
 interface Account { name?: string; email?: string; team?: string | null }
-interface Data { account: Account | null; systemAccount?: Account | null; scan: Scan; rows: Row[]; roots?: string[] }
+interface Data { account: Account | null; systemAccount?: Account | null; scan: Scan; rows: Row[]; roots?: string[]; fallbackRoots?: string[] }
 
 const accountLine = (a: Account | null | undefined) =>
   a ? `${a.name ?? ''} · ${a.email ?? ''}${a.team ? ` · team ${a.team}` : ''}` : 'Not reachable';
@@ -133,7 +133,16 @@ export function DropboxMatchingClient() {
         <div className="min-w-0">
           <div className="text-[11px] uppercase tracking-wide text-ui-text-secondary">Connected Dropbox · projects</div>
           <div className={cn('text-[14px] font-semibold', HEADING)}>{accountLine(data.account)}</div>
-          {!!data.roots?.length && <div className="mt-0.5 text-[11px] text-ui-text-secondary">Scans {data.roots.join(' · ')}</div>}
+          {!!data.roots?.length && (() => {
+            const fb = data.fallbackRoots ?? [];
+            const main = data.roots.filter(r => !fb.includes(r));
+            return (
+              <div className="mt-0.5 text-[11px] text-ui-text-secondary">
+                Searches {main.join(' · ')}
+                {fb.length > 0 && <><br />Not found there → {fb.join(' · ')}</>}
+              </div>
+            );
+          })()}
         </div>
         <div className="text-[12px] text-ui-body">
           {s.folders ? <>{s.folders.toLocaleString()} folders scanned · <b>{s.projectLike.toLocaleString()}</b> project folders{s.remaining ? ` · ${s.remaining.toLocaleString()} to go` : ''}</> : 'Not scanned yet'}
