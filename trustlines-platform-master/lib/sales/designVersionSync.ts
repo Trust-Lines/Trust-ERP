@@ -95,8 +95,8 @@ export async function syncDesignVersionsFromDropbox(
 
   let entries: DropboxEntry[];
   try {
-    const { getDropboxClient } = await import('@/lib/dropbox/client');
-    const dbx = getDropboxClient();
+    const { dropboxForPath } = await import('@/lib/dropbox/client');
+    const dbx = await dropboxForPath(scanFolder);
     let result = await dbx.filesListFolder({ path: scanFolder, recursive: true, include_non_downloadable_files: false, include_deleted: false });
     const all = [...(result.result.entries ?? [])];
     while (result.result.has_more) {

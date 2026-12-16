@@ -23,7 +23,17 @@ export const PROJECTS_MAIN_ROOTS = roots(process.env.DROPBOX_PROJECTS_SCAN_ROOTS
  * A folder here is offered only when the main place has nothing for the project.
  */
 export const PROJECTS_FALLBACK_ROOTS = roots(process.env.DROPBOX_PROJECTS_FALLBACK_ROOTS ?? '/TRUSTLINES/TRUST LINES DS/Supply/Projects TO Orgnaize');
-export const PROJECTS_SCAN_ROOTS = [...PROJECTS_MAIN_ROOTS, ...PROJECTS_FALLBACK_ROOTS];
+/** Design folders of deals: main place, then the old layout. */
+export const DESIGN_MAIN_ROOTS = roots(process.env.DROPBOX_DESIGN_SCAN_ROOTS ?? '/TRUSTLINES/TRUST LINES DS/Design/T LINES');
+export const DESIGN_FALLBACK_ROOTS = roots(process.env.DROPBOX_DESIGN_FALLBACK_ROOTS ?? '/TRUSTLINES/TRUST LINES DS/Design/Projects TO Orgnaize');
+/** One scan covers projects and design (one folder index). */
+export const PROJECTS_SCAN_ROOTS = [...PROJECTS_MAIN_ROOTS, ...PROJECTS_FALLBACK_ROOTS, ...DESIGN_MAIN_ROOTS, ...DESIGN_FALLBACK_ROOTS];
+
+/** Is `path` one of `rootList` or inside one? (case-insensitive) */
+export function underRoots(path: string, rootList: string[]): boolean {
+  const l = path.toLowerCase();
+  return rootList.some(r => { const x = r.toLowerCase().replace(/\/+$/, ''); return l === x || l.startsWith(x + '/'); });
+}
 const MAX_DEPTH = 10;      // below a root; project folders sit around depth 6–7
 const PARALLEL = 6;
 

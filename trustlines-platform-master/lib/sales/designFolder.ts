@@ -49,6 +49,12 @@ export async function resolveDesignFolder(admin: any, job: DesignFolderJob, opts
   const stored = await storedFolder(admin, job.id);
 
   let root = stored.path;
+  // The deal's design folder linked on Dropbox Matching (Design tab), when the job has none.
+  if (!root && job.opportunity_id) {
+    const { data: link, error } = await admin.from('dropbox_design_links')
+      .select('status, path').eq('opportunity_id', job.opportunity_id).maybeSingle();
+    if (!error && link?.status === 'confirmed' && link.path) root = link.path as string;
+  }
   if (!root) {
     const projectId = await designJobProjectId(admin, job);
     if (projectId) {
@@ -91,8 +97,8 @@ export async function resolveDesignFolder(admin: any, job: DesignFolderJob, opts
  * show it without calling Dropbox. Team-restricted links stay as Dropbox sets them.
  */
 export async function ensureSharedLink(admin: any, jobId: string, root: string): Promise<string> {
-  const { getDropboxClient } = await import('@/lib/dropbox/client');
-  const dbx = getDropboxClient();
+  const { dropboxForPath } = await import('@/lib/dropbox/client');
+  const dbx = await dropboxForPath(root);
   let url: string | null = null;
   try {
     const existing = await dbx.sharingListSharedLinks({ path: root, direct_only: true });

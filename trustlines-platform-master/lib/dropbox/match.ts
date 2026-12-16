@@ -17,6 +17,8 @@ export interface MatchProject {
   service_line: string | null;  // store_maker | design_build | premium_store_fitout …
   current_stage: string | null;
   dropbox_root_path: string | null;
+  /** A lost deal (design matching): "Deal Missed" folders fit it. */
+  lost?: boolean;
 }
 
 export interface FolderRow { path_lower: string; path_display: string; name: string }
@@ -25,7 +27,12 @@ export interface Candidate { path: string; score: number; reasons: string[] }
 
 export type MatchStatus = 'linked' | 'sure' | 'ambiguous' | 'none';
 
-export interface MatchResult { status: MatchStatus; candidates: Candidate[] }
+export interface MatchResult {
+  status: MatchStatus;
+  candidates: Candidate[];
+  /** The candidates come from a fallback root (old layout): the main place had nothing. */
+  fallback?: boolean;
+}
 
 const REGION_PREFIX = /^(?:ST|PS|DS)(?:NE|SE|NW|W)(?=\s|-|_|\d|$)\s*/i;
 
@@ -97,6 +104,10 @@ export function scoreFolder(p: MatchProject, f: FolderRow): Candidate | null {
   const finished = p.current_stage === 'delivered';
   if (/\/done\//.test(lower) && !finished) { score -= 10; reasons.push('under Done, project still open'); }
   if (/\/under working\//.test(lower) && !finished) { score += 5; reasons.push('Under Working'); }
+  if (/\/deal missed\//.test(lower)) {
+    if (p.lost) { score += 10; reasons.push('Deal Missed, deal lost'); }
+    else { score -= 10; reasons.push('under Deal Missed'); }
+  }
 
   return { path: f.path_display, score, reasons };
 }
@@ -117,11 +128,21 @@ export function matchProject(p: MatchProject, folders: FolderRow[], existing: Se
   const main = all.filter(c => !isFallback(c.path));
   const pool = main.length ? main : all.map(c => ({ ...c, reasons: [...c.reasons, 'old layout (Projects TO Orgnaize)'] }));
   const candidates = pool.sort((a, b) => b.score - a.score).slice(0, 6);
+  const fallback = !main.length && candidates.length > 0;
   if (p.dropbox_root_path && existing.has(p.dropbox_root_path.toLowerCase().replace(/\/+$/, ''))) {
-    return { status: 'linked', candidates };
+    return { status: 'linked', candidates, fallback };
   }
   if (!candidates.length) return { status: 'none', candidates };
   const [top, second] = candidates;
-  if (top.score >= 70 && (!second || top.score - second.score >= 20)) return { status: 'sure', candidates };
-  return { status: 'ambiguous', candidates };
+  if (top.score >= 70 && (!second || top.score - second.score >= 20)) return { status: 'sure', candidates, fallback };
+  return { status: 'ambiguous', candidates, fallback };
+}
+
+/** "455-NE" / "STSE511" / "PSNW 474" → the bare deal number used in folder names ("455", "511", "474"). */
+export function dealKey(code: string | null): string | null {
+  const c = String(code ?? '').toUpperCase().trim()
+    .replace(/^(ST|PS|DS)(NE|SE|NW|SC|W|CVW)\s*/, '')
+    .replace(/[\s_-]+(NE|SE|NW|SC|W|CVW)$/, '')
+    .trim();
+  return c || null;
 }
