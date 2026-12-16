@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { Select as FilterSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/empty-state';
-import { ModalPanel } from '@/components/ui/modal';
+import { ConfirmModal, ModalPanel } from '@/components/ui/modal';
 import { ToneChip } from '@/components/ui/tone-chip';
 import { OpportunityQuickView } from '@/components/platform/marketing/OpportunityQuickView';
 import { ProspectQuickView } from '@/components/platform/marketing/ProspectQuickView';
@@ -53,7 +53,7 @@ const notYet = () => toast.info('Not connected yet');
 
 interface CardData { project: CardProject | null; deals: CardDeal[]; details: CardDetails | null; allowed: string[]; prospectId?: string | null }
 
-export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, focus = null, dealFocus = null, onClose }: {
+export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, focus = null, dealFocus = null, onArchive, onClose }: {
   item: BoardCardItem;
   section: BoardSection;
   /** Set the card's company here: 'any' always, 'empty' only while it has none. */
@@ -74,9 +74,12 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   focus?: CardFocus | null;
   /** Opened from a data alert: show this deal's tab (Before Closed). Changing it switches the tab. */
   dealFocus?: { id: string; kind: 'opportunity' | 'potential' } | null;
+  /** Archive the project (board_archive): only for people with the archive switch; absent = no button. */
+  onArchive?: (reason: string) => Promise<void>;
   onClose: () => void;
 }) {
   const [data, setData] = React.useState<CardData | null>(null);
+  const archiveReason = React.useRef('');
   const [error, setError] = React.useState<string | null>(null);
   const [selected, setSelected] = React.useState<string | null>(null);
   const [openDeal, setOpenDeal] = React.useState<CardDeal | null>(null);
@@ -329,9 +332,27 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
                 <button type="button" onClick={notYet} className={`flex h-10 items-center gap-2 rounded-[6px] border border-solid border-current pl-5 pr-6 text-[13px] font-medium hover:bg-ui-hover-bg ${HEADING}`}>
                   <CloudSync size={16} aria-hidden /> Back up
                 </button>
-                <button type="button" onClick={notYet} className="flex h-10 items-center gap-2 rounded-[6px] bg-[var(--color-secondary-700)] pl-5 pr-6 text-[13px] font-medium text-white hover:brightness-110">
-                  <Archive size={16} aria-hidden /> Archive
-                </button>
+                {onArchive && (
+                  <ConfirmModal
+                    layerClassName="z-[10002]"
+                    trigger={(
+                      <button type="button" className="flex h-10 items-center gap-2 rounded-[6px] bg-[var(--color-secondary-700)] pl-5 pr-6 text-[13px] font-medium text-white hover:brightness-110">
+                        <Archive size={16} aria-hidden /> Archive
+                      </button>
+                    )}
+                    title="Archive this project?"
+                    confirmLabel="Archive"
+                    description={`${item.projectNo ? `#${item.projectNo} ` : ''}${item.title} leaves the board — every card of ${item.projectNo ? 'this project number' : 'this card'}. Its stage, PMs, tasks, installation plan rows, our projects and Sales deals are kept in the Archive. Nothing is deleted; Restore puts it back.`}
+                    onConfirm={() => onArchive(archiveReason.current)}
+                  >
+                    <label className="flex flex-col gap-1 text-[13px] font-medium text-ui-body">
+                      Reason (optional)
+                      <textarea rows={3} maxLength={500} onChange={e => { archiveReason.current = e.target.value; }}
+                        placeholder="e.g. The client stopped the project"
+                        className="rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2.5 py-2 text-[13px] font-normal text-ui-body" />
+                    </label>
+                  </ConfirmModal>
+                )}
               </div>
             </div>
           </div>
