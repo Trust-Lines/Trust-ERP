@@ -205,6 +205,8 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: 'prod.view_money',        label: 'Money columns', hint: 'PF/USD, PF/TL, Invoice, Invoice TL and the totals. Off → the columns are hidden.' },
       { key: 'prod.export',            label: 'Export Excel' },
       { key: 'prod.edit_status',       label: 'Change statuses', hint: 'Status, PF Sign Status and PO Status cells. Follows “Change production board” until set separately.' },
+      { key: 'prod.view_po',           label: 'PO / USD column', hint: 'One PO price per type, before PF/USD (Trust System). Off until switched on; GM always. Never T-Lines PM.' },
+      { key: 'prod.view_multiplier',   label: 'MULTIPLIER column', hint: 'Manual multiplier per type and project total. Sensitive: off until switched on; GM always. Never T-Lines PM.' },
       { key: 'prod.edit_rows',         label: 'Edit rows', hint: 'Vendor, Order Type, the Edit Item panel and Add Item' },
       { key: 'prod.delete_rows',       label: 'Delete rows', hint: 'Right-click a row → Delete Row (goes to the trash)' },
       { key: 'prod.edit_projects',     label: 'Project menu', hint: 'Right-click a project: Urgent, Edit Name / Address / Types, Move Region' },
@@ -345,6 +347,9 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   // Won deals — no project (migration 172): a new page, the managers first.
   // Standard products for estimates (migration 173): a new list, the managers first.
   'edit.sales_products': ['general_manager', 'ops_manager', 'sales_marketing_manager'],
+  // Production Board PO / USD and MULTIPLIER (migration 174): opt-in like the Trust System.
+  'prod.view_po': ['general_manager'],
+  'prod.view_multiplier': ['general_manager'],
   'page.won_deals': ['general_manager', 'ops_manager'],
   'edit.won_deals': ['general_manager', 'ops_manager'],
   // Who could edit the installation plan before it had its own switch (lib/installations/access).

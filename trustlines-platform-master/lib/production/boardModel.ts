@@ -5,6 +5,7 @@ export type ColumnKey =
   | 'projectNo' | 'type' | 'pfCode' | 'vendor' | 'orderType'
   | 'poSignStatus' | 'pfSignStatus' | 'status'
   | 'std' | 'etd' | 'rtd' | 'rtr' | 'rdy' | 'ftd' | 'snd'
+  | 'multiplier' | 'poUsd'
   | 'pfUsd' | 'pfTl' | 'invoice' | 'invoiceTl' | 'expensesUsd' | 'expensesTl'
   | 'paymentRule' | 'containerNo' | 'containerDate';
 
@@ -12,7 +13,7 @@ export const COLUMN_LABELS: Record<ColumnKey, string> = {
   projectNo: 'Project No', type: 'Type', pfCode: 'PF Code', vendor: 'Vendor',
   orderType: 'Order Type', poSignStatus: 'PO Sign Status', pfSignStatus: 'PF Sign Status',
   status: 'Status', std: 'STD', etd: 'ETD', rtd: 'RTD', rtr: 'RTR', rdy: 'RDY',
-  ftd: 'FTD', snd: 'SND', pfUsd: 'PF USD', pfTl: 'PF TL', invoice: 'INV/USD',
+  ftd: 'FTD', snd: 'SND', multiplier: 'MULTIPLIER', poUsd: 'PO / USD', pfUsd: 'PF USD', pfTl: 'PF TL', invoice: 'INV/USD',
   invoiceTl: 'INV/TL', expensesUsd: 'EXPENSES / USD', expensesTl: 'EXPENSES / TL',
   paymentRule: 'Payment Rule', containerNo: 'Container No', containerDate: 'Container Date',
 };
@@ -21,7 +22,7 @@ export const COLUMN_WIDTHS: Record<ColumnKey, number> = {
   projectNo: 110, type: 140, pfCode: 180, vendor: 220, orderType: 200,
   poSignStatus: 140, pfSignStatus: 140, status: 140,
   std: 140, etd: 140, rtd: 140, rtr: 140, rdy: 140, ftd: 140, snd: 140,
-  pfUsd: 160, pfTl: 160, invoice: 160, invoiceTl: 160, expensesUsd: 160, expensesTl: 160,
+  multiplier: 120, poUsd: 140, pfUsd: 160, pfTl: 160, invoice: 160, invoiceTl: 160, expensesUsd: 160, expensesTl: 160,
   paymentRule: 180, containerNo: 140, containerDate: 140,
 };
 
@@ -45,7 +46,7 @@ export const BUCKET_LABELS: { bucket: string; label: string }[] = [
 ];
 
 const DATE_COLS: ColumnKey[] = ['std', 'etd', 'rtd', 'rtr', 'rdy', 'ftd', 'snd', 'containerDate'];
-const USD_COLS: ColumnKey[] = ['pfUsd', 'invoice', 'expensesUsd'];
+const USD_COLS: ColumnKey[] = ['poUsd', 'pfUsd', 'invoice', 'expensesUsd'];
 const TL_COLS: ColumnKey[] = ['pfTl', 'invoiceTl', 'expensesTl'];
 export const isDateColumn = (c: ColumnKey) => DATE_COLS.includes(c);
 export const isUsdColumn = (c: ColumnKey) => USD_COLS.includes(c);
@@ -117,6 +118,8 @@ export interface PItem {
   status?: string | null;
   std?: string | null; etd?: string | null; rtd?: string | null; rtr?: string | null;
   rdy?: string | null; ftd?: string | null; snd?: string | null;
+  /** PO / USD: one price per type group, stored on every row (migration 174). Only for prod.view_po. */
+  poUsd?: number | string | null;
   pfUsd?: number | string | null;  pfTl?: number | string | null;
   invoice?: number | string | null; invoiceTl?: number | string | null;
   expensesUsd?: number | string | null; expensesTl?: number | string | null;

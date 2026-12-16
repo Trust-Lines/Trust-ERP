@@ -1,25 +1,26 @@
 import {
   DEFAULT_VISIBLE_COLUMNS,
-  computeProjectColor, vendorText, toNumber, isDateColumn, isMoneyColumn,
+  computeProjectColor, vendorText, toNumber, isDateColumn, isMoneyColumn, isUsdColumn,
   type PItem, type ColumnKey,
 } from '@/lib/production/boardModel';
 import { fmtDateCss } from '@/lib/production/boardColors';
 import type { ProductionAccess } from '@/lib/production/access';
 
 // Figma "Production Board" (node 384:51717) orders RTR before RTD; the Excel export keeps its own order.
-export const COLS: ColumnKey[] = DEFAULT_VISIBLE_COLUMNS.map(c => (c === 'rtd' ? 'rtr' : c === 'rtr' ? 'rtd' : c));
+// MULTIPLIER and PO / USD sit before PF/USD (Trust System); the Excel export leaves them out.
+export const COLS: ColumnKey[] = DEFAULT_VISIBLE_COLUMNS.flatMap((c): ColumnKey[] => (c === 'rtd' ? ['rtr'] : c === 'rtr' ? ['rtd'] : c === 'pfUsd' ? ['multiplier', 'poUsd', 'pfUsd'] : [c]));
 export const LABELS: Partial<Record<ColumnKey, string>> = {
-  projectNo: 'Project #', poSignStatus: 'PO Status', pfUsd: 'PF/USD', pfTl: 'PF/TL', containerNo: 'Container#',
+  projectNo: 'Project #', poSignStatus: 'PO Status', multiplier: 'MULTIPLIER', poUsd: 'PO/USD', pfUsd: 'PF/USD', pfTl: 'PF/TL', containerNo: 'Container#',
 };
 export const WIDTHS: Partial<Record<ColumnKey, number>> = {
   projectNo: 118, type: 94, pfCode: 125, vendor: 231, orderType: 117, poSignStatus: 124, pfSignStatus: 124, status: 135,
-  rdy: 102, snd: 124, pfUsd: 100, pfTl: 103, invoice: 101, invoiceTl: 117, paymentRule: 116,
+  rdy: 102, snd: 124, multiplier: 104, poUsd: 104, pfUsd: 100, pfTl: 103, invoice: 101, invoiceTl: 117, paymentRule: 116,
 };
 export const MONEY_COLS: ColumnKey[] = ['pfUsd', 'pfTl', 'invoice', 'invoiceTl'];
 export const NO_ACCESS: ProductionAccess = {
   tabProjects: false, tabMissingExtra: false, tabDirectOrders: false, viewMoney: false, export: false, editStatus: false,
   editRows: false, deleteRows: false, editProjects: false, deleteProjects: false, todo: false, groups: false, half: false,
-  viewPf: false,
+  viewPf: false, viewPo: false, viewMultiplier: false,
 };
 // Figma "Projects table" (TRUST-LINES ERP 728:13023, colours 728:14366 / 14370 / 14374 / 14378): a
 // project's header row, its Project # box and its TOTAL row take the project's colour as a tone —
@@ -55,7 +56,7 @@ export const FROZEN = 2;
 export const FROZEN_TD = 'sticky left-0 z-10 overflow-hidden';
 
 export function money(col: ColumnKey, n: number): string {
-  const sym = col === 'pfUsd' || col === 'invoice' ? '$' : '₺';
+  const sym = isUsdColumn(col) ? '$' : '₺';
   return `${sym} ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 

@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
   const { data: siblings } = await q as { data: { sort_index: number | null; type: string; po_sign_status: string | null }[] | null };
   const nextSort = (siblings ?? []).reduce((m, r) => Math.max(m, (r.sort_index ?? 0) + 1), 0);
   const groupPo = (siblings ?? []).filter(r => r.type === type).map(r => r.po_sign_status ?? 'NOT_SIGNED');
-  const po = ['SIGNED', 'WAITING_TLINES_TO_SIGN', 'WAITING_T_TO_SIGN'].find(v => groupPo.includes(v))
+  const po = ['SIGNED', 'NEED_REVISION', 'WAITING_TLINES_TO_SIGN', 'WAITING_T_TO_SIGN'].find(v => groupPo.includes(v))
     ?? (groupPo.includes('READY_TO_SIGN') ? 'READY_TO_SIGN' : 'NOT_SIGNED');
 
   const { data, error } = await admin.from('production_items')

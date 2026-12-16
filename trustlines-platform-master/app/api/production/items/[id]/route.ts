@@ -10,7 +10,7 @@ type Params = { params: Promise<{ id: string }> };
 
 const EDITABLE = new Set([
   'vendor_id', 'order_type', 'po_sign_status', 'pf_sign_status', 'status',
-  'etd', 'pf_usd', 'pf_tl', 'invoice', 'invoice_tl', 'expenses_usd', 'expenses_tl',
+  'etd', 'po_usd', 'pf_usd', 'pf_tl', 'invoice', 'invoice_tl', 'expenses_usd', 'expenses_tl',
   'payment_rule', 'container_no', 'container_date',
   'assigned_to', 'priority', 'start_date', 'target_date',
 ]);
@@ -25,10 +25,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   for (const k of sent) {
     keys.add(STATUS_FIELDS.has(k) ? PROD_KEYS.editStatus : PROD_KEYS.editRows);
     if (MONEY_FIELDS.has(k)) keys.add(PROD_KEYS.viewMoney);
+    if (k === 'po_usd') keys.add(PROD_KEYS.viewPo);
   }
   const { user, role, admin, deny } = await requireProductionWrite(keys.size ? [...keys] : 'edit.production');
   if (deny) return deny;
-  if (NO_PF_ROLES.has(role) && sent.some(k => k === 'pf_sign_status' || MONEY_FIELDS.has(k))) {
+  if (NO_PF_ROLES.has(role) && sent.some(k => k === 'pf_sign_status' || k === 'po_usd' || MONEY_FIELDS.has(k))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
   const { id } = await params;
@@ -49,6 +50,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   const update: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(body)) if (EDITABLE.has(k)) update[k] = v;
+  if ('po_usd' in update) {
+    const n = update.po_usd === '' || update.po_usd == null ? null : Number(update.po_usd);
+    if (n !== null && (!Number.isFinite(n) || n < 0 || n > 1e11)) return NextResponse.json({ error: 'PO / USD must be a positive number' }, { status: 400 });
+    update.po_usd = n === null ? null : Math.round(n * 100) / 100;
+  }
 
   // ── PF code (Trust System rules, lib/production/pfCode.ts). The client never sends one. ──
   const next = <T,>(k: string, cur: T) => (k in update ? update[k] : cur) as T;

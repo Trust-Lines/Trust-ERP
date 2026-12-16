@@ -16,14 +16,17 @@ import type { PfGroup } from './ProductionFlags';
 import { EditItemPanel, OrderTypePicker, RowMenu, VendorPicker, useBoardLists, type PanelItem } from './BoardEditors';
 import { normalizeSign, normalizeStatus, poRollup, signStyle, statusStyle } from '@/lib/production/statuses';
 import {
-  COLS, HEAD_H, LABELS, MONEY_COLS, NO_ACCESS, PROJECT_TONE, TD, WIDTHS, cellValue, sortForDisplay, toneBg, toneFg,
+  COLS, HEAD_H, LABELS, MONEY_COLS, NO_ACCESS, PROJECT_TONE, TD, WIDTHS, cellValue, money, sortForDisplay, toneBg, toneFg,
 } from './operational-board/boardStyles';
-import { OrderType } from './operational-board/BoardChips';
+import { MoneyChip, OrderType } from './operational-board/BoardChips';
+import { NumberCell, NumberChip } from './operational-board/NumberCells';
+import { toast } from 'sonner';
+import { MULTIPLIER_TOTAL_KEY, formatMultiplier, multiplierKey, typePoUsd } from '@/lib/production/multiplier';
 import { StatusCell, StatusMenu } from './operational-board/StatusCells';
 import { GAP_W, PAY_COLS, PAY_GROUPS, PayCells, TITLE_H } from './operational-board/payments';
 import {
   GrandTotalRow, ProjectHeadRow, ProjectNoCell, ProjectTotalRow, RegionBandRow, SectionTotalRow, TypeCell,
-  type BoardSelection, type MoneyTotals,
+  type BoardSelection, type LeadCells, type MoneyTotals,
 } from './operational-board/BoardRows';
 import { BoardColGroup, BoardHead } from './operational-board/BoardHead';
 import { useBoardActions, type TypeGroupRef } from './operational-board/useBoardActions';
@@ -63,7 +66,43 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
   const typeLeft = width('projectNo');
   const canStatus = access.editStatus, canRows = access.editRows, canDelRows = access.deleteRows;
   // Without "Money columns" the four money columns and the TOTAL rows are left out.
-  const cols = COLS.filter(c => (access.viewMoney || !MONEY_COLS.includes(c)) && (access.viewPf || (c !== 'pfCode' && c !== 'pfSignStatus')));
+  // PO / USD and MULTIPLIER are opt-in (Roles page → Production Board), like the Trust System.
+  const cols = COLS.filter(c => (access.viewMoney || !MONEY_COLS.includes(c)) && (access.viewPf || (c !== 'pfCode' && c !== 'pfSignStatus'))
+    && (access.viewPo || c !== 'poUsd') && (access.viewMultiplier || c !== 'multiplier'));
+
+  // MULTIPLIER values (their own sensitive store, migration 174): project id → type key → value.
+  const [mult, setMult] = useState<Map<string, Record<string, number>>>(new Map());
+  const loadMult = useCallback(async () => {
+    if (!access.viewMultiplier) return;
+    const res = await fetch('/api/production/multipliers', { cache: 'no-store' }).catch(() => null);
+    const b = await res?.json().catch(() => null) as { rows?: { project_id: string; type_key: string; value: number | string }[] } | null;
+    const next = new Map<string, Record<string, number>>();
+    for (const row of b?.rows ?? []) next.set(row.project_id, { ...next.get(row.project_id), [row.type_key]: Number(row.value) });
+    setMult(next);
+  }, [access.viewMultiplier]);
+  useEffect(() => { void loadMult(); }, [loadMult, sections]);
+  const saveMult = useCallback(async (projectId: string, typeKey: string, value: number | null) => {
+    const res = await fetch('/api/production/multipliers', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId, typeKey, value }) }).catch(() => null);
+    const b = await res?.json().catch(() => ({}));
+    if (!res?.ok) { toast.error(b?.error ?? 'Could not save the multiplier'); throw new Error('save'); }
+    setMult(prev => {
+      const next = new Map(prev);
+      const row = { ...next.get(projectId) };
+      if (value == null) delete row[typeKey]; else row[typeKey] = value;
+      next.set(projectId, row);
+      return next;
+    });
+  }, []);
+  // PO / USD is one price per type: the same value on every row of the group, then one reload.
+  const savePo = useCallback(async (ids: string[], value: number | null) => {
+    let failed = 0;
+    for (const id of ids) {
+      const res = await fetch(`/api/production/items/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ po_usd: value }) }).catch(() => null);
+      if (!res?.ok) failed++;
+    }
+    if (failed) toast.error(failed === ids.length ? 'Could not save PO / USD' : `${failed} of ${ids.length} rows could not be saved`);
+    savedRef.current?.();
+  }, []);
 
   const actions = useBoardActions({ sections, canStatus, onSaved });
   const lists = useBoardLists();
@@ -87,9 +126,10 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
     setCollapsed(prev => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next; });
   }
 
-  const moneyStart = cols.indexOf('pfUsd');
+  const lead = cols.filter(c => c === 'multiplier' || c === 'poUsd');
+  const moneyStart = lead.length ? cols.indexOf(lead[0]) : cols.indexOf('pfUsd');
   const afterMoney = cols.length - cols.indexOf('invoiceTl') - 1;
-  const span = { moneyStart, afterMoney };
+  const span = { moneyStart, afterMoney, lead };
   // The latest onSaved for the payment cells, without rebuilding the body when it changes.
   const savedRef = useRef(onSaved);
   useEffect(() => { savedRef.current = onSaved; }, [onSaved]);
@@ -148,7 +188,7 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
     const body = (
       <tbody>
         {nonEmpty.map((section, si) => {
-          let secUsd = 0, secTl = 0, secInv = 0, secInvTl = 0;
+          let secUsd = 0, secTl = 0, secInv = 0, secInvTl = 0, secPo = 0;
 
           const projectRows = section.projects.map((project, pi) => {
             const typeGroups = groupItemsByType(project.items || []);
@@ -167,6 +207,18 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
               secUsd += effUsd(it); secTl += effTl(it);
               secInv += toNumber(it.invoice); secInvTl += toNumber(it.invoiceTl);
             }
+
+            // TOTAL row under MULTIPLIER (the manual project total) and PO / USD (each type's PO once).
+            const projPo = typeGroups.reduce((n, g) => n + (typePoUsd(g.items.map(actions.view).map(i => i.poUsd)) ?? 0), 0);
+            secPo += projPo;
+            const pid = project.kind === 'project' || !project.kind ? project.id : undefined;
+            const totalMult = pid ? mult.get(pid)?.[MULTIPLIER_TOTAL_KEY] ?? null : null;
+            const projLead: LeadCells = {
+              poUsd: <MoneyChip col="poUsd" value={projPo} />,
+              multiplier: pid ? (
+                <NumberChip value={totalMult} editable={canRows} label={`Multiplier total, ${project.projectNo}`} onSave={next => saveMult(pid, MULTIPLIER_TOTAL_KEY, next)} />
+              ) : null,
+            };
 
             let dataRowSeen = 0;
             const bodyRows: React.ReactNode[] = [];
@@ -201,6 +253,21 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
                         onOpen={a => actions.openMenu('po', ids, po, a)} />
                     );
                   }
+                  if (col === 'poUsd') {
+                    if (!isFirstOfGroup) return null;
+                    const ids = shown.map(i => i.id).filter(Boolean) as string[];
+                    const v = typePoUsd(shown.map(i => i.poUsd));
+                    return <NumberCell key={col} rowSpan={group.items.length} label={`PO / USD, ${group.type}`} value={v}
+                      display={v == null ? '' : money('poUsd', v)} editable={canRows && ids.length > 0} onSave={next => savePo(ids, next)} />;
+                  }
+                  if (col === 'multiplier') {
+                    if (!isFirstOfGroup) return null;
+                    // Only real projects carry a multiplier (not Missing & Extra / Direct Order blocks).
+                    const pid = project.kind === 'project' || !project.kind ? project.id : undefined;
+                    const v = pid ? mult.get(pid)?.[multiplierKey(group.type)] ?? null : null;
+                    return <NumberCell key={col} rowSpan={group.items.length} label={`Multiplier, ${group.type}`} value={v}
+                      display={formatMultiplier(v)} editable={canRows && !!pid} onSave={next => saveMult(pid!, multiplierKey(group.type), next)} />;
+                  }
                   return rowCell(col, item);
                 }));
               });
@@ -212,7 +279,7 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
                   onToggle={() => toggle(key)} onContextMenu={e => openProjMenu(e, project, key)} />
                 {!isCollapsed && bodyRows}
                 {!isCollapsed && access.viewMoney && (
-                  <ProjectTotalRow items={project.items || []} totals={totals} span={span} barStyle={barStyle} payments={payments} />
+                  <ProjectTotalRow items={project.items || []} totals={totals} span={span} barStyle={barStyle} payments={payments} lead={projLead} />
                 )}
               </Fragment>
             );
@@ -227,7 +294,7 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
               <RegionBandRow section={section} closed={regionClosed} top={headH} colCount={cols.length} payments={payments}
                 onToggle={() => toggle(regionKey)} />
               {!regionClosed && projectRows}
-              {access.viewMoney && !payments && <SectionTotalRow label={section.label} totals={secTotals} span={span} />}
+              {access.viewMoney && !payments && <SectionTotalRow label={section.label} totals={secTotals} span={span} lead={{ poUsd: <MoneyChip col="poUsd" value={secPo} /> }} />}
             </Fragment>
           );
         })}
@@ -237,7 +304,7 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
       </tbody>
     );
     return { body, groupsByKey };
-  }, [sections, actions.pending, collapsed, colWidthKey, typeLeft, access, selection, groupRanks, payments, payEdit, reload, moneyStart, afterMoney]);
+  }, [sections, actions.pending, collapsed, colWidthKey, typeLeft, access, selection, groupRanks, payments, payEdit, reload, moneyStart, afterMoney, mult, saveMult, savePo]);
 
   const scrollbar = useStickyScrollbar(nonEmpty.length);
 

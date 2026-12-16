@@ -120,6 +120,17 @@ export async function GET(req: Request) {
     for (const v of vendors ?? []) vendorMap.set(v.id, { code: v.code, name: v.name });
   }
 
+  // PO / USD (migration 174) is read on its own, so the board still loads before the migration runs.
+  const poById = new Map<string, number | null>();
+  if (acc.viewPo) {
+    const ids = [...(items ?? []), ...(extraItems ?? [])].map(i => i.id);
+    for (let i = 0; i < ids.length; i += 300) {
+      const { data: po, error: poErr } = await admin.from('production_items').select('id, po_usd').in('id', ids.slice(i, i + 300)) as { data: { id: string; po_usd: number | null }[] | null; error: unknown };
+      if (poErr) break;
+      for (const r of po ?? []) poById.set(r.id, r.po_usd);
+    }
+  }
+
   const mapItem = (it: DbItem): PItem => ({
     id: it.id,
     projectId: it.project_id,
@@ -134,6 +145,8 @@ export async function GET(req: Request) {
     pfSignStatus: acc.viewPf || payments ? it.pf_sign_status : null,
     status: it.status,
     std: it.std, etd: it.etd, rtd: it.rtd, rtr: it.rtr, rdy: it.rdy, ftd: it.ftd, snd: it.snd,
+    // PO / USD only for "PO / USD column" (migration 174; never tlines_pm).
+    ...(acc.viewPo ? { poUsd: poById.get(it.id) ?? null } : {}),
     // Money only for roles with "Money columns" (Roles page → Production Board).
     pfUsd: showMoney ? it.pf_usd ?? 0 : 0, pfTl: showMoney ? it.pf_tl ?? 0 : 0,
     invoice: showMoney ? it.invoice ?? 0 : 0, invoiceTl: showMoney ? it.invoice_tl ?? 0 : 0,

@@ -18,6 +18,8 @@ export const PROD_KEYS = {
   todo: 'prod.todo',
   groups: 'prod.groups',
   half: 'prod.half',
+  viewPo: 'prod.view_po',
+  viewMultiplier: 'prod.view_multiplier',
 } as const;
 
 export type ProductionAccess = Record<keyof typeof PROD_KEYS, boolean> & {
@@ -32,7 +34,7 @@ export function productionAccess(role: string | null | undefined, perms: PermMap
   const page = pageAllowed(role, perms, 'page.production');
   const acc = Object.fromEntries(Object.entries(PROD_KEYS).map(([k, key]) => [k, page && pageAllowed(role, perms, key)])) as ProductionAccess;
   acc.viewPf = page && !NO_PF_ROLES.has(role ?? '');
-  if (!acc.viewPf) acc.viewMoney = false;
+  if (!acc.viewPf) { acc.viewMoney = false; acc.viewPo = false; acc.viewMultiplier = false; }
   return acc;
 }
 
