@@ -697,12 +697,16 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     const firstIn = (stages: string[]) => spells.filter(sp => stages.includes(sp.stage)).map(sp => sp.from).sort()[0] ?? null;
     return firstIn(['finalization']) ?? firstIn(PLANNED_STAGES);
   };
+  // Since when the card is in its step now: the start of its latest spell in that step.
+  const inStepSince = (k: string, stage: string): string | null =>
+    (allSpells[k] ?? []).filter(sp => sp.stage === stage).map(sp => sp.from).sort().at(-1) ?? null;
   const timedColumns = columns.map(c => ({
     ...c,
-    sections: c.sections.map(s => (!PLANNED_STAGES.includes(s.key) ? s : {
+    sections: c.sections.map(s => (!PLANNED_STAGES.includes(s.key) ? { ...s, items: s.items.map(i => ({ ...i, stageSince: inStepSince(`${i.kind}:${i.id}`, s.key) })) } : {
       ...s,
       items: s.items.map(i => ({
         ...i,
+        stageSince: inStepSince(`${i.kind}:${i.id}`, s.key),
         timeline: cardTimeline({
           stage: s.key, start: plannedFrom(`${i.kind}:${i.id}`), installDate: i.installDate ?? null,
           setting: timelineSettings.get(archiveKey(i)) ?? { priority: false, days: {} },
