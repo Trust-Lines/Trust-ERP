@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDropboxClient } from '@/lib/dropbox/client';
+import { dropboxForPath } from '@/lib/dropbox/client';
 import { requireUser } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendEmail, approvalRequestHtml } from '@/lib/email/send';
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
   }
 
-  const dbx = getDropboxClient();
+  const dbx = await dropboxForPath(dropboxPath);
   let fileSizeBytes: number | null = null;
   let dropboxRev: string = '';
   let serverModified: string | null = null;

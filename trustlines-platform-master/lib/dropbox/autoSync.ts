@@ -13,6 +13,7 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Dropbox, files } from 'dropbox';
+import { isProjectsDropboxPath, getProjectsDropboxClient } from '@/lib/dropbox/client';
 import { getVersionBaseFolder, PROD_TYPES, PROD_TYPES_WITH_PROPOSAL } from '@/lib/dropbox/paths';
 import type { ProdType } from '@/lib/dropbox/paths';
 import { applyDocumentRevision, REVISION_DOC_COLS, type RevisionDoc } from '@/lib/dropbox/revisions';
@@ -115,6 +116,8 @@ export async function syncProjectDropbox(admin: any, dbx: Dropbox, projectId: st
   const { data: proj } = await admin.from('projects').select('dropbox_root_path').eq('id', projectId).single();
   const dropboxRoot = (proj as { dropbox_root_path: string | null } | null)?.dropbox_root_path;
   if (!dropboxRoot) return { synced: 0 };
+  // A folder in the team (projects) Dropbox is read with that account, whatever client was passed.
+  if (isProjectsDropboxPath(dropboxRoot)) dbx = await getProjectsDropboxClient();
 
   const { data: existingDocs } = await admin.from('documents').select('dropbox_path').eq('project_id', projectId);
   const knownPaths = new Set<string>(
@@ -203,7 +206,11 @@ export async function syncProjectDropbox(admin: any, dbx: Dropbox, projectId: st
  * under /D-Projects, design job folders under /Design.
  */
 export const WATCH_ROOT = process.env.DROPBOX_SYNC_ROOT ?? '';
-const STATE_ID = 'changes';
+const MAIN_WATCH_ROOT = WATCH_ROOT;
+const MAIN_STATE_ID = 'changes';
+/** The team (projects) Dropbox's feed: the whole team space. */
+const PROJECTS_WATCH_ROOT = process.env.DROPBOX_PROJECTS_SYNC_ROOT ?? '';
+const PROJECTS_STATE_ID = 'changes_projects';
 const LOCK_MS = 5 * 60 * 1000;
 
 /** The stored cursor is tagged with the root it was taken for; another root starts over. */
@@ -290,8 +297,14 @@ async function designRoots(admin: any): Promise<{ id: string; root: string }[]> 
  * The first run only stores the current cursor (nothing to replay); older files are still picked
  * up by the page-open checks.
  */
-export async function processDropboxChanges(admin: any, dbx: Dropbox, opts: { budgetMs?: number } = {}): Promise<ChangeReport> {
+export async function processDropboxChanges(admin: any, dbx: Dropbox, opts: { budgetMs?: number; feed?: 'main' | 'projects' } = {}): Promise<ChangeReport> {
   const started = Date.now();
+  // Each Dropbox account has its own change feed (cursor row); the team (projects) one only
+  // carries project folders, so design jobs are left to the main feed.
+  const projectsFeed = opts.feed === 'projects';
+  const STATE_ID = projectsFeed ? PROJECTS_STATE_ID : MAIN_STATE_ID;
+  const WATCH_ROOT = projectsFeed ? PROJECTS_WATCH_ROOT : MAIN_WATCH_ROOT;
+  if (projectsFeed) await admin.from('dropbox_sync_state').upsert({ id: STATE_ID }, { onConflict: 'id', ignoreDuplicates: true });
   const budget = opts.budgetMs ?? 240_000;
   const report: ChangeReport = { status: 'ok', changes: 0, projects: 0, synced: 0, revisions: 0, designJobs: 0, designFiles: 0 };
 
@@ -321,7 +334,10 @@ export async function processDropboxChanges(admin: any, dbx: Dropbox, opts: { bu
     }
 
     const { data: projs } = await admin.from('projects').select('id, dropbox_root_path').is('deleted_at', null).not('dropbox_root_path', 'is', null);
-    const roots = ((projs ?? []) as { id: string; dropbox_root_path: string }[]).map(p => ({ id: p.id, root: p.dropbox_root_path }));
+    // Only the projects whose folder is on this feed's account.
+    const roots = ((projs ?? []) as { id: string; dropbox_root_path: string }[])
+      .filter(p => isProjectsDropboxPath(p.dropbox_root_path) === projectsFeed)
+      .map(p => ({ id: p.id, root: p.dropbox_root_path }));
     let jobRoots: { id: string; root: string }[] | null = null;
     const done = new Set<string>();
     const jobsDone = new Set<string>();
@@ -349,7 +365,7 @@ export async function processDropboxChanges(admin: any, dbx: Dropbox, opts: { bu
       }
 
       // 3. Design job versions.
-      const designFiles = changedFiles.filter(e => isDesignVersionPath(e.path_lower ?? ''));
+      const designFiles = projectsFeed ? [] : changedFiles.filter(e => isDesignVersionPath(e.path_lower ?? ''));
       if (designFiles.length) {
         jobRoots ??= await designRoots(admin);
         const jobs = new Set<string>();
@@ -372,7 +388,7 @@ export async function processDropboxChanges(admin: any, dbx: Dropbox, opts: { bu
         const p = e.path_lower ?? '';
         const pid = projectForPath(p, roots);
         if (pid) topics.add(dropboxProjectTopic(pid));
-        if (p.startsWith('/design/')) anyDesign = true;
+        if (!projectsFeed && p.startsWith('/design/')) anyDesign = true;
       }
       if (anyDesign) {
         jobRoots ??= await designRoots(admin);

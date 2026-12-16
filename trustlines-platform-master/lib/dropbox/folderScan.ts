@@ -10,8 +10,11 @@ import { dropboxErrorInfo, withDropboxRetry } from './errors';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Where projects live. Comma-separated env override for a drive laid out differently. */
-export const SCAN_ROOTS = (process.env.DROPBOX_SCAN_ROOTS ?? '/D-Projects').split(',').map(s => s.trim()).filter(Boolean);
+const roots = (v: string) => v.split(',').map(s => s.trim()).filter(Boolean);
+/** Where projects live in the first Dropbox. Comma-separated env override. */
+export const SCAN_ROOTS = roots(process.env.DROPBOX_SCAN_ROOTS ?? '/D-Projects');
+/** Where projects live in the team (projects) Dropbox. Comma-separated env override. */
+export const PROJECTS_SCAN_ROOTS = roots(process.env.DROPBOX_PROJECTS_SCAN_ROOTS ?? '/TRUSTLINES/TRUST LINES DS/Supply/D-Projects,/Trust Server');
 const MAX_DEPTH = 10;      // below a root; project folders sit around depth 6–7
 const PARALLEL = 6;
 
@@ -41,12 +44,12 @@ export async function scanStatus(admin: any): Promise<ScanStatus> {
 }
 
 /** Start over: forget the index and queue the roots. */
-export async function resetScan(admin: any, dbx: Dropbox): Promise<void> {
+export async function resetScan(admin: any, dbx: Dropbox, scanRoots: string[] = SCAN_ROOTS): Promise<void> {
   const account = (await dbx.usersGetCurrentAccount()).result.account_id;
   await admin.from('dropbox_folder_index').delete().neq('path_lower', '');
-  const rows = SCAN_ROOTS.map(r => ({ path_lower: r.toLowerCase(), path_display: r, name: r.split('/').pop() || r, parent_lower: null, depth: 0 }));
+  const rows = scanRoots.map(r => ({ path_lower: r.toLowerCase(), path_display: r, name: r.split('/').pop() || r, parent_lower: null, depth: 0 }));
   await admin.from('dropbox_folder_index').upsert(rows);
-  await writeMeta(admin, { account, roots: SCAN_ROOTS, startedAt: new Date().toISOString(), finishedAt: null });
+  await writeMeta(admin, { account, roots: scanRoots, startedAt: new Date().toISOString(), finishedAt: null });
 }
 
 async function listChildren(dbx: Dropbox, path: string): Promise<{ name: string; path_display: string; path_lower: string }[]> {
@@ -67,11 +70,11 @@ async function listChildren(dbx: Dropbox, path: string): Promise<{ name: string;
  * List the next unlisted folders until `budgetMs` runs out. A new account or new roots start the
  * index over. Returns the status after this slice.
  */
-export async function scanStep(admin: any, dbx: Dropbox, budgetMs = 200_000): Promise<ScanStatus> {
+export async function scanStep(admin: any, dbx: Dropbox, budgetMs = 200_000, scanRoots: string[] = SCAN_ROOTS): Promise<ScanStatus> {
   const started = Date.now();
   const meta = await readMeta(admin);
   const account = (await dbx.usersGetCurrentAccount()).result.account_id;
-  if (!meta || meta.account !== account || meta.roots.join('|') !== SCAN_ROOTS.join('|')) await resetScan(admin, dbx);
+  if (!meta || meta.account !== account || meta.roots.join('|') !== scanRoots.join('|')) await resetScan(admin, dbx, scanRoots);
 
   while (Date.now() - started < budgetMs) {
     const { data: todo } = await admin.from('dropbox_folder_index')

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDropboxClient } from '@/lib/dropbox/client';
+import { dropboxForPath } from '@/lib/dropbox/client';
 import { requireUser } from '@/lib/supabase/server';
 import { getVersionBaseFolder, getDocSubfolder } from '@/lib/dropbox/paths';
 import type { ProdType } from '@/lib/dropbox/paths';
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const pdfOnly     = subFolder !== null;
 
   const basePath = `${projectRoot}/${baseFolder}`;
-  const dbx      = getDropboxClient();
+  const dbx      = await dropboxForPath(basePath);
 
   try {
     let entries = await dbx.filesListFolder({ path: basePath, recursive: true, include_deleted: false });

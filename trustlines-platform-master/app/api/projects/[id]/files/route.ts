@@ -3,7 +3,7 @@ import { requireUser } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { assertProjectAccess } from '@/lib/permissions/projectAccess';
 import { logAudit } from '@/lib/audit/log';
-import { cachedTemporaryLink, getDropboxClient } from '@/lib/dropbox/client';
+import { cachedTemporaryLink, dropboxForPath } from '@/lib/dropbox/client';
 import { freePath } from '@/lib/design/dropboxDirect';
 import { relativeTo, resolveInside, safeSegment } from '@/lib/sales/designPaths';
 import { syncProjectDropbox } from '@/lib/dropbox/autoSync';
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (!abs) return NextResponse.json({ error: 'Invalid folder' }, { status: 400 });
 
   try {
-    const dbx = getDropboxClient();
+    const dbx = await dropboxForPath(root);
     let res = await withDropboxRetry(() => dbx.filesListFolder({ path: abs, include_deleted: false }));
     const raw: any[] = [...res.result.entries];
     for (let page = 0; res.result.has_more && page < 20; page++) {
@@ -79,9 +79,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (deny) return deny;
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const action = String(body.action ?? '');
-  const dbx = getDropboxClient();
-
   try {
+    const dbx = await dropboxForPath(root);
     if (action === 'upload-link') {
       const dir = resolveInside(root!, String(body.path ?? ''));
       const name = safeSegment(String(body.fileName ?? ''), '');

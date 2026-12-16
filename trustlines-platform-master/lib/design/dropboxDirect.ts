@@ -1,6 +1,6 @@
 // Server-side Dropbox helpers for the Design library: one-shot upload links into a fixed folder,
 // and checking that an uploaded path really is a file inside that folder before it's indexed.
-import { getDropboxClient } from '@/lib/dropbox/client';
+import { dropboxForPath, getDropboxClient } from '@/lib/dropbox/client';
 import { relativeTo, safeSegment } from '@/lib/sales/designPaths';
 import { signUploadTicket } from './uploadTicket';
 
@@ -32,7 +32,7 @@ export async function freePath(folder: string, name: string): Promise<string> {
   const [base, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
   for (let n = 1; n < 100; n++) {
     const path = `${folder}/${n === 1 ? name : `${base} (${n})${ext}`}`;
-    try { await getDropboxClient().filesGetMetadata({ path }); }
+    try { await (await dropboxForPath(path)).filesGetMetadata({ path }); }
     catch { return path; } // not found — free
   }
   return `${folder}/${base} (${Date.now()})${ext}`;
