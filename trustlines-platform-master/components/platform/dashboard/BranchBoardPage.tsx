@@ -26,6 +26,7 @@ import { DailyOverview, TopSummaryRow, type ApprovalSummaryItem, type KpiItem } 
 import { StatTile } from '@/components/platform/dashboard/StatTile';
 import { getRolePermissions } from '@/lib/permissions/server';
 import { pageAllowed } from '@/lib/permissions/catalog';
+import { BOARD_ARCHIVE_KEY, archiveKey, loadArchivedKeys } from '@/lib/board/archive';
 import { defaultCompanySideForRole } from '@/lib/profile/metadata';
 import { trustDashboard } from '@/lib/dashboard/trustView';
 import { buildDealNames, type DealName } from '@/lib/board/cardName';
@@ -667,7 +668,9 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     const no = projectNumber(String(i.project_no ?? '').replace(/^#+\s*/, ''));
     if (no && !installDateByNo.has(no)) installDateByNo.set(no, i.planned_start);
   }
-  const placedColumns = placed.map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, items: s.items.map(it => (it.projectNo ? { ...it, installDate: installDateByNo.get(it.projectNo) ?? null, regionCode: c.regionCode } : it)) })) }));
+  // Archived projects (board_archive, 175) leave the board: every card of the number.
+  const archived = await loadArchivedKeys(admin);
+  const placedColumns = placed.map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, items: s.items.filter(it => !archived.has(archiveKey(it))).map(it => (it.projectNo ? { ...it, installDate: installDateByNo.get(it.projectNo) ?? null, regionCode: c.regionCode } : it)) })) }));
   const columns = !ownOnly ? placedColumns : placedColumns.map(c => ({
     ...c,
     sections: c.sections.map(s => ({ ...s, items: s.items.filter(i => (i.assign?.tlinesUserId ?? i.tlinesPmId ?? null) === user.id) })),
@@ -815,6 +818,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       canEditTrustTasks={KEY_CLIENT_ADMIN_ROLES.includes(userRole)}
       canSetStage={KEY_CLIENT_ADMIN_ROLES.includes(userRole) || ['tlines_pm', 'trustlines_pm', 'project_manager'].includes(userRole)}
       canSetInstallDate={maySetInstallDate}
+      canArchive={pageAllowed(userRole, rolePerms, BOARD_ARCHIVE_KEY)}
       // A server element passed as a prop into a client component is checked like a list child in
       // dev (React 19 / Next 16) — the key only silences that false "unique key" warning.
       top={isDashboard

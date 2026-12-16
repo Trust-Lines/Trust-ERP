@@ -19,6 +19,8 @@ import { PageCrumbs } from '@/components/platform/shared/PageCrumbs';
 import { Select as FilterSelect } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { BoardItemView } from './BoardItemView';
+import { BoardArchiveButton } from './BoardArchive';
+import { archiveKey } from '@/lib/board/archive';
 import { BranchLogo } from './BranchLogo';
 import type { TrustItem } from '@/lib/trust/board';
 import { SERVICE_LINES } from '@/lib/regions';
@@ -674,8 +676,10 @@ const COUNT_TILES: { label: string; keys: string[]; icon: React.ReactNode; color
   { label: 'Completed', keys: ['completed'], icon: <CircleCheck strokeWidth={1.5} />, color: 'var(--color-success-normal)', onColor: 'var(--color-success-light)' },
 ];
 
-function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates, datesInBar, kpis, counts = false, pageScroll = false, gantt, stageSpells, salesView = false }: {
+function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates, datesInBar, kpis, counts = false, pageScroll = false, gantt, stageSpells, salesView = false, archive = false }: {
   columns: BoardColumn[]; onOpen: OpenCard;
+  /** Show the Archive button (the "Archive dashboard cards" switch). */
+  archive?: boolean;
   /** Sales roles: open on Clients + Leads, without the Trust PM / T-Lines PM filters. */
   salesView?: boolean;
   /** Daily stage history by card ("kind:id"), for the step filter. */
@@ -920,6 +924,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           {datesInBar && <DateFilters {...dates} />}
+          {archive && !showGantt && <BoardArchiveButton />}
           {collapseAll && !showGantt && (
             <button type="button" onClick={collapseAll.run}
               className="h-9 rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg px-3 text-[13px] font-medium text-ui-body hover:text-ui-heading">
@@ -971,7 +976,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   );
 }
 
-export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
+export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
   /** /dashboard only: the "View as Gantt chart" toggle and, while it shows, its data. */
   gantt?: BoardGantt;
   /** 'dashboard' = Figma "General Manager" (767:13745) on /dashboard: General / Dashboard crumbs,
@@ -1000,6 +1005,8 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   canSetStage?: boolean;
   /** Set a card's installation date (writes T-Lines PM → Installation): who may edit that plan. */
   canSetInstallDate?: boolean;
+  /** Archive cards and see the archive (Roles page → "Archive dashboard cards"; GM until set). */
+  canArchive?: boolean;
   /** Who may set a card's company in its popup: 'any' always, 'empty' only when it has none. */
   /** The viewer's id (task lists: an assignee may tick their own task done). */
   meId?: string | null;
@@ -1045,6 +1052,19 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   const assignCtx = React.useMemo(() => ({ options: assignOptions, pmOptions, trustPmOptions, canAssign, assigned, assign }), [assignOptions, pmOptions, trustPmOptions, canAssign, assigned, assign]);
   // Drag a card onto another stage: saves the project's stage (as the pop-up's Stage picker does).
   const router = useRouter();
+  // Card → Archive: the project leaves the board; every card of its number goes into the snapshot.
+  const archiveCard = React.useCallback(async (item: BoardCardItem, reason: string) => {
+    const key = archiveKey(item);
+    const same = columns.flatMap(c => c.sections.flatMap(s => s.items)).filter(i => i !== item && archiveKey(i) === key);
+    const res = await fetch('/api/tlines-dashboard/archive', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cards: [item, ...same], reason }),
+    }).catch(() => null);
+    const b = await res?.json().catch(() => null);
+    if (!res?.ok) { toast.error(b?.error ?? 'Could not archive'); throw new Error('archive failed'); }
+    toast.success(`${item.projectNo ? `#${item.projectNo} ` : ''}${item.title} archived`);
+    setOpen(null);
+    router.refresh();
+  }, [columns, router]);
   const [dragging, setDragging] = React.useState<{ item: BoardCardItem; from: string } | null>(null);
   const move = React.useCallback(async (item: BoardCardItem, to: string, from?: string) => {
     setDragging(null);
@@ -1126,10 +1146,11 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
         />
         </>
       ) : (
-        <Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} />
+        <Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} archive={canArchive} />
       )}
       {open && <BoardItemView key={open.item.id} item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
-        staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage} onClose={() => setOpen(null)} />}
+        staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage}
+        onArchive={canArchive ? reason => archiveCard(open.item, reason) : undefined} onClose={() => setOpen(null)} />}
       {alertId && /^[0-9a-f-]{36}$/i.test(alertId) && (
         <AlertWalker key={`${alertId}:${alertStart}`} alertId={alertId} startAt={alertStart} findCard={findCard}
           openCard={(c, deal) => setOpen({ item: c.item, section: c.section, dealFocus: deal })}
