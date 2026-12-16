@@ -6,18 +6,19 @@ import { logAudit } from '@/lib/audit/log';
 import { archiveKey } from '@/lib/board/archive';
 import { BOARD_TIMELINE_KEY, cleanDays } from '@/lib/board/timeline';
 import { timelinesNotReady } from '@/lib/board/timelineServer';
+import { seesAllProjects } from '@/lib/permissions/ownProjects';
 
 // Dashboard → card → Deadlines (board_timelines, migration 176).
 // PUT { card: { kind, id, projectNo }, priority, days } — Priority on/off and the step times the
 // PM set ({"technical": 21}; a step left out keeps the standard / shared-out time). Priority off
 // with no own times removes the row: the project is back on the default plan.
-// Who: the "Set project deadlines" switch (Roles page; GM and T-Lines PM until set).
+// Who: the "Set project deadlines" switch (Roles page; GM until set) or a Coordinator (Team).
 
 export async function PUT(req: Request) {
   const { user, role, admin, deny } = await requireTlinesDashboard('page.dashboard');
   if (deny) return deny;
   const perms = await getRolePermissions(admin, role);
-  if (!pageAllowed(role, perms, BOARD_TIMELINE_KEY)) return NextResponse.json({ error: 'You can’t change project deadlines' }, { status: 403 });
+  if (!pageAllowed(role, perms, BOARD_TIMELINE_KEY) && !(await seesAllProjects(user.id))) return NextResponse.json({ error: 'You can’t change project deadlines' }, { status: 403 });
 
   const body = await req.json().catch(() => null) as { card?: Record<string, unknown>; priority?: unknown; days?: unknown } | null;
   const card = body?.card;
