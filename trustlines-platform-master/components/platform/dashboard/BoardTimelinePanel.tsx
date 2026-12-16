@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { CalendarClock, Circle, CircleCheck, CircleDot, Flag, Loader2, TriangleAlert } from 'lucide-react';
+import { CalendarClock, CircleCheck, Flag, Loader2 } from 'lucide-react';
 import { Modal, ModalContent } from '@/components/ui/modal';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -63,8 +63,9 @@ export function BoardTimelinePanel({ item, canEdit }: { item: BoardCardItem; can
   );
 }
 
-/** The steps side by side: done ones ticked, the current one highlighted with how far it is and
- *  the days left (or late), the next ones waiting. Each shows the date it must be done by. */
+/** The line: a piece per step, as long as its days. Done steps green; in the current one the
+ *  part already used is filled up to today's dot, the rest pale (red once it runs late); the
+ *  next steps grey. Step names above, must-be-done-by dates under. */
 function DeadlineLine({ t }: { t: CardTimeline }) {
   const today = utcToday();
   const current = STAGE_PHASE[t.stage];
@@ -72,44 +73,61 @@ function DeadlineLine({ t }: { t: CardTimeline }) {
   const currentIdx = current ? plan.findIndex(s => s.phase === current) : -1;
   // Ready For Installation: past Shipped, waiting for Installation.
   const reached = currentIdx >= 0 ? currentIdx : t.stage === 'ready' ? plan.findIndex(s => s.phase === 'installation') : -1;
+  const GREEN = 'var(--color-success-dark)';
+  const RED = 'var(--status-t10-fg)';
+  const ACCENT = 'var(--color-secondary-700)';
+  const steps = plan.map((step, i) => {
+    const subDone = current === 'msci' && step.phase === 'design_proposal';
+    const now = step.phase === current || (subDone && today < step.end);
+    const done = reached >= 0 && !now && (i < reached || (subDone && today >= step.end));
+    const left = daysBetween(today, step.end);
+    const late = now && left < 0;
+    const used = now ? Math.min(100, Math.max(3, (daysBetween(step.start, today) / Math.max(1, step.days)) * 100)) : 0;
+    // Short steps stay readable: every piece gets at least a tenth of a month.
+    return { step, now, done, left, late, used, grow: Math.max(step.days, 10) };
+  });
   return (
-    <ol className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 xl:grid-cols-6" aria-label="Steps">
-      {plan.map((step, i) => {
-        const subDone = current === 'msci' && step.phase === 'design_proposal';
-        const now = step.phase === current || (subDone && today < step.end);
-        const done = reached >= 0 && !now && (i < reached || (subDone && today >= step.end));
-        const left = daysBetween(today, step.end);
-        const late = now && left < 0;
-        const accent = late ? 'var(--status-t10-fg)' : 'var(--color-secondary-700)';
-        const fill = done ? 100 : now ? Math.min(100, Math.max(4, (daysBetween(step.start, today) / Math.max(1, step.days)) * 100)) : 0;
-        const Icon = done ? CircleCheck : late ? TriangleAlert : now ? CircleDot : Circle;
-        return (
-          <li key={step.phase}
-            className="flex min-w-0 flex-col gap-1.5 rounded-[8px] border px-3 py-2.5"
-            style={now
-              ? { borderColor: accent, background: late ? 'var(--status-t10-bg)' : 'var(--ui-selected-bg)' }
-              : { borderColor: 'var(--ui-divider)', background: 'var(--ui-surface-elevated)', opacity: done ? 0.85 : 1 }}
+    <div className="flex w-full flex-col gap-1.5 pt-1" role="list" aria-label="Steps">
+      {/* Names */}
+      <div className="flex w-full gap-[3px]">
+        {steps.map(({ step, now, done, left, late, grow }) => (
+          <div key={step.phase} className="flex min-w-0 items-center gap-1 px-0.5" style={{ flex: `${grow} 1 0` }}>
+            {done && <CircleCheck size={12} aria-hidden className="shrink-0" style={{ color: GREEN }} />}
+            <span className={`truncate text-[12px] leading-tight ${now ? 'font-bold text-ui-heading' : done ? 'font-medium text-ui-body' : 'text-ui-text-secondary'}`}>{SHORT[step.phase]}</span>
+            {now && (
+              <span className="shrink-0 rounded-full px-1.5 py-px text-[10px] font-bold leading-tight text-white" style={{ background: late ? RED : ACCENT }}>
+                {late ? `${-left}d late` : left === 0 ? 'due today' : `${left}d left`}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+      {/* Track */}
+      <div className="flex w-full items-center gap-[3px]">
+        {steps.map(({ step, now, done, late, used, grow }, i) => (
+          <div key={step.phase} role="listitem" className="relative h-2.5" style={{ flex: `${grow} 1 0` }}
             title={`${PHASE_LABEL[step.phase]}: ${fmtDate(step.start)} → ${fmtDate(step.end)} (${step.days} days${step.custom ? ', set by hand' : ''})`}>
-            <span className="flex min-w-0 items-center gap-1.5">
-              <Icon size={15} aria-hidden className="shrink-0" style={{ color: done ? 'var(--color-success-dark)' : now ? accent : 'var(--ui-text-secondary)' }} />
-              <span className={`truncate text-[13px] ${now ? 'font-bold text-ui-heading' : done ? 'font-medium text-ui-body' : 'font-medium text-ui-text-secondary'}`}>{SHORT[step.phase]}</span>
-            </span>
-            <span className="h-1.5 w-full overflow-hidden rounded-full bg-ui-divider">
-              <span className="block h-full rounded-full" style={{ width: `${fill}%`, background: done ? 'var(--color-success-dark)' : accent }} />
-            </span>
-            <span className="flex items-baseline justify-between gap-2 text-[11px] leading-tight">
-              <span className="text-ui-text-secondary">{done ? 'Done' : 'By'} {fmtDate(step.end)}</span>
-              {now && (
-                <span className="shrink-0 font-bold" style={{ color: accent }}>
-                  {late ? `${-left} day${left === -1 ? '' : 's'} late` : left === 0 ? 'due today' : `${left} day${left === 1 ? '' : 's'} left`}
-                </span>
-              )}
-              {!now && !done && <span className="shrink-0 text-ui-text-secondary">{step.days} days</span>}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+            <div className={`h-full overflow-hidden ${i === 0 ? 'rounded-l-full' : ''} ${i === steps.length - 1 ? 'rounded-r-full' : ''}`}
+              style={{ background: done ? GREEN : now ? `color-mix(in srgb, ${late ? RED : ACCENT} 22%, transparent)` : 'var(--ui-divider)' }}>
+              {now && <div className="h-full" style={{ width: `${late ? 100 : used}%`, background: late ? RED : ACCENT }} />}
+            </div>
+            {now && (
+              <span className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow-[0_1px_4px_rgba(0,0,0,0.35)]"
+                style={{ left: `${late ? 100 : used}%`, background: late ? RED : ACCENT }} aria-label="Today" />
+            )}
+          </div>
+        ))}
+      </div>
+      {/* Dates */}
+      <div className="flex w-full gap-[3px]">
+        {steps.map(({ step, now, late, grow }) => (
+          <div key={step.phase} className="min-w-0 truncate px-0.5 text-right text-[11px] leading-tight"
+            style={{ flex: `${grow} 1 0`, color: late ? RED : now ? 'var(--ui-heading)' : 'var(--ui-text-secondary)', fontWeight: now ? 700 : 400 }}>
+            {fmtDate(step.end)}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
