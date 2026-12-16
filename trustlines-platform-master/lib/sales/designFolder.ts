@@ -49,14 +49,14 @@ export async function resolveDesignFolder(admin: any, job: DesignFolderJob, opts
   const stored = await storedFolder(admin, job.id);
 
   let root = stored.path;
-  // The deal's design folder linked on Dropbox Matching (Design tab), when the job has none.
-  if (!root && job.opportunity_id) {
+  const projectId = root ? null : await designJobProjectId(admin, job);
+  // The project's design folder linked on Dropbox Matching (Design tab), when the job has none.
+  if (!root && projectId) {
     const { data: link, error } = await admin.from('dropbox_design_links')
-      .select('status, path').eq('opportunity_id', job.opportunity_id).maybeSingle();
+      .select('status, path').eq('project_id', projectId).maybeSingle();
     if (!error && link?.status === 'confirmed' && link.path) root = link.path as string;
   }
   if (!root) {
-    const projectId = await designJobProjectId(admin, job);
     if (projectId) {
       const { data: proj } = await admin.from('projects').select('dropbox_root_path').eq('id', projectId).maybeSingle();
       const projectRoot = (proj as { dropbox_root_path?: string | null } | null)?.dropbox_root_path;
