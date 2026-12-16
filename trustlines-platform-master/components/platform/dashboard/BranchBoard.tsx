@@ -266,13 +266,13 @@ function Card({ item, section, onOpen }: {
       onDragStart={movable ? e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.projectNo ?? ''); setDragging({ item, from: section.key }); } : undefined}
       onDragEnd={movable ? () => setDragging(null) : undefined}
       data-dragging={dragging?.item.id === item.id && dragging.item.kind === item.kind ? '' : undefined}
-      className="flex w-full cursor-pointer items-stretch justify-between gap-2 rounded-[4px] px-1.5 py-2.5 text-left transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring"
+      className="flex w-full cursor-pointer items-stretch justify-between gap-2 overflow-hidden rounded-[4px] px-1.5 py-2.5 text-left md:h-[284px] transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring"
       style={{ background: item.onHold ? 'var(--board-hold-bg)' : tint, color: fg }}
       onClick={() => onOpen(item, section)}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(item, section); } }}
     >
-      <span className="flex min-w-0 flex-1 flex-col gap-2">
-        <span className="flex min-w-0 items-center gap-1.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-2 overflow-hidden">
+        <span className="flex min-w-0 shrink-0 items-center gap-1.5">
           <span
             className="flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-[4px] px-1.5 py-0.5 text-[14px] font-medium leading-normal"
             style={{ background: fg, color: tint }}
@@ -287,20 +287,25 @@ function Card({ item, section, onOpen }: {
           </span>
         </span>
         {/* Put here by a PM (board_stage_overrides), not worked out by the board. */}
+        {(item.override || item.timeline) && (
+        <span className="flex h-4 min-w-0 shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap">
         {item.override && (
-          <span className="inline-flex h-4 w-fit items-center rounded-full border border-current px-1.5 text-[10px] font-semibold leading-none"
+          <span className="inline-flex h-4 w-fit shrink-0 items-center rounded-full border border-current px-1.5 text-[10px] font-semibold leading-none"
             title={`Set by ${item.override.setByName ?? "a PM"}${item.override.note ? ` — ${item.override.note}` : ""}`}>
             PM set
           </span>
         )}
         <DeadlineChips timeline={item.timeline} />
+        </span>
+        )}
         {item.statusChips && item.statusChips.length > 0 ? (
           // Per type, each status in the Excel colours; a status opens the card on those rows.
-          <span className="flex flex-wrap gap-1">
-            {item.statusChips.map(g => (
-              <span key={g.type} className="inline-flex h-5 items-center gap-1 rounded-full py-0.5 pl-2 pr-0.5 text-[10px] font-semibold leading-none" style={{ background: fg, color: tint }}>
-                {g.type}
-                {g.statuses.map(st => (
+          <span className="flex min-w-0 shrink-0 flex-col items-start gap-1">
+            {item.statusChips.slice(0, item.statusChips.length > CARD_TYPE_ROWS ? CARD_TYPE_ROWS - 1 : CARD_TYPE_ROWS).map(g => (
+              <span key={g.type} title={`${g.type}: ${g.statuses.map(statusText).join(', ')}`}
+                className="inline-flex h-5 max-w-full items-center gap-1 overflow-hidden whitespace-nowrap rounded-full py-0.5 pl-2 pr-0.5 text-[10px] font-semibold leading-none" style={{ background: fg, color: tint }}>
+                <span className="shrink-0">{g.type}</span>
+                {g.statuses.slice(0, CARD_TYPE_PILLS).map(st => (
                   <button
                     key={st} type="button" title={`Open ${g.type} · ${statusText(st)} rows`}
                     onClick={e => { e.stopPropagation(); onOpen(item, section, { type: g.type, status: st }); }}
@@ -310,21 +315,26 @@ function Card({ item, section, onOpen }: {
                     <StatusPill status={st} small />
                   </button>
                 ))}
+                {g.statuses.length > CARD_TYPE_PILLS && <span className="shrink-0 pr-1.5">+{g.statuses.length - CARD_TYPE_PILLS}</span>}
               </span>
             ))}
+            {item.statusChips.length > CARD_TYPE_ROWS && (
+              <span className="text-[10px] font-semibold leading-none">+{item.statusChips.length - CARD_TYPE_ROWS + 1} more types</span>
+            )}
           </span>
         ) : item.statuses && item.statuses.length > 0 && (
-          <span className="flex flex-wrap gap-1">
+          <span className="flex h-4 min-w-0 shrink-0 gap-1 overflow-hidden whitespace-nowrap">
             {item.statuses.map(s => (
-              <span key={s} className="inline-flex h-4 items-center rounded-full px-1.5 text-[10px] font-semibold leading-none"
+              <span key={s} className="inline-flex h-4 shrink-0 items-center rounded-full px-1.5 text-[10px] font-semibold leading-none"
                 style={{ background: fg, color: tint }}>
                 {s}
               </span>
             ))}
           </span>
         )}
+        <span className="mt-auto flex min-w-0 shrink-0 flex-col gap-1.5">
         {item.assign ? (
-          <span className="mt-1 flex w-full min-w-0 items-stretch gap-2">
+          <span className="flex w-full min-w-0 items-stretch gap-2">
             <AssignBox item={item} section={section} role="trust_pm" />
             <AssignBox item={item} section={section} role="tlines_pm" />
           </span>
@@ -335,7 +345,8 @@ function Card({ item, section, onOpen }: {
             {item.teamName && <PeopleBox label="Team" name={item.teamName} color={fg} />}
           </span>
         )}
-        {item.note && <span className="block min-w-0 text-[10px] font-bold leading-normal">{item.note}</span>}
+        {item.note && <span className="block min-w-0 truncate text-[10px] font-bold leading-normal" title={item.note}>{item.note}</span>}
+        </span>
       </span>
       <InstallTile item={item} />
       {(item.onHold || date) && (
@@ -658,6 +669,9 @@ type Audience = 'clients' | 'leads' | 'both';
 const DEAL_CLOSED = 'deal_closed';
 /** One board column's width (px) on every screen; past the screen's width the board scrolls sideways. */
 const BOARD_COL_MIN = 400;
+/** Type rows on a card (Millwork, Shelving…), and status pills per row; the rest shows as "+N". */
+const CARD_TYPE_ROWS = 4;
+const CARD_TYPE_PILLS = 2;
 
 /** The board's date filter state — owned by BranchBoard so the dashboard layout can show it in
  *  the page heading while the board still filters by it. */
