@@ -52,6 +52,12 @@ const TONE_ICON: Record<ChipTone, LucideIcon | 'in-review'> = { t0: CircleDashed
 
 const notYet = () => toast.info('Not connected yet');
 
+/** Board step → the After Closed tab a card in it opens on (steps past Clients Opportunity only). */
+const AFTER_CLOSED_TAB: Record<string, string> = {
+  finalization: 'finalization', technical: 'po_pf', to_production: 'production', in_production: 'production',
+  shipped: 'shipping', ready: 'shipping', installation: 'installation', completed: 'installation',
+};
+
 interface CardData { project: CardProject | null; deals: CardDeal[]; details: CardDetails | null; allowed: string[]; prospectId?: string | null }
 
 export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, canEditTimeline = false, focus = null, dealFocus = null, onArchive, onClose }: {
@@ -109,9 +115,16 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
     () => (data ? buildCardTabs({ deals: data.deals, project: data.project, trustItems: item.trustItems ?? null, details: data.details ?? null, today, allowed: data.allowed }) : []),
     [data, item.trustItems, today],
   );
-  // Opens on the Opportunity: the card's own deal, else the latest Opportunity (then Potential),
-  // else the furthest stage reached.
-  const opening = tabs.find(t => t.view === 'deal' && t.deal.id === item.id)
+  // A card past Clients Opportunity opens on After Closed, on the tab of the step it is in (else
+  // the furthest project tab). Otherwise on the Opportunity: the card's own deal, else the latest
+  // Opportunity (then Potential), else the furthest stage reached.
+  const projectTabs = tabs.filter(t => t.phase === 'project');
+  const stageTab = AFTER_CLOSED_TAB[section.key];
+  const afterClosed = stageTab !== undefined && projectTabs.length > 0
+    ? projectTabs.find(t => t.key === stageTab) ?? projectTabs.at(-1)!
+    : null;
+  const opening = afterClosed
+    ?? tabs.find(t => t.view === 'deal' && t.deal.id === item.id)
     ?? tabs.filter(t => t.phase === 'opportunity').at(-1)
     ?? tabs.filter(t => t.phase === 'potential').at(-1)
     ?? tabs.at(-1) ?? null;
