@@ -24,7 +24,7 @@ export function DeadlineChips({ timeline }: { timeline?: CardTimeline | null }) 
   const tone = timeline.status === 'late' || timeline.status === 'soon' || timeline.status === 'no_date' ? TONE[timeline.status] : null;
   if (!timeline.setting.priority && !words) return null;
   return (
-    <span className="flex flex-wrap gap-1">
+    <span className="flex shrink-0 gap-1 whitespace-nowrap">
       {timeline.setting.priority && (
         <span className="inline-flex h-4 items-center gap-0.5 rounded-full border border-current px-1.5 text-[10px] font-semibold leading-none" title="Priority: standard step times from Finalization">
           <Flag size={9} aria-hidden /> Priority
