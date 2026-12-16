@@ -20,7 +20,11 @@ interface Row {
   candidates: Candidate[];
 }
 interface Scan { folders: number; projectLike: number; remaining: number; done: boolean; meta: { startedAt: string; finishedAt: string | null } | null }
-interface Data { account: { name?: string; email?: string; team?: string | null } | null; scan: Scan; rows: Row[]; roots?: string[] }
+interface Account { name?: string; email?: string; team?: string | null }
+interface Data { account: Account | null; systemAccount?: Account | null; scan: Scan; rows: Row[]; roots?: string[] }
+
+const accountLine = (a: Account | null | undefined) =>
+  a ? `${a.name ?? ''} · ${a.email ?? ''}${a.team ? ` · team ${a.team}` : ''}` : 'Not reachable';
 
 type Filter = 'todo' | 'sure' | 'linked' | 'decided' | 'all';
 
@@ -113,13 +117,22 @@ export function DropboxMatchingClient() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Connected drive + scan */}
+      {/* The other connected account: system data, not searched for projects */}
+      {data.systemAccount !== undefined && (
+        <section className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[8px] border border-ui-divider bg-ui-surface p-4">
+          <div className="min-w-0">
+            <div className="text-[11px] uppercase tracking-wide text-ui-text-secondary">Connected Dropbox · system</div>
+            <div className={cn('text-[14px] font-semibold', HEADING)}>{accountLine(data.systemAccount)}</div>
+            <div className="mt-0.5 text-[11px] text-ui-text-secondary">System data, backups, Marketing, Sales and IT · not searched for project folders</div>
+          </div>
+        </section>
+      )}
+
+      {/* Projects drive + scan */}
       <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[8px] border border-ui-divider bg-ui-surface p-4">
         <div className="min-w-0">
-          <div className="text-[11px] uppercase tracking-wide text-ui-text-secondary">Connected Dropbox</div>
-          <div className={cn('text-[14px] font-semibold', HEADING)}>
-            {data.account ? `${data.account.name ?? ''} · ${data.account.email ?? ''}${data.account.team ? ` · team ${data.account.team}` : ''}` : 'Not reachable'}
-          </div>
+          <div className="text-[11px] uppercase tracking-wide text-ui-text-secondary">Connected Dropbox · projects</div>
+          <div className={cn('text-[14px] font-semibold', HEADING)}>{accountLine(data.account)}</div>
           {!!data.roots?.length && <div className="mt-0.5 text-[11px] text-ui-text-secondary">Scans {data.roots.join(' · ')}</div>}
         </div>
         <div className="text-[12px] text-ui-body">

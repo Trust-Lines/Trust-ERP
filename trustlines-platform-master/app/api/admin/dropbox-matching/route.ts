@@ -3,7 +3,7 @@ import { requireUser } from '@/lib/supabase/server';
 import { createRawAdminClient } from '@/lib/supabase/admin';
 import { roleCan } from '@/lib/permissions/server';
 import { logAudit } from '@/lib/audit/log';
-import { getProjectsDropboxClient, projectsDropboxConfigured } from '@/lib/dropbox/client';
+import { getDropboxClient, getProjectsDropboxClient, projectsDropboxConfigured } from '@/lib/dropbox/client';
 import { dropboxErrorInfo, dropboxErrorMessage } from '@/lib/dropbox/errors';
 import { matchProject, type MatchProject } from '@/lib/dropbox/match';
 import { PROJECTS_SCAN_ROOTS, SCAN_ROOTS, projectFolders, resetScan, scanStatus, scanStep } from '@/lib/dropbox/folderScan';
@@ -14,6 +14,8 @@ import { PROJECTS_SCAN_ROOTS, SCAN_ROOTS, projectFolders, resetScan, scanStatus,
 // it, and let a person link the right folder. Linking changes only projects.dropbox_root_path
 // (+ audit) — nothing in Dropbox is created, moved or renamed here.
 // The drive is the team (projects) Dropbox when its app is configured, else the first account.
+// The first (Archive) account stays connected for system data, backups, Marketing, Sales and IT;
+// it is shown here but never searched for project folders.
 export const maxDuration = 300;
 const PERM = 'page.dropbox_wizard';
 
@@ -36,8 +38,9 @@ export async function GET() {
   if (deny) return deny;
   try {
     const dbx = await getProjectsDropboxClient();
-    const [acct, status, folders, projRes, linkRes] = await Promise.all([
+    const [acct, mainAcct, status, folders, projRes, linkRes] = await Promise.all([
       dbx.usersGetCurrentAccount().then(r => r.result).catch(() => null),
+      projectsDropboxConfigured() ? getDropboxClient().usersGetCurrentAccount().then(r => r.result).catch(() => null) : Promise.resolve(null),
       scanStatus(admin),
       projectFolders(admin),
       admin.from('projects').select('id, code, name, region, service_line, current_stage, dropbox_root_path').is('deleted_at', null).order('code'),
@@ -62,6 +65,8 @@ export async function GET() {
     }));
     return NextResponse.json({
       account: acct ? { name: acct.name?.display_name, email: acct.email, team: (acct as any).team?.name ?? null } : null,
+      // The other connected account (Archive): kept for system data, not part of matching.
+      systemAccount: mainAcct ? { name: mainAcct.name?.display_name, email: mainAcct.email, team: (mainAcct as any).team?.name ?? null } : null,
       scan: status, rows, roots: scanRoots(),
     });
   } catch (e) {
