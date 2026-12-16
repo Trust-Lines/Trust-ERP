@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { HEADING } from '@/components/platform/shared/panelStyles';
 
-// Admin "Dropbox Matching": every project (Projects tab) or deal (Design tab), the folder it points
+// Admin "Dropbox Matching": every Trust project — its supply folder (Projects tab) or design folder (Design tab), the folder it points
 // to, and the folders on the projects Dropbox that could be it (scored by lib/dropbox/match). A
 // person decides; only the stored path changes — nothing is moved or renamed in Dropbox. A match
 // found only in the old layout comes with an "organize" proposal: where it belongs in the new
@@ -301,7 +301,7 @@ function OrganizeOffer({ plan }: { plan: { target: string; sources: string[]; mi
         <Button size="xs" variant="outline" onClick={() => copy(plan.target)}><Copy /> Copy</Button>
       </div>
       {plan.missing.length > 0 && (
-        <p className="m-0 mt-1 text-[11px] text-[var(--status-t7-fg)]">Pick the {plan.missing.join(' and ')} — the deal doesn’t say.</p>
+        <p className="m-0 mt-1 text-[11px] text-[var(--status-t7-fg)]">Pick the {plan.missing.join(' and ')} — the project doesn’t say.</p>
       )}
       <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
         {plan.sources.map(p => (
