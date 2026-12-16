@@ -258,6 +258,7 @@ function Card({ item, section, onOpen }: {
   const fg = section.accent;
   const tint = section.bg;
   const since = dateParts(item.stageSince ?? null);
+  const fit = React.useContext(CardFitContext);
   const { canMove, dragging, setDragging } = React.useContext(MoveContext);
   const movable = canMove && !!item.projectNo && MOVABLE_TO.has(section.key);
   return (
@@ -273,7 +274,7 @@ function Card({ item, section, onOpen }: {
       onClick={() => onOpen(item, section)}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(item, section); } }}
     >
-      <span className="flex min-w-0 flex-1 flex-col gap-2 overflow-hidden">
+      <span data-card-body className="flex min-w-0 flex-1 flex-col gap-2 overflow-hidden">
         <span className="flex min-w-0 shrink-0 items-center gap-1.5">
           <span
             className="flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-[4px] px-1.5 py-0.5 text-[14px] font-medium leading-normal"
@@ -303,7 +304,7 @@ function Card({ item, section, onOpen }: {
         {item.statusChips && item.statusChips.length > 0 ? (
           // Per type, each status in the Excel colours; a status opens the card on those rows.
           <span className="flex min-w-0 shrink-0 flex-col items-start gap-1">
-            {statusRows(item).map(g => (
+            {statusRows(item, fit).map(g => (
               <span key={g.key} title={`${g.type}: ${g.all.map(statusText).join(', ')}`}
                 className="inline-flex h-5 max-w-full items-center gap-1 overflow-hidden whitespace-nowrap rounded-full py-0.5 pl-2 pr-0.5 text-[10px] font-semibold leading-none" style={{ background: fg, color: tint }}>
                 <span className="shrink-0">{g.type}</span>
@@ -356,20 +357,25 @@ function Card({ item, section, onOpen }: {
             </span>
           ) : (
             <>
-              <span className="text-[8px] font-semibold uppercase leading-none tracking-[0.5px] opacity-70">In step since</span>
-              {since ? (
-                <span className="flex flex-col items-center gap-1 whitespace-nowrap text-center">
-                  <span className="text-[14px] leading-[10px] tracking-[-0.308px]">{since[0]}</span>
-                  <span className="text-[24px] font-semibold leading-[18px]">{since[1]}</span>
-                  <span className="text-[12px] leading-[10px]">{since[2]}</span>
-                </span>
-              ) : <span className="text-[12px] font-medium leading-tight">—</span>}
+              <span className="text-center text-[9px] font-bold uppercase leading-[1.15] tracking-[0.3px]">In step<br />since</span>
+              {since ? <DateStack parts={since} /> : <span className="text-[13px] font-bold leading-tight">—</span>}
             </>
           )}
         </span>
         <InstallTile item={item} />
       </span>
     </div>
+  );
+}
+
+/** A tile's date, centred: MAR / 16 / 2027. */
+function DateStack({ parts }: { parts: [string, string, string] }) {
+  return (
+    <span className="flex flex-col items-center gap-1 whitespace-nowrap text-center">
+      <span className="text-[14px] font-bold leading-[12px]">{parts[0]}</span>
+      <span className="text-[26px] font-extrabold leading-[22px]">{parts[1]}</span>
+      <span className="text-[13px] font-semibold leading-[12px]">{parts[2]}</span>
+    </span>
   );
 }
 
@@ -394,16 +400,8 @@ function InstallTile({ item }: { item: BoardCardItem }) {
       title={editable ? 'Installation date — click to change (also changes T-Lines PM → Installation)' : 'Installation date (T-Lines PM → Installation)'}
       className={`relative flex flex-1 flex-col items-center justify-center gap-1 rounded-[4px] bg-ui-surface-elevated px-1.5 py-1 ${editable ? 'cursor-pointer hover:brightness-95' : ''}`}
     >
-      <span className="text-[8px] font-semibold uppercase leading-none tracking-[0.5px] opacity-70">Install</span>
-      {parts ? (
-        <span className="flex flex-col items-center gap-1 whitespace-nowrap text-center">
-          <span className="text-[14px] leading-[10px] tracking-[-0.308px]">{parts[0]}</span>
-          <span className="text-[24px] font-semibold leading-[18px]">{parts[1]}</span>
-          <span className="text-[12px] leading-[10px]">{parts[2]}</span>
-        </span>
-      ) : (
-        <span className="text-[11px] font-medium leading-tight">+ Date</span>
-      )}
+      <span className="text-center text-[9px] font-bold uppercase leading-none tracking-[0.3px]">Install</span>
+      {parts ? <DateStack parts={parts} /> : <span className="text-[13px] font-bold leading-tight">+ Date</span>}
       {editable && (
         <input
           ref={ref} type="date" aria-label={`Installation date for #${item.projectNo}`} tabIndex={-1}
@@ -674,29 +672,60 @@ type Audience = 'clients' | 'leads' | 'both';
 const DEAL_CLOSED = 'deal_closed';
 /** One board column's width (px) on every screen; past the screen's width the board scrolls sideways. */
 const BOARD_COL_MIN = 400;
-/** Room for one status row on a card (px, kept a little under the real width so nothing is cut):
- *  a type takes as many status pills on a row as fit, the rest go on to another row under its
- *  own name. Widths are estimated from the text (10px semibold ≈ 6px a letter). */
-const CARD_ROW_PX = 270;
-const typeWidth = (type: string) => 14 + type.length * 6;
-const pillWidth = (status: string) => 16 + statusText(status).length * 6;
+/** How status rows are packed: the room a row has on this screen (px) and the width of a 10px
+ *  semibold text. The board measures both in the browser (the cards' real width, the real font);
+ *  before that — and on the server — a safe estimate, so the first paint matches. */
+interface CardFit { rowPx: number; text: (s: string) => number }
+const ESTIMATE_FIT: CardFit = { rowPx: 270, text: s => s.length * 6 };
+const CardFitContext = React.createContext<CardFit>(ESTIMATE_FIT);
+// Type label: its text + the chip's left padding (8) + the gap (4); a pill: its text + its
+// padding (12) + the gap (4). A few px are kept spare so nothing is cut.
+const typeWidth = (fit: CardFit, type: string) => fit.text(type) + 12;
+const pillWidth = (fit: CardFit, status: string) => fit.text(statusText(status)) + 16;
+const ROW_SPARE = 8;
+
+/** Measures the cards' text room and font once mounted, and again when the board is resized. */
+function useCardFit(grid: React.RefObject<HTMLDivElement | null>, key: unknown): CardFit {
+  const [fit, setFit] = React.useState<CardFit>(ESTIMATE_FIT);
+  React.useEffect(() => {
+    const el = grid.current;
+    if (!el) return;
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx) return;
+    ctx.font = `600 10px ${getComputedStyle(el).fontFamily}`;
+    const cache = new Map<string, number>();
+    const text = (s: string) => { let w = cache.get(s); if (w === undefined) { w = Math.ceil(ctx.measureText(s).width); cache.set(s, w); } return w; };
+    const measure = () => {
+      const body = el.querySelector<HTMLElement>('[data-card-body]');
+      if (!body) return;
+      const rowPx = Math.floor(body.getBoundingClientRect().width);
+      if (rowPx > 0) setFit(f => (f.rowPx === rowPx && f.text === text ? f : { rowPx, text }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [grid, key]);
+  return fit;
+}
 /** A card's height without status rows, and what each status row adds (px). */
 const CARD_BASE_H = 188;
 const CARD_ROW_H = 24;
 
 /** A card's status rows: per type, as many statuses as fit a row ("Millwork · Waiting Payment ·
  *  Ordered · Ready To Receive", then "Millwork · Sent"), so every status is on the card. */
-function statusRows(item: BoardCardItem): { key: string; type: string; statuses: string[]; all: string[] }[] {
+function statusRows(item: BoardCardItem, fit: CardFit): { key: string; type: string; statuses: string[]; all: string[] }[] {
+  const room = fit.rowPx - ROW_SPARE;
   return (item.statusChips ?? []).flatMap(g => {
     const rows: { key: string; type: string; statuses: string[]; all: string[] }[] = [];
     let row: string[] = [];
-    let used = typeWidth(g.type);
+    let used = typeWidth(fit, g.type);
     for (const st of g.statuses) {
-      const w = pillWidth(st) + 4;
-      if (row.length > 0 && used + w > CARD_ROW_PX) {
+      const w = pillWidth(fit, st);
+      if (row.length > 0 && used + w > room) {
         rows.push({ key: `${g.type}:${rows.length}`, type: g.type, statuses: row, all: g.statuses });
         row = [];
-        used = typeWidth(g.type);
+        used = typeWidth(fit, g.type);
       }
       row.push(st);
       used += w;
@@ -707,9 +736,9 @@ function statusRows(item: BoardCardItem): { key: string; type: string; statuses:
 }
 
 /** Every card on the board is as tall as the busiest one needs (at least 2 status rows). */
-function boardCardHeight(columns: BoardColumn[]): number {
+function boardCardHeight(columns: BoardColumn[], fit: CardFit): number {
   let rows = 2;
-  for (const c of columns) for (const s of c.sections) for (const i of s.items) rows = Math.max(rows, statusRows(i).length);
+  for (const c of columns) for (const s of c.sections) for (const i of s.items) rows = Math.max(rows, statusRows(i, fit).length);
   return CARD_BASE_H + rows * CARD_ROW_H;
 }
 
@@ -955,7 +984,9 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   );
   const allOpen = allKeys.length > 0 && allKeys.every(k => expanded.has(k));
   // One card height for the whole board: the busiest card's status rows all fit.
-  const cardHeight = React.useMemo(() => boardCardHeight(visible), [visible]);
+  const gridRef = React.useRef<HTMLDivElement>(null);
+  const fit = useCardFit(gridRef, visible);
+  const cardHeight = React.useMemo(() => boardCardHeight(visible, fit), [visible, fit]);
   const collapseAll = groupsByColumn && allKeys.length > 0
     ? { label: allOpen ? 'Collapse all' : 'Expand all', run: () => setExpanded(allOpen ? new Set() : new Set(allKeys)) }
     : null;
@@ -1019,7 +1050,9 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
           Every column keeps one fixed width (BOARD_COL_MIN) on every screen: a wide screen spreads
           them out, a smaller one scrolls sideways (scrollbar / Shift + wheel) instead of squeezing the
           cards. Phones stack the columns. */}
+      <CardFitContext.Provider value={fit}>
       <div
+        ref={gridRef}
         className={byPmNow
           ? `grid items-start overflow-x-auto pb-2 [grid-template-columns:repeat(var(--board-cols),minmax(var(--board-col-min),1fr))] ${pageScroll ? 'gap-4' : 'gap-2.5'}`
           : `grid grid-cols-1 items-start md:overflow-x-auto md:pb-2 md:[grid-template-columns:repeat(var(--board-cols),minmax(var(--board-col-min),1fr))] ${pageScroll ? 'gap-4' : 'gap-2.5'}`}
@@ -1032,6 +1065,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
           />
         ))}
       </div>
+      </CardFitContext.Provider>
       </>)}
     </div>
   );
