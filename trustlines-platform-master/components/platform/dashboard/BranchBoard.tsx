@@ -96,6 +96,8 @@ export interface BoardCardItem {
   regionCode?: string;
   /** Stage deadlines (board_timelines, 176): its plan, current deadline and warning. */
   timeline?: CardTimeline;
+  /** yyyy-mm-dd the card came into the step it is in now (board_stage_spells, 157). */
+  stageSince?: string | null;
 }
 
 /** Who a card is assigned to: its Trust PM, or its T-Lines PM. */
@@ -255,7 +257,7 @@ function Card({ item, section, onOpen }: {
   // with the date (MAY / 26 / 2026) or "On Hold".
   const fg = section.accent;
   const tint = section.bg;
-  const date = dateParts(item.dateISO);
+  const since = dateParts(item.stageSince ?? null);
   const { canMove, dragging, setDragging } = React.useContext(MoveContext);
   const movable = canMove && !!item.projectNo && MOVABLE_TO.has(section.key);
   return (
@@ -344,22 +346,29 @@ function Card({ item, section, onOpen }: {
         {item.note && <span className="block min-w-0 truncate text-[10px] font-bold leading-normal" title={item.note}>{item.note}</span>}
         </span>
       </span>
-      <InstallTile item={item} />
-      {(item.onHold || date) && (
-        <span className="flex w-16 shrink-0 items-center justify-center rounded-[4px] bg-ui-surface-elevated px-1.5 py-px">
+      {/* One column of tiles, one under the other: since when it is in this step, then installation. */}
+      <span className="flex w-16 shrink-0 flex-col gap-1.5">
+        <span className="flex flex-1 flex-col items-center justify-center gap-1 rounded-[4px] bg-ui-surface-elevated px-1.5 py-1"
+          title={item.onHold ? item.holdReason ?? undefined : since ? `In ${section.label} since ${item.stageSince}` : 'Since when it is in this step is not known yet'}>
           {item.onHold ? (
-            <span className="flex items-center gap-0.5 text-[10px] font-medium leading-normal" style={{ color: 'var(--board-hold-fg)' }} title={item.holdReason ?? undefined}>
+            <span className="flex items-center gap-0.5 text-[10px] font-medium leading-normal" style={{ color: 'var(--board-hold-fg)' }}>
               <Pause size={10} aria-hidden /> On Hold
             </span>
-          ) : date && (
-            <span className="flex flex-col items-center gap-1 whitespace-nowrap text-center" aria-label={item.dateLabel ?? undefined}>
-              <span className="text-[14px] leading-[10px] tracking-[-0.308px]">{date[0]}</span>
-              <span className="text-[24px] font-semibold leading-[18px]">{date[1]}</span>
-              <span className="text-[12px] leading-[10px]">{date[2]}</span>
-            </span>
+          ) : (
+            <>
+              <span className="text-[8px] font-semibold uppercase leading-none tracking-[0.5px] opacity-70">In step since</span>
+              {since ? (
+                <span className="flex flex-col items-center gap-1 whitespace-nowrap text-center">
+                  <span className="text-[14px] leading-[10px] tracking-[-0.308px]">{since[0]}</span>
+                  <span className="text-[24px] font-semibold leading-[18px]">{since[1]}</span>
+                  <span className="text-[12px] leading-[10px]">{since[2]}</span>
+                </span>
+              ) : <span className="text-[12px] font-medium leading-tight">—</span>}
+            </>
           )}
         </span>
-      )}
+        <InstallTile item={item} />
+      </span>
     </div>
   );
 }
@@ -383,7 +392,7 @@ function InstallTile({ item }: { item: BoardCardItem }) {
       role={editable ? 'button' : undefined} tabIndex={editable ? 0 : undefined}
       onClick={open} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } }}
       title={editable ? 'Installation date — click to change (also changes T-Lines PM → Installation)' : 'Installation date (T-Lines PM → Installation)'}
-      className={`relative flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-[4px] bg-ui-surface-elevated px-1.5 py-1 ${editable ? 'cursor-pointer hover:brightness-95' : ''}`}
+      className={`relative flex flex-1 flex-col items-center justify-center gap-1 rounded-[4px] bg-ui-surface-elevated px-1.5 py-1 ${editable ? 'cursor-pointer hover:brightness-95' : ''}`}
     >
       <span className="text-[8px] font-semibold uppercase leading-none tracking-[0.5px] opacity-70">Install</span>
       {parts ? (
@@ -665,27 +674,41 @@ type Audience = 'clients' | 'leads' | 'both';
 const DEAL_CLOSED = 'deal_closed';
 /** One board column's width (px) on every screen; past the screen's width the board scrolls sideways. */
 const BOARD_COL_MIN = 400;
-/** Status pills per row on a card; a type with more goes on to another row under its own name. */
-const CARD_ROW_PILLS = 2;
+/** Room for one status row on a card (px, kept a little under the real width so nothing is cut):
+ *  a type takes as many status pills on a row as fit, the rest go on to another row under its
+ *  own name. Widths are estimated from the text (10px semibold ≈ 6px a letter). */
+const CARD_ROW_PX = 270;
+const typeWidth = (type: string) => 14 + type.length * 6;
+const pillWidth = (status: string) => 16 + statusText(status).length * 6;
 /** A card's height without status rows, and what each status row adds (px). */
 const CARD_BASE_H = 188;
 const CARD_ROW_H = 24;
 
-/** A card's status rows: per type, two statuses a row ("Millwork · Waiting Payment · Ordered",
- *  then "Millwork · Ready To Receive · Sent"), so every status is on the card. */
+/** A card's status rows: per type, as many statuses as fit a row ("Millwork · Waiting Payment ·
+ *  Ordered · Ready To Receive", then "Millwork · Sent"), so every status is on the card. */
 function statusRows(item: BoardCardItem): { key: string; type: string; statuses: string[]; all: string[] }[] {
   return (item.statusChips ?? []).flatMap(g => {
-    const rows = [];
-    for (let i = 0; i < Math.max(1, g.statuses.length); i += CARD_ROW_PILLS) {
-      rows.push({ key: `${g.type}:${i}`, type: g.type, statuses: g.statuses.slice(i, i + CARD_ROW_PILLS), all: g.statuses });
+    const rows: { key: string; type: string; statuses: string[]; all: string[] }[] = [];
+    let row: string[] = [];
+    let used = typeWidth(g.type);
+    for (const st of g.statuses) {
+      const w = pillWidth(st) + 4;
+      if (row.length > 0 && used + w > CARD_ROW_PX) {
+        rows.push({ key: `${g.type}:${rows.length}`, type: g.type, statuses: row, all: g.statuses });
+        row = [];
+        used = typeWidth(g.type);
+      }
+      row.push(st);
+      used += w;
     }
+    rows.push({ key: `${g.type}:${rows.length}`, type: g.type, statuses: row, all: g.statuses });
     return rows;
   });
 }
 
-/** Every card on the board is as tall as the busiest one needs (at least the standard 4 rows). */
+/** Every card on the board is as tall as the busiest one needs (at least 2 status rows). */
 function boardCardHeight(columns: BoardColumn[]): number {
-  let rows = 4;
+  let rows = 2;
   for (const c of columns) for (const s of c.sections) for (const i of s.items) rows = Math.max(rows, statusRows(i).length);
   return CARD_BASE_H + rows * CARD_ROW_H;
 }
