@@ -349,22 +349,29 @@ function Card({ item, section, onOpen }: {
       </span>
       {/* One column of tiles, one under the other: since when it is in this step, then installation. */}
       <span className="flex w-16 shrink-0 flex-col gap-1.5">
-        <span className="flex flex-1 flex-col items-center justify-center gap-1 rounded-[4px] bg-ui-surface-elevated px-1.5 py-1"
+        <span className="flex flex-1 flex-col overflow-hidden rounded-[4px] bg-ui-surface-elevated"
           title={item.onHold ? item.holdReason ?? undefined : since ? `In ${section.label} since ${item.stageSince}` : 'Since when it is in this step is not known yet'}>
-          {item.onHold ? (
-            <span className="flex items-center gap-0.5 text-[10px] font-medium leading-normal" style={{ color: 'var(--board-hold-fg)' }}>
-              <Pause size={10} aria-hidden /> On Hold
-            </span>
-          ) : (
-            <>
-              <span className="text-center text-[9px] font-bold uppercase leading-[1.15] tracking-[0.3px]">In step<br />since</span>
-              {since ? <DateStack parts={since} /> : <span className="text-[13px] font-bold leading-tight">—</span>}
-            </>
-          )}
+          <TileHead>Step since</TileHead>
+          <span className="flex flex-1 items-center justify-center px-1 py-1.5">
+            {item.onHold ? (
+              <span className="flex items-center gap-0.5 text-[10px] font-bold leading-normal" style={{ color: 'var(--board-hold-fg)' }}>
+                <Pause size={10} aria-hidden /> On Hold
+              </span>
+            ) : since ? <DateStack parts={since} /> : <span className="text-[13px] font-bold leading-tight">—</span>}
+          </span>
         </span>
         <InstallTile item={item} />
       </span>
     </div>
+  );
+}
+
+/** A date tile's heading: fixed at the top, a line under it, apart from the date. */
+function TileHead({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="block shrink-0 border-b border-current/20 px-1 py-1 text-center text-[9px] font-bold uppercase leading-tight tracking-[0.3px]">
+      {children}
+    </span>
   );
 }
 
@@ -398,10 +405,12 @@ function InstallTile({ item }: { item: BoardCardItem }) {
       role={editable ? 'button' : undefined} tabIndex={editable ? 0 : undefined}
       onClick={open} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } }}
       title={editable ? 'Installation date — click to change (also changes T-Lines PM → Installation)' : 'Installation date (T-Lines PM → Installation)'}
-      className={`relative flex flex-1 flex-col items-center justify-center gap-1 rounded-[4px] bg-ui-surface-elevated px-1.5 py-1 ${editable ? 'cursor-pointer hover:brightness-95' : ''}`}
+      className={`relative flex flex-1 flex-col overflow-hidden rounded-[4px] bg-ui-surface-elevated ${editable ? 'cursor-pointer hover:brightness-95' : ''}`}
     >
-      <span className="text-center text-[9px] font-bold uppercase leading-none tracking-[0.3px]">Install</span>
-      {parts ? <DateStack parts={parts} /> : <span className="text-[13px] font-bold leading-tight">+ Date</span>}
+      <TileHead>Install date</TileHead>
+      <span className="flex flex-1 items-center justify-center px-1 py-1.5">
+        {parts ? <DateStack parts={parts} /> : <span className="text-[13px] font-bold leading-tight">+ Date</span>}
+      </span>
       {editable && (
         <input
           ref={ref} type="date" aria-label={`Installation date for #${item.projectNo}`} tabIndex={-1}
