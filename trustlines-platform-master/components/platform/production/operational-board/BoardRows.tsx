@@ -11,16 +11,23 @@ import { PAY_GROUPS, PROJECT_CARD, PayBand, PayHeadBand, PayTotalCells, payTotal
 
 export type MoneyTotals = Partial<Record<ColumnKey, number>>;
 /** Where the four money columns sit, so full-width rows can line their chips up under them. */
-export interface MoneySpan { moneyStart: number; afterMoney: number }
+export interface MoneySpan {
+  moneyStart: number; afterMoney: number;
+  /** MULTIPLIER / PO / USD when shown: the columns just before PF/USD (moneyStart points at the first). */
+  lead?: ColumnKey[];
+}
+/** What a TOTAL row shows under MULTIPLIER / PO / USD. */
+export type LeadCells = Partial<Record<ColumnKey, React.ReactNode>>;
 export type BoardSelection = { selected: Set<string>; toggle: (id: string) => void; visible: boolean };
 
 /** The money-column cells of a TOTAL row: blank span, one chip per money column, blank span. */
-function MoneyTotalCells({ totals, span, style, cellClass, spanClass, lastClass }: {
-  totals: MoneyTotals; span: MoneySpan; style: React.CSSProperties; cellClass?: string; spanClass?: string; lastClass?: string;
+function MoneyTotalCells({ totals, span, style, cellClass, spanClass, lastClass, lead }: {
+  totals: MoneyTotals; span: MoneySpan; style: React.CSSProperties; cellClass?: string; spanClass?: string; lastClass?: string; lead?: LeadCells;
 }) {
   return (
     <>
       <td colSpan={span.moneyStart - FROZEN} className={spanClass} style={style} />
+      {(span.lead ?? []).map(col => <td key={col} className={cellClass} style={style}>{lead?.[col] ?? null}</td>)}
       {MONEY_COLS.map(col => (
         <td key={col} className={cellClass} style={style}><MoneyChip col={col} value={totals[col] ?? 0} /></td>
       ))}
@@ -109,13 +116,13 @@ export function ProjectHeadRow({ project, headKey, collapsed, barStyle, colCount
 }
 
 /** A project's TOTAL row, full width from the left edge under the Project # box (Figma 741:16403). */
-export function ProjectTotalRow({ items, totals, span, barStyle, payments }: {
-  items: PItem[]; totals: MoneyTotals; span: MoneySpan; barStyle: React.CSSProperties; payments: boolean;
+export function ProjectTotalRow({ items, totals, span, barStyle, payments, lead }: {
+  items: PItem[]; totals: MoneyTotals; span: MoneySpan; barStyle: React.CSSProperties; payments: boolean; lead?: LeadCells;
 }) {
   return (
     <tr>
       <td colSpan={FROZEN} className={cn(FROZEN_TD, 'border-y border-ui-divider px-4 py-2.5 text-[14px] font-semibold')} style={barStyle}>TOTAL</td>
-      <MoneyTotalCells totals={totals} span={span} style={barStyle} cellClass="border-y border-ui-divider px-2 py-2.5" spanClass="border-y border-ui-divider" />
+      <MoneyTotalCells totals={totals} span={span} style={barStyle} lead={lead} cellClass="border-y border-ui-divider px-2 py-2.5" spanClass="border-y border-ui-divider" />
       {payments && <PayTotalCells totals={payTotals(items)} styleOf={() => barStyle} />}
     </tr>
   );
@@ -146,7 +153,7 @@ export function RegionBandRow({ section, closed, top, colCount, payments, onTogg
 }
 
 /** "<REGION> TOTALS": stays visible when the region is folded (board only, not Payments). */
-export function SectionTotalRow({ label, totals, span }: { label: string; totals: MoneyTotals; span: MoneySpan }) {
+export function SectionTotalRow({ label, totals, span, lead }: { label: string; totals: MoneyTotals; span: MoneySpan; lead?: LeadCells }) {
   const style = { background: BOARD_CSS.sectionTotal.bg };
   return (
     <tr>
@@ -154,7 +161,7 @@ export function SectionTotalRow({ label, totals, span }: { label: string; totals
         style={{ background: BOARD_CSS.sectionTotal.bg, color: BOARD_CSS.sectionTotal.fg }}>
         {label.toUpperCase()} TOTALS
       </td>
-      <MoneyTotalCells totals={totals} span={span} style={style} cellClass="px-2 py-2.5" />
+      <MoneyTotalCells totals={totals} span={span} style={style} lead={lead} cellClass="px-2 py-2.5" />
     </tr>
   );
 }

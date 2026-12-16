@@ -49,12 +49,14 @@ const SIGN: Record<string, StatusOption> = Object.fromEntries(([
   opt('WAITING_TLINES_TO_SIGN', 'Waiting T Lines to sign', 'n5',  'hourglass'),
   opt('WAITING_T_TO_SIGN',      'Waiting T to sign',       't7',  'hourglass'),
   opt('SIGNED_WITH_EST_PRICE',  'Signed with EST Price',   't6',  'circle-check'),
+  // PO only (Trust System, Dec 2026).
+  opt('NEED_REVISION',          'Need revision',           't3',  'circle-off'),
 ]).map(o => [o.value, o]));
 
 /** PF SIGN STATUS (per row). */
 export const PF_SIGN_OPTIONS = ['NOT_SIGNED', 'READY_TO_SIGN', 'SIGNED', 'WAITING_T_TO_SIGN', 'SIGNED_WITH_EST_PRICE'].map(v => SIGN[v]);
 /** PO SIGN STATUS (one per type group). */
-export const PO_SIGN_OPTIONS = ['NOT_SIGNED', 'READY_TO_SIGN', 'SIGNED', 'WAITING_TLINES_TO_SIGN', 'WAITING_T_TO_SIGN'].map(v => SIGN[v]);
+export const PO_SIGN_OPTIONS = ['NOT_SIGNED', 'READY_TO_SIGN', 'SIGNED', 'WAITING_TLINES_TO_SIGN', 'WAITING_T_TO_SIGN', 'NEED_REVISION'].map(v => SIGN[v]);
 
 /** Stored value → canonical value. Old SIGNED_NO_PRICE / SIGNED_WITH_PRICE read as SIGNED; labels are accepted too. */
 export function normalizeSign(value: string | null | undefined): string {
@@ -77,13 +79,13 @@ export const statusStyle = (value: string | null | undefined): StatusOption => {
 };
 
 /**
- * The one PO value a type group shows (Trust rule): all SIGNED → SIGNED; else any WAITING TLINES
- * TO SIGN; else any WAITING T TO SIGN; else any READY TO SIGN; else NOT SIGNED.
+ * The one PO value a type group shows (Trust rule): all SIGNED → SIGNED; else any NEED REVISION;
+ * else any WAITING TLINES TO SIGN; else any WAITING T TO SIGN; else any READY TO SIGN; else NOT SIGNED.
  */
 export function poRollup(values: (string | null | undefined)[]): string {
   const list = values.map(normalizeSign);
   if (list.length && list.every(v => v === 'SIGNED')) return 'SIGNED';
-  for (const v of ['WAITING_TLINES_TO_SIGN', 'WAITING_T_TO_SIGN', 'READY_TO_SIGN']) if (list.includes(v)) return v;
+  for (const v of ['NEED_REVISION', 'WAITING_TLINES_TO_SIGN', 'WAITING_T_TO_SIGN', 'READY_TO_SIGN']) if (list.includes(v)) return v;
   return 'NOT_SIGNED';
 }
 

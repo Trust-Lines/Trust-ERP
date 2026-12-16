@@ -8,7 +8,7 @@ describe('production tracker statuses (Trust System rules)', () => {
       'Assembly', 'Ready to Receive', 'Received', 'Ready', 'Sent to T-Lines', 'Partial Sent', 'Sent',
     ]);
     expect(PF_SIGN_OPTIONS.map(o => o.value)).toEqual(['NOT_SIGNED', 'READY_TO_SIGN', 'SIGNED', 'WAITING_T_TO_SIGN', 'SIGNED_WITH_EST_PRICE']);
-    expect(PO_SIGN_OPTIONS.map(o => o.value)).toEqual(['NOT_SIGNED', 'READY_TO_SIGN', 'SIGNED', 'WAITING_TLINES_TO_SIGN', 'WAITING_T_TO_SIGN']);
+    expect(PO_SIGN_OPTIONS.map(o => o.value)).toEqual(['NOT_SIGNED', 'READY_TO_SIGN', 'SIGNED', 'WAITING_TLINES_TO_SIGN', 'WAITING_T_TO_SIGN', 'NEED_REVISION']);
   });
 
   it('uses the Figma Status Chip tones and icons (theme tokens)', () => {

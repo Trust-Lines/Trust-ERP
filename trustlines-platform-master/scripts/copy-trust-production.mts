@@ -13,6 +13,7 @@
 //     (composeProjectCode: service line + region + number, e.g. "STNE 440"); its Dropbox path is the
 //     Trust one, no folders are created.
 //   • Direct Orders and Missing & Extra cases become production_cases with their rows.
+//   • MULTIPLIER values (Trust /project-margins) go to production_project_margins (migration 174).
 //   Every copied record keeps its Trust id, so running this again updates instead of duplicating,
 //   and its full Trust record in trust_raw, so no field is lost.
 import { readFileSync, existsSync, writeFileSync } from 'fs';
@@ -70,6 +71,7 @@ function itemRow(it: Any, i: number, owner: { project_id: string | null; case_id
     pf_sign_status: it.pfSignStatus || 'NOT_SIGNED',
     status: it.status || 'NOT_ORDERED',
     std: day(it.std), etd: day(it.etd), rtr: day(it.rtr), rtd: day(it.rtd), rdy: day(it.rdy), ftd: day(it.ftd), snd: day(it.snd),
+    po_usd: num(it.poUsd), // PO / USD (migration 174): one price per type, on every row of it
     pf_usd: num(it.pfUsd) ?? 0, pf_tl: num(it.pfTl) ?? 0, invoice: num(it.invoice) ?? 0, invoice_tl: num(it.invoiceTl) ?? 0,
     payment_rule: it.paymentRule || null,
     container_no: it.containerNo || null,
@@ -129,6 +131,7 @@ async function upsertItems(rows: Any[]) {
   const meBySection: Record<string, Any[]> = await trustGet('/missing-extra/cases');
   const doResp: Any = await trustGet('/direct-orders');
   const trustVendors: Any[] = await trustGet('/vendors');
+  const trustMargins: { projectId: string; typeKey: string; value: number | string | null }[] = await trustGet('/project-margins');
   const meCases = Object.values(meBySection).flat();
   const directOrders = (doResp.sections ?? []).flatMap((s: Any) => (s.projects ?? []).map((p: Any) => ({ ...p, bucket: p.bucket ?? s.section })));
   // What was read, for checking afterwards (outside the repo).
@@ -268,8 +271,24 @@ async function upsertItems(rows: Any[]) {
   }
   const caseResult = await upsertItems(caseRows);
 
+  // ── MULTIPLIER (Trust "type:<name>" / "custom:<customTypeId>" / "__TOTAL__" → the board's type name) ──
+  const customName = new Map<string, string>();
+  for (const tp of trustProjects) for (const it of tp.items ?? []) if (it.customType?.id) customName.set(it.customType.id, it.customType.name);
+  const marginRows = trustMargins.flatMap(m => {
+    const pid = terpIdOf.get(m.projectId);
+    if (!pid || m.value == null) return [];
+    const key = m.typeKey === '__TOTAL__' ? '__TOTAL__'
+      : m.typeKey.startsWith('custom:') ? (customName.has(m.typeKey.slice(7)) ? `type:${customName.get(m.typeKey.slice(7))}` : null)
+      : m.typeKey.startsWith('type:') ? `type:${TYPE[m.typeKey.slice(5).toUpperCase()] ?? m.typeKey.slice(5)}` : null;
+    return key ? [{ project_id: pid, type_key: key, value: Number(m.value), updated_at: new Date().toISOString() }] : [];
+  });
+  if (marginRows.length) {
+    const { error } = await db.from('production_project_margins').upsert(marginRows, { onConflict: 'project_id,type_key' });
+    if (error) throw new Error(`production_project_margins: ${error.message} (is migration 174 applied?)`);
+  }
+
   console.log(JSON.stringify({
-    done: true, projectsMatched: matchOf.size, projectsCreated: toCreate.length,
+    done: true, multipliers: marginRows.length, projectsMatched: matchOf.size, projectsCreated: toCreate.length,
     projectRows: { total: projectRows.length, ...projectResult }, earlierRowsArchived: archived,
     cases: meCases.length + directOrders.length, caseRows: { total: caseRows.length, ...caseResult },
     vendorsMissing: [...vendorMissing],
