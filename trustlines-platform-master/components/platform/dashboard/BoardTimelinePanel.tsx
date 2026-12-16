@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { CalendarClock, Flag, Loader2 } from 'lucide-react';
+import { CalendarClock, Circle, CircleCheck, CircleDot, Flag, Loader2, TriangleAlert } from 'lucide-react';
 import { Modal, ModalContent } from '@/components/ui/modal';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -63,7 +63,8 @@ export function BoardTimelinePanel({ item, canEdit }: { item: BoardCardItem; can
   );
 }
 
-/** The horizontal line: a piece per step, sized by its days; name above, end date under. */
+/** The steps side by side: done ones ticked, the current one highlighted with how far it is and
+ *  the days left (or late), the next ones waiting. Each shows the date it must be done by. */
 function DeadlineLine({ t }: { t: CardTimeline }) {
   const today = utcToday();
   const current = STAGE_PHASE[t.stage];
@@ -71,36 +72,44 @@ function DeadlineLine({ t }: { t: CardTimeline }) {
   const currentIdx = current ? plan.findIndex(s => s.phase === current) : -1;
   // Ready For Installation: past Shipped, waiting for Installation.
   const reached = currentIdx >= 0 ? currentIdx : t.stage === 'ready' ? plan.findIndex(s => s.phase === 'installation') : -1;
-  const lateColor = 'var(--status-t10-fg)';
   return (
-    <div className="flex w-full items-stretch pt-1" role="list" aria-label="Steps">
+    <ol className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 xl:grid-cols-6" aria-label="Steps">
       {plan.map((step, i) => {
-        const done = reached >= 0 && (i < reached || (current === 'msci' && step.phase === 'design_proposal' && today >= step.end));
-        const now = step.phase === current || (current === 'msci' && step.phase === 'design_proposal' && today < step.end);
-        const late = now && daysBetween(today, step.end) < 0;
-        const color = late ? lateColor : done || now ? 'var(--color-secondary-700)' : 'var(--ui-divider)';
-        // Where today falls in the current piece (0–100 %).
-        const pos = now ? Math.min(100, Math.max(0, (daysBetween(step.start, today) / Math.max(1, step.days)) * 100)) : null;
+        const subDone = current === 'msci' && step.phase === 'design_proposal';
+        const now = step.phase === current || (subDone && today < step.end);
+        const done = reached >= 0 && !now && (i < reached || (subDone && today >= step.end));
+        const left = daysBetween(today, step.end);
+        const late = now && left < 0;
+        const accent = late ? 'var(--status-t10-fg)' : 'var(--color-secondary-700)';
+        const fill = done ? 100 : now ? Math.min(100, Math.max(4, (daysBetween(step.start, today) / Math.max(1, step.days)) * 100)) : 0;
+        const Icon = done ? CircleCheck : late ? TriangleAlert : now ? CircleDot : Circle;
         return (
-          <div key={step.phase} role="listitem" className="flex min-w-[72px] flex-col gap-1" style={{ flex: `${Math.max(step.days, 7)} 1 0` }}
+          <li key={step.phase}
+            className="flex min-w-0 flex-col gap-1.5 rounded-[8px] border px-3 py-2.5"
+            style={now
+              ? { borderColor: accent, background: late ? 'var(--status-t10-bg)' : 'var(--ui-selected-bg)' }
+              : { borderColor: 'var(--ui-divider)', background: 'var(--ui-surface-elevated)', opacity: done ? 0.85 : 1 }}
             title={`${PHASE_LABEL[step.phase]}: ${fmtDate(step.start)} → ${fmtDate(step.end)} (${step.days} days${step.custom ? ', set by hand' : ''})`}>
-            <span className={`truncate pr-1 text-[11px] leading-tight ${now ? 'font-semibold text-ui-heading' : 'text-ui-text-secondary'}`}>{SHORT[step.phase]}</span>
-            <span className="relative flex h-3 items-center">
-              <span className="h-[3px] w-full rounded-full" style={{ background: color, opacity: done || now ? 1 : 0.9 }} />
-              <span className="absolute left-0 size-2.5 -translate-x-1/2 rounded-full border-2 border-ui-surface" style={{ background: done || now ? color : 'var(--ui-divider)' }} />
-              {pos !== null && (
-                <span className="absolute -top-0.5 flex -translate-x-1/2 flex-col items-center" style={{ left: `${pos}%` }}>
-                  <span className="size-4 rounded-full border-2 border-ui-surface shadow" style={{ background: late ? lateColor : 'var(--color-secondary-700)' }} />
+            <span className="flex min-w-0 items-center gap-1.5">
+              <Icon size={15} aria-hidden className="shrink-0" style={{ color: done ? 'var(--color-success-dark)' : now ? accent : 'var(--ui-text-secondary)' }} />
+              <span className={`truncate text-[13px] ${now ? 'font-bold text-ui-heading' : done ? 'font-medium text-ui-body' : 'font-medium text-ui-text-secondary'}`}>{SHORT[step.phase]}</span>
+            </span>
+            <span className="h-1.5 w-full overflow-hidden rounded-full bg-ui-divider">
+              <span className="block h-full rounded-full" style={{ width: `${fill}%`, background: done ? 'var(--color-success-dark)' : accent }} />
+            </span>
+            <span className="flex items-baseline justify-between gap-2 text-[11px] leading-tight">
+              <span className="text-ui-text-secondary">{done ? 'Done' : 'By'} {fmtDate(step.end)}</span>
+              {now && (
+                <span className="shrink-0 font-bold" style={{ color: accent }}>
+                  {late ? `${-left} day${left === -1 ? '' : 's'} late` : left === 0 ? 'due today' : `${left} day${left === 1 ? '' : 's'} left`}
                 </span>
               )}
+              {!now && !done && <span className="shrink-0 text-ui-text-secondary">{step.days} days</span>}
             </span>
-            <span className="truncate pr-1 text-right text-[11px] leading-tight text-ui-text-secondary" style={late ? { color: lateColor, fontWeight: 600 } : now ? { fontWeight: 600 } : undefined}>
-              {fmtDate(step.end)}{now ? (late ? ' · late' : ' · now') : ''}
-            </span>
-          </div>
+          </li>
         );
       })}
-    </div>
+    </ol>
   );
 }
 
@@ -137,7 +146,7 @@ function SetDeadline({ item, base, saved, onClose, onSaved }: {
 
   return (
     <Modal open onOpenChange={o => { if (!o) onClose(); }}>
-      <ModalContent size="lg" layerClassName="z-[10002]" title={`Set deadline — ${item.projectNo ? `#${item.projectNo} ` : ''}${item.title}`}
+      <ModalContent size="xl" layerClassName="z-[10002]" title={`Set deadline — ${item.projectNo ? `#${item.projectNo} ` : ''}${item.title}`}
         description={setting.priority
           ? 'Priority: the standard times, from the day the project entered Finalization.'
           : 'Planned back from the installation date: Installation and Shipped get their month, the earlier steps share the time left. Leave a step empty to let the system work it out.'}

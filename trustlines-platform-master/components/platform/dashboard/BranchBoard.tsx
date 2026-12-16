@@ -266,7 +266,7 @@ function Card({ item, section, onOpen }: {
       onDragStart={movable ? e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.projectNo ?? ''); setDragging({ item, from: section.key }); } : undefined}
       onDragEnd={movable ? () => setDragging(null) : undefined}
       data-dragging={dragging?.item.id === item.id && dragging.item.kind === item.kind ? '' : undefined}
-      className="flex w-full cursor-pointer items-stretch justify-between gap-2 overflow-hidden rounded-[4px] px-1.5 py-2.5 text-left md:h-[284px] transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring"
+      className="flex w-full cursor-pointer items-stretch justify-between gap-2 overflow-hidden rounded-[4px] px-1.5 py-2.5 text-left md:h-[var(--board-card-h,284px)] transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring"
       style={{ background: item.onHold ? 'var(--board-hold-bg)' : tint, color: fg }}
       onClick={() => onOpen(item, section)}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(item, section); } }}
@@ -301,11 +301,11 @@ function Card({ item, section, onOpen }: {
         {item.statusChips && item.statusChips.length > 0 ? (
           // Per type, each status in the Excel colours; a status opens the card on those rows.
           <span className="flex min-w-0 shrink-0 flex-col items-start gap-1">
-            {item.statusChips.slice(0, item.statusChips.length > CARD_TYPE_ROWS ? CARD_TYPE_ROWS - 1 : CARD_TYPE_ROWS).map(g => (
-              <span key={g.type} title={`${g.type}: ${g.statuses.map(statusText).join(', ')}`}
+            {statusRows(item).map(g => (
+              <span key={g.key} title={`${g.type}: ${g.all.map(statusText).join(', ')}`}
                 className="inline-flex h-5 max-w-full items-center gap-1 overflow-hidden whitespace-nowrap rounded-full py-0.5 pl-2 pr-0.5 text-[10px] font-semibold leading-none" style={{ background: fg, color: tint }}>
                 <span className="shrink-0">{g.type}</span>
-                {g.statuses.slice(0, CARD_TYPE_PILLS).map(st => (
+                {g.statuses.map(st => (
                   <button
                     key={st} type="button" title={`Open ${g.type} · ${statusText(st)} rows`}
                     onClick={e => { e.stopPropagation(); onOpen(item, section, { type: g.type, status: st }); }}
@@ -315,12 +315,8 @@ function Card({ item, section, onOpen }: {
                     <StatusPill status={st} small />
                   </button>
                 ))}
-                {g.statuses.length > CARD_TYPE_PILLS && <span className="shrink-0 pr-1.5">+{g.statuses.length - CARD_TYPE_PILLS}</span>}
               </span>
             ))}
-            {item.statusChips.length > CARD_TYPE_ROWS && (
-              <span className="text-[10px] font-semibold leading-none">+{item.statusChips.length - CARD_TYPE_ROWS + 1} more types</span>
-            )}
           </span>
         ) : item.statuses && item.statuses.length > 0 && (
           <span className="flex h-4 min-w-0 shrink-0 gap-1 overflow-hidden whitespace-nowrap">
@@ -669,9 +665,30 @@ type Audience = 'clients' | 'leads' | 'both';
 const DEAL_CLOSED = 'deal_closed';
 /** One board column's width (px) on every screen; past the screen's width the board scrolls sideways. */
 const BOARD_COL_MIN = 400;
-/** Type rows on a card (Millwork, Shelving…), and status pills per row; the rest shows as "+N". */
-const CARD_TYPE_ROWS = 4;
-const CARD_TYPE_PILLS = 2;
+/** Status pills per row on a card; a type with more goes on to another row under its own name. */
+const CARD_ROW_PILLS = 2;
+/** A card's height without status rows, and what each status row adds (px). */
+const CARD_BASE_H = 188;
+const CARD_ROW_H = 24;
+
+/** A card's status rows: per type, two statuses a row ("Millwork · Waiting Payment · Ordered",
+ *  then "Millwork · Ready To Receive · Sent"), so every status is on the card. */
+function statusRows(item: BoardCardItem): { key: string; type: string; statuses: string[]; all: string[] }[] {
+  return (item.statusChips ?? []).flatMap(g => {
+    const rows = [];
+    for (let i = 0; i < Math.max(1, g.statuses.length); i += CARD_ROW_PILLS) {
+      rows.push({ key: `${g.type}:${i}`, type: g.type, statuses: g.statuses.slice(i, i + CARD_ROW_PILLS), all: g.statuses });
+    }
+    return rows;
+  });
+}
+
+/** Every card on the board is as tall as the busiest one needs (at least the standard 4 rows). */
+function boardCardHeight(columns: BoardColumn[]): number {
+  let rows = 4;
+  for (const c of columns) for (const s of c.sections) for (const i of s.items) rows = Math.max(rows, statusRows(i).length);
+  return CARD_BASE_H + rows * CARD_ROW_H;
+}
 
 /** The board's date filter state — owned by BranchBoard so the dashboard layout can show it in
  *  the page heading while the board still filters by it. */
@@ -914,6 +931,8 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
     [groupsByColumn],
   );
   const allOpen = allKeys.length > 0 && allKeys.every(k => expanded.has(k));
+  // One card height for the whole board: the busiest card's status rows all fit.
+  const cardHeight = React.useMemo(() => boardCardHeight(visible), [visible]);
   const collapseAll = groupsByColumn && allKeys.length > 0
     ? { label: allOpen ? 'Collapse all' : 'Expand all', run: () => setExpanded(allOpen ? new Set() : new Set(allKeys)) }
     : null;
@@ -981,7 +1000,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
         className={byPmNow
           ? `grid items-start overflow-x-auto pb-2 [grid-template-columns:repeat(var(--board-cols),minmax(var(--board-col-min),1fr))] ${pageScroll ? 'gap-4' : 'gap-2.5'}`
           : `grid grid-cols-1 items-start md:overflow-x-auto md:pb-2 md:[grid-template-columns:repeat(var(--board-cols),minmax(var(--board-col-min),1fr))] ${pageScroll ? 'gap-4' : 'gap-2.5'}`}
-        style={{ '--board-cols': visible.length, '--board-col-min': `${BOARD_COL_MIN}px` } as React.CSSProperties}
+        style={{ '--board-cols': visible.length, '--board-col-min': `${BOARD_COL_MIN}px`, '--board-card-h': `${cardHeight}px` } as React.CSSProperties}
       >
         {visible.map(column => (
           <Column
