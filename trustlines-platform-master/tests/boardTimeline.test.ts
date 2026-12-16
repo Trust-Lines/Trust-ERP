@@ -65,7 +65,7 @@ describe('settings', () => {
   it('drops bad day values', () => {
     expect(cleanDays({ technical: 21, msci: 0, production: 'x', shipped: 400, nope: 5 })).toEqual({ technical: 21 });
   });
-  it('is for the GM and T-Lines PMs until the Roles page says otherwise', () => {
-    expect(PAGE_LEGACY_ROLES['edit.board_timeline']).toEqual(['general_manager', 'tlines_pm']);
+  it('is for the GM (plus the Coordinator) until the Roles page says otherwise', () => {
+    expect(PAGE_LEGACY_ROLES['edit.board_timeline']).toEqual(['general_manager']);
   });
 });

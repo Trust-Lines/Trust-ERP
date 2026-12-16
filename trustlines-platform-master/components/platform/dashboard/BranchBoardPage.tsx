@@ -845,7 +845,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       canSetStage={KEY_CLIENT_ADMIN_ROLES.includes(userRole) || ['tlines_pm', 'trustlines_pm', 'project_manager'].includes(userRole)}
       canSetInstallDate={maySetInstallDate}
       canArchive={pageAllowed(userRole, rolePerms, BOARD_ARCHIVE_KEY)}
-      canEditTimeline={pageAllowed(userRole, rolePerms, BOARD_TIMELINE_KEY)}
+      canEditTimeline={pageAllowed(userRole, rolePerms, BOARD_TIMELINE_KEY) || coordinator}
       // A server element passed as a prop into a client component is checked like a list child in
       // dev (React 19 / Next 16) — the key only silences that false "unique key" warning.
       top={isDashboard
