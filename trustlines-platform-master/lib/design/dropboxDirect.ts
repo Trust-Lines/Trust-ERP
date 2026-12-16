@@ -53,13 +53,13 @@ export async function fileIn(folder: string, path: string): Promise<{ path: stri
 }
 
 export async function temporaryLink(path: string): Promise<string> {
-  return (await getDropboxClient().filesGetTemporaryLink({ path })).result.link;
+  return (await (await dropboxForPath(path)).filesGetTemporaryLink({ path })).result.link;
 }
 
 /** Files directly inside `folder` (not recursive); [] when the folder doesn't exist yet. */
 export async function listFiles(folder: string): Promise<{ name: string; path: string; size: number; modified: string }[]> {
   try {
-    const res = await getDropboxClient().filesListFolder({ path: folder });
+    const res = await (await dropboxForPath(folder)).filesListFolder({ path: folder });
     return res.result.entries
       .filter(e => e['.tag'] === 'file')
       .map(e => { const f = e as { name: string; path_display?: string; size: number; server_modified: string }; return { name: f.name, path: f.path_display ?? '', size: f.size, modified: f.server_modified }; })

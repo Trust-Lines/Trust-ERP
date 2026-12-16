@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clientOf, folderKey, looksLikeProject, matchProject, placeOf, type MatchProject } from '@/lib/dropbox/match';
+import { clientOf, dealKey, folderKey, looksLikeProject, matchProject, placeOf, type MatchProject } from '@/lib/dropbox/match';
+import { oldLayoutClient, organizePlan } from '@/lib/dropbox/organize';
 
 const NW = '/D-Projects/T LINES/1-Store Maker/T Lines NW Projects';
 const f = (p: string) => ({ path_display: p, path_lower: p.toLowerCase(), name: p.split('/').pop()! });
@@ -63,5 +64,46 @@ describe('fallback roots', () => {
     const r = matchProject(p, [f(`${OLD}/Work space/02 - CLIENTS/X/409 - Briarcliff`)], new Set(), [OLD]);
     expect(r.candidates[0].path).toContain('Projects TO Orgnaize');
     expect(r.candidates[0].reasons.join(' ')).toContain('old layout');
+  });
+});
+
+describe('design matching', () => {
+  it('reads the deal number out of ClickUp codes', () => {
+    expect(dealKey('455-NE')).toBe('455');
+    expect(dealKey('STSE511')).toBe('511');
+    expect(dealKey('PSNW 474')).toBe('474');
+    expect(dealKey('1167')).toBe('1167');
+    expect(dealKey('LUX-18')).toBe('LUX-18');
+  });
+  it('puts a lost deal in Deal Missed', () => {
+    const D = '/TRUSTLINES/TRUST LINES DS/Design/T LINES/1-Store Maker/T Lines NE Projects';
+    const deal = { id: 'o', code: '491', name: '491 - East Windsor, US Highway 130,NJ', region: 'TLINES_NE', service_line: 'store_maker', current_stage: 'closed_lost', dropbox_root_path: null };
+    const folders = [f(`${D}/Deal Missed/491-East Windsor, US Highway 130,NJ`), f(`${D}/Under Working/Individiuals/491-East Windsor`)];
+    expect(matchProject({ ...deal, lost: true }, folders, new Set()).candidates[0].path).toContain('Deal Missed');
+    expect(matchProject({ ...deal, lost: false, current_stage: 'proposal' }, folders, new Set()).candidates[0].path).toContain('Under Working');
+  });
+  it('says when only the old layout had it', () => {
+    const OLD = '/TRUSTLINES/TRUST LINES DS/Design/Projects TO Orgnaize';
+    const deal = { id: 'o', code: '1018', name: '1018 - Huntley, IL', region: 'CVW', service_line: null, current_stage: 'proposal', dropbox_root_path: null };
+    const r = matchProject(deal, [f(`${OLD}/Design Work space/USA Projects/To Organise-WORK SPACE/2-Waiting from Leads/1018-Huntley, IL`)], new Set(), [OLD]);
+    expect(r.fallback).toBe(true);
+  });
+});
+
+describe('organize proposal', () => {
+  const MAIN = '/TRUSTLINES/TRUST LINES DS/Design/T LINES';
+  it('places a client project under its client', () => {
+    const src = '/X/Projects TO Orgnaize/Work space/02 - CLIENTS/My market/409 - Briarcliff';
+    expect(oldLayoutClient(src)).toBe('My market');
+    const p = organizePlan({ mainRoot: MAIN, serviceLine: 'store_maker', region: 'TLINES_NE', state: 'working', sources: [src] })!;
+    expect(p.target).toBe(`${MAIN}/1-Store Maker/T Lines NE Projects/Under Working/Clients/My market/409 - Briarcliff`);
+    expect(p.missing).toEqual([]);
+  });
+  it('places an individual lost deal in Deal Missed and asks for the company', () => {
+    const src = '/X/Design Work space/USA Projects/Tlines NE Projects/Individual  Projects/02-Deal Missied/470-Glens Falls';
+    expect(oldLayoutClient(src)).toBeNull();
+    const p = organizePlan({ mainRoot: MAIN, serviceLine: null, region: 'TLINES_NE', state: 'missed', sources: [src] })!;
+    expect(p.target).toBe(`${MAIN}/<company>/T Lines NE Projects/Deal Missed/Individiuals/470-Glens Falls`);
+    expect(p.missing).toEqual(['company']);
   });
 });

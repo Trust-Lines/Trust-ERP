@@ -1,15 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, CircleSlash, ExternalLink, FolderSearch, Link2, Loader2, RefreshCw, RotateCcw, ScanSearch, XCircle } from 'lucide-react';
+import { CheckCircle2, CircleSlash, Copy, ExternalLink, FolderSearch, FolderTree, Link2, Loader2, RefreshCw, RotateCcw, ScanSearch, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { HEADING } from '@/components/platform/shared/panelStyles';
 
-// Admin "Dropbox Matching": every project, the folder it points to, and the folders on the
-// connected Dropbox that could be it (scored by lib/dropbox/match). A person decides; only the
-// project's stored path changes — nothing is moved or renamed in Dropbox.
+// Admin "Dropbox Matching": every project (Projects tab) or deal (Design tab), the folder it points
+// to, and the folders on the projects Dropbox that could be it (scored by lib/dropbox/match). A
+// person decides; only the stored path changes — nothing is moved or renamed in Dropbox. A match
+// found only in the old layout comes with an "organize" proposal: where it belongs in the new
+// filing system (the person moves it in Dropbox, then rescans and links).
 
 type Status = 'linked' | 'sure' | 'ambiguous' | 'none';
 interface Candidate { path: string; score: number; reasons: string[] }
@@ -18,7 +20,10 @@ interface Row {
   link: { status: 'confirmed' | 'no_folder'; path: string | null; decided_at: string } | null;
   status: Status;
   candidates: Candidate[];
+  organize?: { target: string; sources: string[]; missing: string[] } | null;
 }
+type Kind = 'projects' | 'design';
+const KIND_TABS: { key: Kind; label: string }[] = [{ key: 'projects', label: 'Projects · Supply' }, { key: 'design', label: 'Design' }];
 interface Scan { folders: number; projectLike: number; remaining: number; done: boolean; meta: { startedAt: string; finishedAt: string | null } | null }
 interface Account { name?: string; email?: string; team?: string | null }
 interface Data { account: Account | null; systemAccount?: Account | null; scan: Scan; rows: Row[]; roots?: string[]; fallbackRoots?: string[] }
@@ -39,14 +44,15 @@ export function DropboxMatchingClient() {
   const [busy, setBusy] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('todo');
   const [manual, setManual] = useState<Record<string, string>>({});
+  const [kind, setKind] = useState<Kind>('projects');
 
   const load = useCallback(async () => {
     setError(null);
-    const res = await fetch('/api/admin/dropbox-matching');
+    const res = await fetch(`/api/admin/dropbox-matching?kind=${kind}`);
     const b = await res.json().catch(() => ({}));
     if (!res.ok) { setError(b.error ?? 'Could not load'); return; }
     setData(b);
-  }, []);
+  }, [kind]);
   useEffect(() => { void load(); }, [load]);
 
   async function post(body: Record<string, unknown>) {
@@ -74,7 +80,7 @@ export function DropboxMatchingClient() {
 
   async function act(id: string, body: Record<string, unknown>, ok: string) {
     setBusy(id);
-    try { await post({ ...body, projectId: id }); toast.success(ok); await load(); }
+    try { await post({ ...body, kind, projectId: id }); toast.success(ok); await load(); }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Failed'); }
     finally { setBusy(null); }
   }
@@ -94,7 +100,7 @@ export function DropboxMatchingClient() {
     setBusy('bulk');
     let ok = 0;
     for (const r of list) {
-      try { await post({ action: 'link', projectId: r.project.id, path: r.candidates[0].path }); ok++; }
+      try { await post({ action: 'link', kind, projectId: r.project.id, path: r.candidates[0].path }); ok++; }
       catch (e) { toast.error(`${r.project.code}: ${e instanceof Error ? e.message : 'failed'}`); }
     }
     setBusy(null);
@@ -117,6 +123,19 @@ export function DropboxMatchingClient() {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Projects (Supply) or Design */}
+      <div role="tablist" className="flex gap-1 border-b border-ui-divider">
+        {KIND_TABS.map(t => (
+          <button
+            key={t.key} type="button" role="tab" aria-selected={kind === t.key}
+            onClick={() => { if (kind !== t.key) { setData(null); setFilter('todo'); setKind(t.key); } }}
+            className="-mb-px border-b-2 border-transparent px-4 py-2 text-[13px] text-ui-text-secondary hover:text-ui-body aria-selected:border-[var(--color-secondary-700)] aria-selected:font-semibold aria-selected:text-ui-heading dark:aria-selected:border-ui-heading"
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       {/* The other connected account: system data, not searched for projects */}
       {data.systemAccount !== undefined && (
         <section className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[8px] border border-ui-divider bg-ui-surface p-4">
@@ -239,6 +258,8 @@ export function DropboxMatchingClient() {
                   </ul>
                 )}
 
+                {r.organize && !r.link && <OrganizeOffer plan={r.organize} />}
+
                 <form
                   className="mt-3 flex gap-2"
                   onSubmit={e => { e.preventDefault(); const p = manual[id]?.trim(); if (p) void act(id, { action: 'link', path: p }, 'Folder linked'); }}
@@ -246,7 +267,7 @@ export function DropboxMatchingClient() {
                   <FolderSearch size={14} className="mt-2 shrink-0 text-ui-text-secondary" aria-hidden />
                   <input
                     value={manual[id] ?? ''} onChange={e => setManual(m => ({ ...m, [id]: e.target.value }))}
-                    placeholder={`Or paste the folder path, e.g. ${data.roots?.[0] ?? '/D-Projects'}/T LINES/…/STNE 409 - …`}
+                    placeholder={`Or paste the folder path, e.g. ${data.roots?.[0] ?? '/D-Projects'}/…/${kind === 'design' ? '491-East Windsor, …' : 'STNE 409 - …'}`}
                     className="h-8 min-w-0 flex-1 rounded-[4px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2.5 font-mono text-[11.5px] text-ui-body"
                   />
                   <Button size="sm" variant="outline" type="submit" disabled={busy === id || !manual[id]?.trim()}>Link path</Button>
@@ -256,6 +277,41 @@ export function DropboxMatchingClient() {
           })}
         </ul>
       )}
+    </div>
+  );
+}
+
+/**
+ * Found only in the old layout ("Presentation space" + "Work space"): offer to bring the folders
+ * together in the new filing system, in the right company / region / state. Only a suggestion —
+ * the person moves the folders in Dropbox, then scans for changes and links the new folder.
+ */
+function OrganizeOffer({ plan }: { plan: { target: string; sources: string[]; missing: string[] } }) {
+  const copy = (t: string) => { void navigator.clipboard.writeText(t).then(() => toast.success('Path copied')); };
+  return (
+    <div className="mt-3 rounded-[6px] border border-dashed border-[var(--status-t7-fg)] bg-ui-surface-elevated p-3 text-[12px] text-ui-body">
+      <div className={cn('flex items-center gap-1.5 font-semibold', HEADING)}>
+        <FolderTree size={14} aria-hidden /> Organize proposal
+      </div>
+      <p className="m-0 mt-1 text-ui-text-secondary">
+        Found only in the old layout. Bring {plan.sources.length > 1 ? `these ${plan.sources.length} folders` : 'this folder'} (Presentation space + Work space) together into one folder in the new filing system:
+      </p>
+      <div className="mt-2 flex items-start gap-2">
+        <span className="min-w-0 flex-1 break-all rounded-[4px] bg-ui-page-bg px-2 py-1 font-mono text-[11.5px]">{plan.target}</span>
+        <Button size="xs" variant="outline" onClick={() => copy(plan.target)}><Copy /> Copy</Button>
+      </div>
+      {plan.missing.length > 0 && (
+        <p className="m-0 mt-1 text-[11px] text-[var(--status-t7-fg)]">Pick the {plan.missing.join(' and ')} — the deal doesn’t say.</p>
+      )}
+      <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
+        {plan.sources.map(p => (
+          <li key={p} className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 break-all font-mono text-[11px] text-ui-text-secondary">{p}</span>
+            <a href={dropboxUrl(p)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] text-ui-text-secondary no-underline hover:underline"><ExternalLink size={12} /> Open</a>
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 mt-2 text-[11px] text-ui-text-secondary">After moving it in Dropbox: Scan for changes, then link the new folder here.</p>
     </div>
   );
 }
