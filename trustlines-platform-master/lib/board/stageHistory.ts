@@ -3,7 +3,7 @@ import { loadClientOpportunities } from '@/lib/keyClients/server';
 import { projectNumber } from '@/lib/keyClients/match';
 import { classifyTrustProject, loadTrustProjects } from '@/lib/trust/board';
 import type { StageSpell } from './stageSpell';
-import { STARTED_STATUSES, installStage, itemsLeft, typesOnSite } from '@/lib/installations/split';
+import { STARTED_STATUSES, installStage, itemsLeft, siteFor, typesOnSite } from '@/lib/installations/split';
 import { loadStageOverrides } from './stageOverride';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -42,9 +42,9 @@ export async function currentStageEntries(admin: any, today = utcDay()): Promise
   const entries: StageEntry[] = [];
 
   // Types already at installation leave the project's own card; all of them → no own card.
-  const onSite = typesOnSite(installs);
+  const onSite = typesOnSite(installs, trust.projects.map(p => p.projectNo));
   for (const raw of trust.projects) {
-    const site = onSite.get(projectNumber(raw.projectNo) ?? '');
+    const site = siteFor(onSite, raw.projectNo);
     const left = itemsLeft(raw.items, site);
     if (site && (site.all || ((raw.items ?? []).length > 0 && left.length === 0))) continue;
     const p = site ? { ...raw, items: left } : raw;

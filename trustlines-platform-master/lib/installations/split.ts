@@ -37,19 +37,40 @@ export const typeKey = (t: string | null | undefined) => String(t ?? '').trim().
 
 export interface OnSite { all: boolean; types: Set<string> }
 
-/** Per project number: which of its types are at installation (started or completed). */
-export function typesOnSite(rows: InstallRowLike[]): Map<string, OnSite> {
+/** A project number as one key, stage included: "#417-STG2", "417 stg2" → "417-STG2". */
+export const stageKey = (projectNo: string | null | undefined) =>
+  String(projectNo ?? '').replace(/^#+\s*/, '').trim().toUpperCase().replace(/[\s_-]+/g, '-');
+
+/**
+ * Which types are at installation (started or completed). A row whose number is exactly one of
+ * the Trust System's (`trustNos`, e.g. "417-STG2" next to "417") counts for that project only;
+ * any other row counts for every project with its digits (the plan writes "#12PG", "#408M" …).
+ * Look a project up with siteFor().
+ */
+export function typesOnSite(rows: InstallRowLike[], trustNos: Iterable<string> = []): Map<string, OnSite> {
+  const exact = new Set([...trustNos].map(stageKey));
   const out = new Map<string, OnSite>();
   for (const r of rows) {
     if (!installStage(r)) continue;
+    const sk = stageKey(r.project_no);
     const no = installNumber(r.project_no);
-    if (!no) continue;
-    const cur = out.get(no) ?? { all: false, types: new Set<string>() };
+    const key = exact.has(sk) ? `raw:${sk}` : no ? `no:${no}` : null;
+    if (!key) continue;
+    const cur = out.get(key) ?? { all: false, types: new Set<string>() };
     if (!r.types || r.types.length === 0) cur.all = true;
     else for (const t of r.types) cur.types.add(typeKey(t));
-    out.set(no, cur);
+    out.set(key, cur);
   }
   return out;
+}
+
+/** A Trust project's types at installation (its own number's rows + rows by its digits). */
+export function siteFor(map: Map<string, OnSite>, trustNo: string | null | undefined): OnSite | undefined {
+  const a = map.get(`raw:${stageKey(trustNo)}`);
+  const no = installNumber(trustNo ?? null);
+  const b = no ? map.get(`no:${no}`) : undefined;
+  if (!a || !b) return a ?? b;
+  return { all: a.all || b.all, types: new Set([...a.types, ...b.types]) };
 }
 
 /** The items a project's own card keeps: those whose type isn't at installation. */
