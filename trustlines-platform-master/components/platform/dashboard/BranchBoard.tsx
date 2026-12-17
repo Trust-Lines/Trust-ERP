@@ -95,6 +95,8 @@ export interface BoardCardItem {
   installDate?: string | null;
   /** Its column's region (for a new installation plan row). */
   regionCode?: string;
+  /** The card's branch on its face: "SE" in that branch's board colour (the column header's). */
+  region?: { short: string; color: string };
   /** Partial Shipped (181): this card is the shipped part or the rest of a project, and where its twin is. */
   partial?: PartialInfo;
   /** Stage deadlines (board_timelines, 176): its plan, current deadline and warning. */
@@ -308,6 +310,13 @@ function Card({ item, section, onOpen }: {
             {item.subtitle && <span className="truncate text-[13px] font-semibold leading-[1.3]" title={siteLine(item.subtitle)}>{siteLine(item.subtitle)}</span>}
             {item.category && <span className="truncate text-[12px] font-medium leading-normal">{item.category}</span>}
           </span>
+          {item.region && (
+            <span title={`Branch: ${item.region.short}`}
+              className="ml-auto flex h-6 shrink-0 items-center justify-center self-start rounded-[4px] px-2 text-[13px] font-bold leading-none text-white"
+              style={{ background: item.region.color }}>
+              {item.region.short}
+            </span>
+          )}
         </span>
         {/* Put here by a PM (board_stage_overrides), not worked out by the board. */}
         {(item.override || item.timeline) && (
