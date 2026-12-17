@@ -68,7 +68,7 @@ export function PartialShipBar({ item, section, canEdit, onOpenTwin, onDone }: {
         <SplitSquareHorizontal size={14} aria-hidden />
         {p.role === 'part'
           ? <span><b>Part of {no}</b>, shipped {fmtDate(p.shippedOn)}{p.arrivedOn ? `, arrived ${fmtDate(p.arrivedOn)}` : ''}. The rest of the project: <b>{twin}</b>.</span>
-          : <span><b>Part of {no} shipped</b> on {fmtDate(p.shippedOn)} — that part is in <b>{twin}</b>. This card has the rest.</span>}
+          : <span><b>Part of {no} shipped</b> on {fmtDate(p.shippedOn)} — that part is in <b>{twin}</b>. This card has the rest; when it ships too, it joins that card by itself.</span>}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {onOpenTwin && (
@@ -85,13 +85,6 @@ export function PartialShipBar({ item, section, canEdit, onOpenTwin, onDone }: {
               <PackageCheck /> Arrived
             </Button>
           </span>
-        )}
-        {canEdit && p.role === 'rest' && section.key === 'shipped' && (
-          <ConfirmModal layerClassName={LAYER}
-            trigger={<Button size="sm" loading={busy}><PackageCheck /> Everything arrived — join</Button>}
-            title={`Join ${no} again?`} confirmLabel="Join"
-            description="The rest has arrived too. The two cards become one card in Ready For Installation — the whole project."
-            onConfirm={() => run({ id: p.shipmentId, action: 'join' }, `${no} is one card again, in Ready For Installation`)} />
         )}
         {canEdit && (
           <ConfirmModal layerClassName={LAYER}
