@@ -280,7 +280,8 @@ function Card({ item, section, onOpen }: {
       onDragStart={movable ? e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.projectNo ?? ''); setDragging({ item, from: section.key }); } : undefined}
       onDragEnd={movable ? () => setDragging(null) : undefined}
       data-dragging={dragging?.item.id === item.id && dragging.item.kind === item.kind ? '' : undefined}
-      className="flex w-full cursor-pointer items-stretch justify-between gap-2 overflow-hidden rounded-[4px] px-1.5 py-2.5 text-left md:h-[var(--board-card-h,284px)] transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring"
+      // Clients Opportunity cards hold little (no Trust rows yet): a shorter, fixed height.
+      className={`flex w-full cursor-pointer items-stretch justify-between gap-2 overflow-hidden rounded-[4px] px-1.5 py-2.5 text-left ${section.key === 'opportunity' ? 'md:h-[min(190px,var(--board-card-h,284px))]' : 'md:h-[var(--board-card-h,284px)]'} transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring`}
       style={{ background: item.onHold ? 'var(--board-hold-bg)' : tint, color: fg }}
       data-late={late ? '' : undefined}
       onClick={() => onOpen(item, section)}
