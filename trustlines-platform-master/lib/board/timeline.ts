@@ -65,10 +65,10 @@ const BEFORE_SHIPPED: TimelinePhase[] = ['design_proposal', 'msci', 'technical',
 /** The board step a card is in → the plan step whose end is its deadline (null = no deadline). */
 export const STAGE_PHASE: Record<string, TimelinePhase | null> = {
   opportunity: null, finalization: 'msci', technical: 'technical', to_production: 'production',
-  in_production: 'production', shipped: 'shipped', ready: null, installation: 'installation', completed: null,
+  in_production: 'production', partial_shipped: 'shipped', shipped: 'shipped', ready: null, installation: 'installation', completed: null,
 };
 /** Steps that count as "after Clients Opportunity" (a plan applies). */
-export const PLANNED_STAGES = ['finalization', 'technical', 'to_production', 'in_production', 'shipped', 'ready', 'installation'];
+export const PLANNED_STAGES = ['finalization', 'technical', 'to_production', 'in_production', 'partial_shipped', 'shipped', 'ready', 'installation'];
 
 /** Roles-page switch: make a project Priority and change its step times. GM + T-Lines PM until set. */
 export const BOARD_TIMELINE_KEY = 'edit.board_timeline';
@@ -109,6 +109,9 @@ export interface CardTimeline extends CardTimelineInput {
   projection: string | null;
   /** Priority, behind: days the installation date is missed by even at one day per step. */
   shortBy: number | null;
+  /** Shipped: when it arrives (a month after it left). Shipped is never late itself — only the
+   *  installation date can be missed when this is after it. */
+  arrival?: string | null;
 }
 
 const DAY = 86_400_000;
@@ -243,11 +246,28 @@ export function cardTimeline(input: CardTimelineInput, today = utcToday()): Card
   // No installation date: the standard times, and a request for the date.
   if (!install) {
     const t = finish(planForward(start, setting), {}, false);
-    return t.status === 'late' ? t : { ...t, status: phase || stage === 'ready' ? 'no_date' : t.status };
+    return t.status === 'late' && phase !== 'shipped' ? t : { ...t, status: phase || stage === 'ready' ? 'no_date' : t.status };
   }
 
   const fromInstall = planFromInstall(install, start, setting);
   const plan0 = fromInstall.plan;
+
+  // Shipped: it has left — the step can't be late any more. It arrives a month after it left;
+  // only when that is after the installation date is there a warning (the date is missed).
+  if (phase === 'shipped') {
+    const plannedLeave = plan0.find(s => s.phase === 'shipped')!.start;
+    const left = isDay(input.stepSince) ? input.stepSince : (plannedLeave < today ? plannedLeave : today);
+    const arrival = later(addDays(left, STANDARD_DAYS.shipped), today);
+    const steps: PlanStep[] = [...plan0.slice(0, 4),
+      { phase: 'shipped', start: left, end: arrival, days: daysBetween(left, arrival), custom: false },
+      { phase: 'installation', start: arrival, end: addDays(arrival, STANDARD_DAYS.installation), days: STANDARD_DAYS.installation, custom: false }];
+    const daysLeft = daysBetween(today, arrival);
+    if (arrival <= install) {
+      return { ...base, plan: steps, due: arrival, daysLeft, arrival, status: daysLeft <= SOON_DAYS ? 'soon' : 'ok' };
+    }
+    return { ...base, plan: steps, due: arrival, daysLeft, arrival, behind: true, status: 'late',
+      projection: mode === 'flow' ? arrival : null, shortBy: daysBetween(install, arrival) };
+  }
   const due0 = phase ? plan0.find(s => s.phase === phase)!.end : null;
   const behind = !fromInstall.fits
     || (due0 !== null && today > due0)
@@ -278,11 +298,6 @@ export function cardTimeline(input: CardTimelineInput, today = utcToday()): Card
         at = addDays(at, d);
       }
       steps = [...done, ...steps, ...shippedAndInstall(at)];
-    } else if (phase === 'shipped') {
-      const s0 = curStart('shipped');
-      const end = addDays(today, Math.max(1, STANDARD_DAYS.shipped - used));
-      steps = [...plan0.slice(0, 4), { phase: 'shipped', start: s0, end, days: daysBetween(s0, end), custom: false },
-        { phase: 'installation', start: end, end: addDays(end, STANDARD_DAYS.installation), days: STANDARD_DAYS.installation, custom: false }];
     } else if (stage === 'ready') {
       const next = addDays(today, 1);
       steps = [...plan0.slice(0, 5), { phase: 'installation', start: next, end: addDays(next, STANDARD_DAYS.installation), days: STANDARD_DAYS.installation, custom: false }];
@@ -296,8 +311,8 @@ export function cardTimeline(input: CardTimelineInput, today = utcToday()): Card
   // Priority: the date stays. What is left is squeezed into today → Shipped.
   const shippedStart = addDays(install, -STANDARD_DAYS.shipped);
   if (idx < 0) {
-    // Shipping / waiting to install / installing and past the date: only the days missed can be told.
-    const missed = phase === 'shipped' ? Math.max(0, daysBetween(install, addDays(today, 1))) : Math.max(0, daysBetween(install, today));
+    // Waiting to install / installing and past the date: only the days missed can be told.
+    const missed = Math.max(0, daysBetween(install, today));
     return finish(plan0, { behind: true, shortBy: missed || null }, true);
   }
   const rest = BEFORE_SHIPPED.slice(idx);
@@ -328,6 +343,10 @@ const md = (d: string) => `${d.slice(5, 7)}/${d.slice(8, 10)}`;
 /** Short words for the card chip. */
 export function timelineChip(t: CardTimeline | null | undefined): string | null {
   if (!t) return null;
+  if (t.arrival) {
+    if (t.behind) return `Install date missed · arrives ${md(t.arrival)}`;
+    return t.status === 'soon' ? (t.daysLeft === 0 ? 'Arrives today' : `Arrives in ${t.daysLeft} day${t.daysLeft === 1 ? '' : 's'}`) : null;
+  }
   if (t.behind) {
     if (t.mode === 'flow') return t.projection ? `Late · install ${md(t.projection)}` : 'Late';
     return t.shortBy ? `Install date at risk` : t.due ? `Late · catch up by ${md(t.due)}` : 'Late';

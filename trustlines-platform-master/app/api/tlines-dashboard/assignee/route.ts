@@ -6,7 +6,8 @@ import { canAssignBoard } from '@/lib/board/assignAccess';
 const KINDS = ['trust', 'opportunity', 'potential'];
 // installation / completed: the installation plan's cards (item_id = installations.id).
 // Every board stage, Ready For Installation included (it was missing, so its cards could not be assigned).
-const STAGES: readonly string[] = BOARD_STAGES;
+// Partial Shipped (181) is a section of its own, not a stage a PM moves a project to.
+const STAGES: readonly string[] = [...BOARD_STAGES, 'partial_shipped'];
 
 // Every card has two people per stage: its Trust PM and its T-Lines PM.
 const ROLES = ['trust_pm', 'tlines_pm'];

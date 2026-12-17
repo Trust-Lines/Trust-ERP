@@ -329,6 +329,7 @@
   --board-to-production-fg: #3D6628; --board-to-production-bg: #C5DFB8;
   --board-production-fg: #120B33;    --board-production-bg: #A299D0;
   --board-shipped-fg: #330B33;       --board-shipped-bg: #D099D0;
+  --board-partial-shipped-fg: #4A1A4A; --board-partial-shipped-bg: #E8CCE8;
   --board-ready-fg: #0B2633;         --board-ready-bg: #99BED0;
   --board-installation-fg: #0B331F;  --board-installation-bg: #99D0B5;
   --board-completed-fg: #18330B;     --board-completed-bg: #ABD099;
@@ -618,6 +619,7 @@
   --board-to-production-fg: #C5DFB8; --board-to-production-bg: #3D6628;
   --board-production-fg: #A299D0;    --board-production-bg: #120B33;
   --board-shipped-fg: #D099D0;       --board-shipped-bg: #330B33;
+  --board-partial-shipped-fg: #E8CCE8; --board-partial-shipped-bg: #4A1A4A;
   --board-ready-fg: #99BED0;         --board-ready-bg: #0B2633;
   --board-installation-fg: #99D0B5;  --board-installation-bg: #0B331F;
   --board-completed-fg: #ABD099;     --board-completed-bg: #18330B;
