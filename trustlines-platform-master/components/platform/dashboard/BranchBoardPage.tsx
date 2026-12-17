@@ -357,7 +357,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // Part of a project shipped before the rest (181): those rows get their own card, put on the
   // board after the PM stage moves (below) so a move never drops it.
   const partials = regionCodes.length === 0 ? new Map() : await loadPartialShipments(admin);
-  const partCards: { region: string; stage: 'partial_shipped' | 'ready'; item: BoardCardItem }[] = [];
+  // whole = the project as one card again (every row), used once the rest has shipped too.
+  const partCards: { region: string; stage: 'partial_shipped' | 'ready'; item: BoardCardItem; restId: string; whole: BoardCardItem }[] = [];
   const withRows = <T extends TrustProject>(p: T, rows: TrustItem[]): T =>
     ({ ...p, items: rows, types: [...new Set(rows.map(i => i.type).filter((t): t is string => !!t))] });
   const allTrustCards = trustProjects.flatMap(raw0 => {
@@ -406,7 +407,19 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       const part = withRows(p0, split!.part);
       const stage = ship.arrivedOn ? 'ready' as const : 'partial_shipped' as const;
       const date = ship.arrivedOn ?? ship.shippedOn;
-      partCards.push({ region: p.bucket, stage, item: {
+      const wholeStage = ship.arrivedOn ? 'ready' : 'shipped';
+      const whole: BoardCardItem = {
+        ...item,
+        partial: undefined,
+        category: (p0.types ?? []).map(typeLabel).filter(Boolean).join(', ') || null,
+        assign: assignFor('trust', p.id, wholeStage, `#${p.projectNo}`, p.projectNo),
+        statuses: typeStatuses(p0),
+        statusChips: typeStatusChips(p0),
+        trustItems: cardItems(p0.items),
+        ...(ship.arrivedOn ? { dateISO: ship.arrivedOn, dateLabel: fmtDate(ship.arrivedOn) } : {}),
+        source: 'Trust System — partly shipped first, now everything has shipped (one card again)',
+      };
+      partCards.push({ region: p.bucket, stage, restId: p.id, whole, item: {
         ...item,
         id: ship.id,
         category: (part.types ?? []).map(typeLabel).filter(Boolean).join(', ') || null,
@@ -715,10 +728,24 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     }
   }
   const moved = applyStageOverrides(allColumns, overrides, extra);
-  // The partial shipments' own cards, then each part told where its twin is.
+  // The partial shipments' own cards, then each part told where its twin is. When the rest has
+  // shipped too (its card is in Shipped), nothing is asked: the project is one card again, where
+  // the shipped part is — Ready For Installation once it arrived, else Shipped.
+  const restAt = new Map<string, string>();
+  for (const c of moved) for (const s of c.sections) for (const i of s.items) if (i.partial?.role === 'rest') restAt.set(i.id, s.key);
+  // Shipped or past it (a PM may have moved it on): the later of the two parts' places wins.
+  const AFTER_SHIP = ['shipped', 'ready', 'installation', 'completed'];
+  const joined = new Set(partCards.filter(pc => AFTER_SHIP.includes(restAt.get(pc.restId) ?? '')).map(pc => pc.restId));
+  const placeOf = (pc: (typeof partCards)[number]) => {
+    if (!joined.has(pc.restId)) return pc.stage;
+    const part = pc.stage === 'ready' ? 'ready' : 'shipped';
+    const rest = restAt.get(pc.restId)!;
+    return AFTER_SHIP.indexOf(rest) > AFTER_SHIP.indexOf(part) ? rest : part;
+  };
   const withParts = moved.map(c => ({ ...c, sections: c.sections.map(s => {
-    const add = partCards.filter(pc => pc.region === c.regionCode && pc.stage === s.key).map(pc => pc.item);
-    return add.length ? { ...s, items: [...add, ...s.items] } : s;
+    const items = s.items.filter(i => !(i.partial?.role === 'rest' && joined.has(i.id)));
+    const add = partCards.filter(pc => pc.region === c.regionCode && placeOf(pc) === s.key).map(pc => (joined.has(pc.restId) ? pc.whole : pc.item));
+    return add.length || items.length !== s.items.length ? { ...s, items: [...add, ...items] } : s;
   }) }));
   const whereIs = new Map<string, { key: string; label: string }>();
   for (const c of withParts) for (const s of c.sections) for (const i of s.items) if (i.partial) whereIs.set(i.id, { key: s.key, label: s.label });
