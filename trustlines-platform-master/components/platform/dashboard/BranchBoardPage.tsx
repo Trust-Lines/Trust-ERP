@@ -763,7 +763,12 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   }
   // Archived projects (board_archive, 175) leave the board: every card of the number.
   const archived = await loadArchivedKeys(admin);
-  const placedColumns = placed.map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, items: s.items.filter(it => !archived.has(archiveKey(it))).map(it => (it.projectNo ? { ...it, installDate: installDateByNo.get(it.projectNo) ?? null, regionCode: c.regionCode } : it)) })) }));
+  const placedColumns = placed.map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, items: s.items.filter(it => !archived.has(archiveKey(it))).map(it => ({
+    ...it,
+    ...(it.projectNo ? { installDate: installDateByNo.get(it.projectNo) ?? null, regionCode: c.regionCode } : {}),
+    // Its branch on the card, in the branch's board colour (stays when the columns are by PM).
+    region: { short: c.logoCode ?? c.regionCode, color: c.headerColor },
+  })) })) }));
   const columns = !ownOnly ? placedColumns : placedColumns.map(c => ({
     ...c,
     sections: c.sections.map(s => ({ ...s, items: s.items.filter(i => (i.assign?.tlinesUserId ?? i.tlinesPmId ?? null) === user.id) })),
