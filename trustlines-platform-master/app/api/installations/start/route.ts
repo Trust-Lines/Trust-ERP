@@ -2,12 +2,13 @@ import { NextResponse } from 'next/server';
 import { logAudit } from '@/lib/audit/log';
 import { failed, needs179, requireInstallations, run179 } from '@/lib/installations/access';
 import { loadCandidates, plannedRowFor } from '@/lib/installations/fromBoard';
-import { typeKey } from '@/lib/installations/split';
+import { stageKey, typeKey } from '@/lib/installations/split';
+import { projectNumber } from '@/lib/keyClients/match';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 // "Add from projects": take a dashboard project (or some of its Trust types) into installation.
-// Body: { projectNo: '492', types: ['MILLWORK', …] | null (= every type left), start: 'yyyy-mm-dd' }.
+// Body: { projectNo: '492' | '417-STG2' (the Trust number, stage included), types: ['MILLWORK', …] | null (= every type left), start: 'yyyy-mm-dd' }.
 // Its plan row that hasn't started yet is used (status → In Progress, types, start); else a new
 // row is added In Progress. Those types move to the board's Installation step; the rest stay.
 export async function POST(req: Request) {
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
   if (error) return failed(error);
   const rows = ((data ?? []) as any[]).filter(r => !r.deleted_at);
   const { candidates } = await loadCandidates(rows);
-  const c = candidates.find(x => x.projectNo === no);
+  const c = candidates.find(x => stageKey(x.projectNo) === stageKey(no));
   if (!c) return NextResponse.json({ error: `#${no} isn’t on the dashboard, or all its types are at installation already` }, { status: 404 });
 
   const left = c.types.filter(t => !t.onSite).map(t => t.key);
@@ -36,7 +37,8 @@ export async function POST(req: Request) {
   const types = c.types.length === 0 || (chosen.length === c.types.length) ? null : chosen;
 
   const now = new Date().toISOString();
-  const planned = plannedRowFor(rows, no) as any;
+  const shared = candidates.filter(x => projectNumber(x.projectNo) === projectNumber(no)).length > 1;
+  const planned = plannedRowFor(rows, c.projectNo, shared) as any;
   let row: any;
   if (planned) {
     const patch: Record<string, unknown> = { status: 'In Progress', types, planned_start: start, updated_by: user.id, updated_at: now };
@@ -47,7 +49,7 @@ export async function POST(req: Request) {
   } else {
     const { data: last } = await admin.from('installations').select('sort_order').order('sort_order', { ascending: false }).limit(1).maybeSingle();
     const res = await admin.from('installations').insert({
-      project_no: `#${no}`, project_name: c.name?.slice(0, 120) ?? null, branch: c.branch, city_state: c.address?.slice(0, 200) ?? null,
+      project_no: `#${c.projectNo}`, project_name: c.name?.slice(0, 120) ?? null, branch: c.branch, city_state: c.address?.slice(0, 200) ?? null,
       planned_start: start, status: 'In Progress', confidence: 'Confirmed', types,
       sort_order: ((last as { sort_order?: number } | null)?.sort_order ?? 0) + 1, created_by: user.id, updated_by: user.id,
     }).select('*').single();

@@ -40,7 +40,7 @@ import { isoDateToUS as fmtDate } from '@/lib/formatters';
 import { ownProjectsOnly, seesAllProjects } from '@/lib/permissions/ownProjects';
 import { BOARD_COMPANY_KEY, boardAssignAllowed, boardRightAllowed } from '@/lib/board/assignAccess';
 import { isInstalling as installingOn, loadStageSpells } from '@/lib/board/stageHistory';
-import { itemsLeft, itemsOf, typesOnSite } from '@/lib/installations/split';
+import { itemsLeft, itemsOf, siteFor, typesOnSite } from '@/lib/installations/split';
 import { withDashboardOnly } from '@/lib/permissions/dashboardOnly';
 import { DataAlertsStrip } from '@/components/platform/dataAlerts/DataAlertsStrip';
 import type { StageSpell } from '@/lib/board/stageSpell';
@@ -349,10 +349,10 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       if (r.error) console.error('[dashboard] installation plan unavailable (migration 142?):', r.error.message);
       return (r.data ?? []).filter(i => !i.deleted_at);
     });
-  const onSite = typesOnSite(planRows);
+  const onSite = typesOnSite(planRows, trustProjects.map(p => p.projectNo));
   const allTrustCards = trustProjects.flatMap(raw => {
     // Types at installation leave this card; when all of them are there, the card goes.
-    const site = onSite.get(projectNumber(raw.projectNo) ?? '');
+    const site = siteFor(onSite, raw.projectNo);
     const left = itemsLeft(raw.items, site);
     if (site && (site.all || ((raw.items ?? []).length > 0 && left.length === 0))) return [];
     const p = site ? { ...raw, items: left, types: [...new Set(left.map(i => i.type).filter((t): t is string => !!t))] } : raw;
@@ -583,7 +583,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         statuses: i.status ? [i.status] : [],
         projectNo: no,
         // Only the types this installation covers (all of them when it names none).
-        trustItems: trustByNo.has(no) ? itemsOf(trustByNo.get(no), i.types) : null,
+        // Its own Trust project when the plan uses the exact number ("417-STG2"), else by digits.
+        trustItems: trustByNo.has(label) || trustByNo.has(no) ? itemsOf(trustByNo.get(label) ?? trustByNo.get(no), i.types) : null,
         closedISO: closedByNo.get(no) ?? null,
         source: 'Installation plan (T-Lines PM → Installation)',
       };
