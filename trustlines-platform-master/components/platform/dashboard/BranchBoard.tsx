@@ -380,7 +380,8 @@ function Card({ item, section, onOpen }: {
         </span>
       </span>
       {/* One column of tiles, one under the other: since when it is in this step, then installation. */}
-      <span className="flex w-16 shrink-0 flex-col gap-1.5">
+      {/* Late: the dates are written in alarm red too. */}
+      <span className="flex w-16 shrink-0 flex-col gap-1.5" style={late ? { color: 'var(--status-t10-fg)' } : undefined}>
         <span className="flex flex-1 flex-col overflow-hidden rounded-[4px] bg-ui-surface-elevated"
           title={item.onHold ? item.holdReason ?? undefined : since ? `In ${section.label} since ${item.stageSince}` : 'Since when it is in this step is not known yet'}>
           <TileHead>Step since</TileHead>
