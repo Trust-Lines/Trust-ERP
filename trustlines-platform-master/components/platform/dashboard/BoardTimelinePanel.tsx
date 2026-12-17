@@ -7,7 +7,7 @@ import { CalendarClock, CircleCheck, Flag, Loader2 } from 'lucide-react';
 import { Modal, ModalContent } from '@/components/ui/modal';
 import { Switch } from '@/components/ui/switch';
 import {
-  FIXED_PHASES, MAX_DAYS, MIN_DAYS, PHASE_LABEL, STAGE_PHASE, STANDARD_DAYS, cardTimeline, daysBetween, timelineChip, utcToday,
+  FIXED_PHASES, MAX_DAYS, MIN_DAYS, PHASE_LABEL, STAGE_PHASE, STANDARD_DAYS, addDays, cardTimeline, daysBetween, timelineChip, utcToday,
   type CardTimeline, type CardTimelineInput, type TimelinePhase, type TimelineSetting,
 } from '@/lib/board/timeline';
 import { isoDateToUS as fmtDate } from '@/lib/formatters';
@@ -215,9 +215,26 @@ function SetDeadline({ item, base, saved, onApply, onClose, onSaved }: {
     const days = { ...s.days };
     const n = Number(raw);
     if (raw.trim() === '' || !Number.isInteger(n) || n < 1) delete days[phase];
-    else days[phase] = Math.min(Math.max(n, MIN_DAYS[phase]), MAX_DAYS);
+    else days[phase] = Math.min(n, MAX_DAYS);
     return { ...s, days };
   });
+
+  /** A "done by" date picked for a step: its days run from its start to that date. The steps
+   *  before it keep the days they have now, so its start (and the date picked) stays put. */
+  const setEnd = (phase: TimelinePhase, date: string) => {
+    const plan = t.plan;
+    if (!plan || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    const i = plan.findIndex(s => s.phase === phase);
+    const step = plan[i];
+    const n = daysBetween(step.start, date);
+    if (n < 1) { toast.error(`Pick a date after ${fmtDate(step.start)} (the step starts then)`); return; }
+    setSetting(s => {
+      const days = { ...s.days };
+      for (const prev of plan.slice(0, i)) if (!FIXED_PHASES.includes(prev.phase)) days[prev.phase] = days[prev.phase] ?? Math.max(1, prev.days);
+      days[phase] = Math.min(n, MAX_DAYS);
+      return { ...s, days };
+    });
+  };
 
   const save = async () => {
     setBusy(true);
@@ -269,12 +286,19 @@ function SetDeadline({ item, base, saved, onApply, onClose, onSaved }: {
                 {FIXED_PHASES.includes(step.phase) ? (
                   <span className="flex h-8 w-20 items-center px-2 text-[13px] text-ui-text-secondary" title="Always a month — can’t be shortened">{step.days} · fixed</span>
                 ) : (
-                  <input type="number" min={MIN_DAYS[step.phase]} max={MAX_DAYS} inputMode="numeric" aria-label={`${PHASE_LABEL[step.phase]} days`}
+                  <input type="number" min={1} max={MAX_DAYS} inputMode="numeric" aria-label={`${PHASE_LABEL[step.phase]} days`}
                     value={setting.days[step.phase] ?? ''} placeholder={String(step.days)} onChange={e => setDays(step.phase, e.target.value)}
                     title={`Standard: ${STANDARD_DAYS[step.phase]} days · shortest: ${MIN_DAYS[step.phase]}`}
                     className="h-8 w-20 rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2 text-[13px]" />
                 )}
-                <span className="text-ui-text-secondary">{fmtDate(step.end)}</span>
+                {FIXED_PHASES.includes(step.phase) ? (
+                  <span className="flex h-8 items-center px-2 text-ui-text-secondary">{fmtDate(step.end)}</span>
+                ) : (
+                  <input type="date" aria-label={`${PHASE_LABEL[step.phase]} done by`} value={step.end} min={addDays(step.start, 1)}
+                    onChange={e => setEnd(step.phase, e.target.value)}
+                    title="Pick the date this step must be done by — its days follow"
+                    className="h-8 rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2 text-[13px]" />
+                )}
               </React.Fragment>
             ))}
           </div>
