@@ -422,7 +422,13 @@ export function InstallationClient({ initialRows, initialTrash = 0, initialTeams
           )}
           {tab === 'teamsMgr' && (
             <TeamsManagerTab teams={teams} rows={rows} today={today} clashes={clashesAll} canEdit={canEdit} setupNeeded={teamsSetupNeeded} projectByNo={projectByNo}
-              onCreate={createTeam} onUpdate={updateTeam} onDelete={t => { void deleteTeam(t); }} />
+              onCreate={createTeam} onUpdate={updateTeam} onDelete={t => { void deleteTeam(t); }}
+              onMemberRenamed={(ts, rs) => {
+                const team = new Map(ts.map(t => [t.id, t]));
+                const text = new Map(rs.map(r => [r.id, r.team]));
+                setTeams(xs => xs.map(t => team.get(t.id) ?? t));
+                setRows(xs => xs.map(r => (text.has(r.id) ? { ...r, team: text.get(r.id) ?? null } : r)));
+              }} />
           )}
         </>
       )}

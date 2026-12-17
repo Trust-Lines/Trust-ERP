@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { ArrowDownUp, CalendarDays, Ellipsis, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowDownUp, CalendarDays, Ellipsis, Mail, Pencil, Phone, Plus, Search, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,7 @@ import { Select as FilterSelect } from '@/components/ui/select';
 import {
   BRANCHES, byStart, installersOf, isActive, teamHeadcount, type Clash, type InstallTeam, type Installation,
 } from '@/lib/installations/compute';
+import type { InstallMember, MemberDraft } from '@/lib/installations/members';
 import { BRANCH_COLOR, EmptyBox, HEADING } from './shared';
 
 export type TeamDraft = { name: string; branch: string | null; members: string[]; size: number | null; notes: string | null; active: boolean };
@@ -39,7 +41,7 @@ const dayMonth = (iso: string) =>
 // installation row. A card per team: its branch, installers, the job it's on now (or "Free") and
 // the next two jobs (red when an installer is double-booked). Editing a team changes every row
 // that uses it.
-export function TeamsManagerTab({ teams, rows, today, clashes, canEdit, setupNeeded, onCreate, onUpdate, onDelete }: {
+export function TeamsManagerTab({ teams, rows, today, clashes, canEdit, setupNeeded, onCreate, onUpdate, onDelete, onMemberRenamed }: {
   teams: InstallTeam[];
   rows: Installation[];
   today: string;
@@ -50,14 +52,37 @@ export function TeamsManagerTab({ teams, rows, today, clashes, canEdit, setupNee
   onCreate: (t: TeamDraft) => Promise<boolean>;
   onUpdate: (id: string, t: TeamDraft) => Promise<boolean>;
   onDelete: (t: InstallTeam) => void;
+  /** A member got a new name: the teams and row team texts that changed with it. */
+  onMemberRenamed: (teams: InstallTeam[], rows: { id: string; team: string | null }[]) => void;
 }) {
+  const [info, setInfo] = React.useState<InstallMember[]>([]);
+  const [editingMember, setEditingMember] = React.useState<Member | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    fetch('/api/installations/members').then(r => (r.ok ? r.json() : null)).then(b => { if (live && b?.members) setInfo(b.members); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const saveMember = async (original: string, d: MemberDraft) => {
+    try {
+      const res = await fetch('/api/installations/members', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ originalName: original, ...d }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? 'Could not save the installer');
+      const saved = body.member as InstallMember;
+      setInfo(xs => [...xs.filter(x => x.id !== saved.id && x.name.toLowerCase() !== original.toLowerCase()), saved]);
+      if (body.teams?.length || body.rows?.length) onMemberRenamed(body.teams ?? [], body.rows ?? []);
+      toast.success(saved.name === original ? `${saved.name} saved` : `${original} is now ${saved.name} — teams and rows updated`);
+      return true;
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save the installer'); return false; }
+  };
   const [editing, setEditing] = React.useState<InstallTeam | 'new' | null>(null);
   const [view, setView] = React.useState<View>('teams');
   const [q, setQ] = React.useState('');
   const [sort, setSort] = React.useState<Sort>('newest');
   const [avail, setAvail] = React.useState<Availability>('all');
   const [project, setProject] = React.useState('');
-  const members = React.useMemo(() => buildMembers(teams, rows, clashes, today), [teams, rows, clashes, today]);
+  const members = React.useMemo(() => buildMembers(teams, rows, clashes, today, info), [teams, rows, clashes, today, info]);
   // Projects someone is booked on (Members List "Project" filter).
   const projectOptions = React.useMemo(() => {
     const seen = new Map<string, string>();
@@ -90,7 +115,7 @@ export function TeamsManagerTab({ teams, rows, today, clashes, canEdit, setupNee
   const matches = (t: InstallTeam) => !needle || t.name.toLowerCase().includes(needle) || t.members.some(m => m.toLowerCase().includes(needle));
   const isFree = (t: InstallTeam) => !plan.get(t.id)?.now;
   const shownMembers = members
-    .filter(m => !needle || m.name.toLowerCase().includes(needle))
+    .filter(m => !needle || [m.name, m.info?.phone, m.info?.email, m.info?.role].some(v => v?.toLowerCase().includes(needle)))
     .filter(m => avail === 'all' || (avail === 'free' ? !m.busyNow : m.busyNow))
     .filter(m => !project || m.jobs.some(j => j.id === project))
     .sort((a, b) => sort === 'newest' ? b.teamOrder - a.teamOrder
@@ -152,8 +177,14 @@ export function TeamsManagerTab({ teams, rows, today, clashes, canEdit, setupNee
                 ))}
               </div>
             ))
-          : <MembersList members={shownMembers} />}
+          : <MembersList members={shownMembers} canEdit={canEdit} onEdit={setEditingMember} />}
       </div>
+
+      <MemberFormModal
+        member={editingMember}
+        onClose={() => setEditingMember(null)}
+        onSave={async d => { if (editingMember && await saveMember(editingMember.name, d)) setEditingMember(null); }}
+      />
 
       <TeamFormModal
         open={editing !== null}
@@ -250,15 +281,16 @@ function CardMenu({ name, onEdit, onDelete }: { name: string; onEdit: () => void
 
 /** One installer and the active jobs their name appears on (from each row's team text, so typed
  *  crews count too). */
-interface Member { key: string; name: string; teamOrder: number; jobs: Installation[]; clashJobs: Set<string>; busyNow: boolean }
+interface Member { key: string; name: string; teamOrder: number; jobs: Installation[]; clashJobs: Set<string>; busyNow: boolean; info: InstallMember | null }
 
-function buildMembers(teams: InstallTeam[], rows: Installation[], clashes: Map<string, Clash[]>, today: string): Member[] {
+function buildMembers(teams: InstallTeam[], rows: Installation[], clashes: Map<string, Clash[]>, today: string, info: InstallMember[]): Member[] {
+  const infoByKey = new Map(info.map(i => [i.name.trim().toLowerCase(), i]));
   const byKey = new Map<string, Member>();
   const add = (raw: string, order: number) => {
     const key = raw.trim().toLowerCase();
     if (!key) return;
     const had = byKey.get(key);
-    if (!had) byKey.set(key, { key, name: raw.trim(), teamOrder: order, jobs: [], clashJobs: new Set(), busyNow: false });
+    if (!had) byKey.set(key, { key, name: raw.trim(), teamOrder: order, jobs: [], clashJobs: new Set(), busyNow: false, info: infoByKey.get(key) ?? null });
     else had.teamOrder = Math.max(had.teamOrder, order);
   };
   for (const t of teams) for (const m of t.members) add(m, t.sort_order);
@@ -278,7 +310,7 @@ function buildMembers(teams: InstallTeam[], rows: Installation[], clashes: Map<s
 }
 
 /** Figma 663:41118 — Members List: a card per installer with their jobs, red when double-booked. */
-function MembersList({ members }: { members: Member[] }) {
+function MembersList({ members, canEdit, onEdit }: { members: Member[]; canEdit: boolean; onEdit: (m: Member) => void }) {
   if (members.length === 0) return <EmptyBox>No members match.</EmptyBox>;
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -291,13 +323,34 @@ function MembersList({ members }: { members: Member[] }) {
                 <Avatar name={m.name} size="lg" className="size-[53px] rounded-[4px]" />
                 <div className="flex min-w-0 flex-col">
                   <span className={cn('truncate text-[20px] font-semibold tracking-[-0.44px]', HEADING)}>{m.name}</span>
-                  <span className="text-[14px] tracking-[-0.308px] text-ui-text-secondary">{m.jobs.length} Job{m.jobs.length === 1 ? '' : 's'}</span>
+                  <span className="text-[14px] tracking-[-0.308px] text-ui-text-secondary">
+                    {[m.info?.role, `${m.jobs.length} Job${m.jobs.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}
+                    {m.info && !m.info.active && ' · Inactive'}
+                  </span>
+                  {(m.info?.phone || m.info?.email) && (
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-ui-text-secondary">
+                      {m.info.phone && <a href={`tel:${m.info.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} aria-hidden />{m.info.phone}</a>}
+                      {m.info.email && <a href={`mailto:${m.info.email}`} className="inline-flex min-w-0 items-center gap-1 truncate hover:underline"><Mail size={12} aria-hidden />{m.info.email}</a>}
+                    </span>
+                  )}
                 </div>
               </div>
-              {double
-                ? <span className={cn(CHIP, 'px-2.5 text-[16px] bg-[var(--status-t10-bg)] text-[var(--status-t10-fg)]')}>Double Booked</span>
-                : !m.busyNow && <span className={cn(CHIP, 'px-2.5 text-[16px] bg-[var(--status-t0-bg)] text-[var(--status-t0-fg)]')}>Free</span>}
+              <div className="flex shrink-0 items-center gap-2">
+                {m.info?.branch && (
+                  <span className="inline-flex items-center rounded-[4px] px-2.5 py-0.5 text-[12px] font-medium leading-4 text-white" style={{ background: BRANCH_COLOR[m.info.branch as keyof typeof BRANCH_COLOR] }}>{m.info.branch}</span>
+                )}
+                {double
+                  ? <span className={cn(CHIP, 'px-2.5 text-[16px] bg-[var(--status-t10-bg)] text-[var(--status-t10-fg)]')}>Double Booked</span>
+                  : !m.busyNow && <span className={cn(CHIP, 'px-2.5 text-[16px] bg-[var(--status-t0-bg)] text-[var(--status-t0-fg)]')}>Free</span>}
+                {canEdit && (
+                  <button type="button" aria-label={`Edit ${m.name}`} title="Edit installer" onClick={() => onEdit(m)}
+                    className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[6px] border border-ui-divider bg-transparent text-ui-text-secondary hover:bg-ui-hover-bg hover:text-ui-heading">
+                    <Pencil size={15} />
+                  </button>
+                )}
+              </div>
             </div>
+            {m.info?.notes && <p className="m-0 whitespace-pre-line text-[13px] text-ui-body">{m.info.notes}</p>}
             {m.jobs.length === 0
               ? <p className="m-0 text-[14px] text-ui-text-secondary">Nothing planned</p>
               : (
@@ -322,6 +375,68 @@ function MembersList({ members }: { members: Member[] }) {
         );
       })}
     </div>
+  );
+}
+
+/** Edit one installer: name (renames them in every team and row) and their details. */
+function MemberFormModal({ member, onClose, onSave }: {
+  member: Member | null; onClose: () => void; onSave: (d: MemberDraft) => Promise<void>;
+}) {
+  const blank: MemberDraft = { name: '', phone: null, email: null, role: null, branch: null, notes: null, active: true };
+  const [d, setD] = React.useState<MemberDraft>(blank);
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => {
+    if (!member) return;
+    const i = member.info;
+    setD({ name: member.name, phone: i?.phone ?? null, email: i?.email ?? null, role: i?.role ?? null, branch: i?.branch ?? null, notes: i?.notes ?? null, active: i?.active ?? true });
+  }, [member]);
+  const set = <K extends keyof MemberDraft>(k: K, v: MemberDraft[K]) => setD(x => ({ ...x, [k]: v }));
+  const submit = async () => { setBusy(true); try { await onSave(d); } finally { setBusy(false); } };
+  const renaming = !!member && d.name.trim() !== '' && d.name.trim() !== member.name;
+
+  return (
+    <Modal open={member !== null} onOpenChange={o => { if (!o) onClose(); }}>
+      <ModalContent
+        size="md"
+        title={member ? `Edit ${member.name}` : 'Edit installer'}
+        description="Their details on the Members List. A new name changes them in every team and installation row."
+        footer={<>
+          <ModalClose render={<Button variant="secondary" className={modalSecondaryButtonClass} />}>Cancel</ModalClose>
+          <Button onClick={submit} loading={busy} disabled={!d.name.trim()}>Save installer</Button>
+        </>}
+      >
+        <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); void submit(); }}>
+          <Field label="Name" required hint={renaming ? `Every team and row with “${member!.name}” will show “${d.name.trim()}”.` : undefined}>
+            <input autoFocus value={d.name} onChange={e => set('name', e.target.value)} maxLength={40} className={INPUT} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Phone">
+              <input type="tel" value={d.phone ?? ''} onChange={e => set('phone', e.target.value || null)} placeholder="+1 555 000 0000" className={INPUT} />
+            </Field>
+            <Field label="Email">
+              <input type="email" value={d.email ?? ''} onChange={e => set('email', e.target.value || null)} className={INPUT} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Role" hint="e.g. Lead installer, Helper">
+              <input value={d.role ?? ''} onChange={e => set('role', e.target.value || null)} className={INPUT} />
+            </Field>
+            <Field label="Home branch">
+              <FilterSelect aria-label="Home branch" value={d.branch ?? ''} onValueChange={v => set('branch', v || null)}
+                options={[{ value: '', label: 'Any branch' }, ...BRANCHES.map(b => ({ value: b, label: b }))]} className="h-9 w-full" />
+            </Field>
+          </div>
+          <Field label="Notes">
+            <textarea rows={3} value={d.notes ?? ''} onChange={e => set('notes', e.target.value || null)} className={cn(INPUT, 'h-auto py-2')} />
+          </Field>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-ui-body">
+            <Checkbox checked={d.active} onCheckedChange={v => set('active', !!v)} />
+            Active — still working with us
+          </label>
+          <button type="submit" hidden />
+        </form>
+      </ModalContent>
+    </Modal>
   );
 }
 
