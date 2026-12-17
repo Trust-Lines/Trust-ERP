@@ -872,24 +872,23 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
     { value: 'both', label: 'Clients + Leads' },
   ], [leadCount]);
 
-  // People filters: by the card's Trust PM and by its T-Lines PM ('' = everyone, NOBODY = unassigned).
-  const { options: people, pmOptions, trustPmOptions: trustPicks, assigned } = React.useContext(AssignContext);
+  // People filter: by the card's Trust PM ('' = everyone, NOBODY = unassigned). The T-Lines PM is
+  // picked with "T-Lines PM columns" (the single "All T-Lines PMs" filter gave wrong results, removed).
+  const { options: people, trustPmOptions: trustPicks, assigned } = React.useContext(AssignContext);
   const [trustPm, setTrustPm] = React.useState('');
-  const [tlinesPm, setTlinesPm] = React.useState('');
   const filtersRead = React.useRef(false);
   React.useEffect(() => {
     try {
-      const v = JSON.parse(localStorage.getItem(FILTERS_KEY) ?? 'null') as { company?: string; trustPm?: string; tlinesPm?: string } | null;
-      if (v) { setCompany(v.company ?? ''); setTrustPm(v.trustPm ?? ''); setTlinesPm(v.tlinesPm ?? ''); }
+      const v = JSON.parse(localStorage.getItem(FILTERS_KEY) ?? 'null') as { company?: string; trustPm?: string } | null;
+      if (v) { setCompany(v.company ?? ''); setTrustPm(v.trustPm ?? ''); }
     } catch { /* storage blocked */ }
     filtersRead.current = true;
   }, []);
   React.useEffect(() => {
     if (!filtersRead.current) return;
-    try { localStorage.setItem(FILTERS_KEY, JSON.stringify({ company, trustPm, tlinesPm })); } catch { /* storage blocked */ }
-  }, [company, trustPm, tlinesPm]);
+    try { localStorage.setItem(FILTERS_KEY, JSON.stringify({ company, trustPm })); } catch { /* storage blocked */ }
+  }, [company, trustPm]);
   const trustPmOptions = React.useMemo(() => [{ value: '', label: 'All Trust PMs' }, { value: NOBODY, label: 'Unassigned' }, ...rolePicks(trustPicks, 'trust_pm')], [trustPicks]);
-  const tlinesPmOptions = React.useMemo(() => [{ value: '', label: 'All T-Lines PMs' }, { value: NOBODY, label: 'Unassigned' }, ...rolePicks(pmOptions, 'tlines_pm')], [pmOptions]);
   /** A card's person for a role, as shown on it now (including picks made on this page). A
    *  project card has no Trust PM; its T-Lines PM is the project's own PM. */
   const personOf = React.useCallback((i: BoardCardItem, role: AssignRole): string | null => {
@@ -965,7 +964,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
       !want || (want === NOBODY ? !personOf(i, role) : personOf(i, role) === want);
     const keep = (i: BoardCardItem) =>
       inRange(i.dateISO) && (!company || (company === NO_COMPANY ? !i.company : i.company === company))
-      && byPerson(i, 'trust_pm', trustPm) && byPerson(i, 'tlines_pm', tlinesPm);
+      && byPerson(i, 'trust_pm', trustPm);
     const shown = columns.filter(c => picked.has(c.regionCode));
     const today = new Date().toISOString().slice(0, 10);
     const rangeHasToday = (!dateFrom || dateFrom <= today) && (!dateTo || dateTo >= today);
@@ -980,7 +979,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
       return [...now, ...before];
     };
     const keepPeople = (i: BoardCardItem) => (!company || (company === NO_COMPANY ? !i.company : i.company === company))
-      && byPerson(i, 'trust_pm', trustPm) && byPerson(i, 'tlines_pm', tlinesPm);
+      && byPerson(i, 'trust_pm', trustPm);
     // No Leads on the board any more (they live in Sales): a remembered "Leads" choice shows the clients.
     const aud = leadCount ? audience : 'clients';
     const forAudience = (sec: BoardSection) => (aud === 'leads' ? sec.key === 'leads' : aud === 'both' || sec.key !== 'leads');
@@ -997,7 +996,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
     }))
       // The by-PM "Unassigned" column only shows while the filters leave it a card.
       .filter(c => c.regionCode !== `pm:${NOBODY}` || c.sections.some(s => s.items.length > 0));
-  }, [columns, picked, dateFrom, dateTo, pickedStage, stageSpells, company, audience, leadCount, trustPm, tlinesPm, personOf]);
+  }, [columns, picked, dateFrom, dateTo, pickedStage, stageSpells, company, audience, leadCount, trustPm, personOf]);
 
   // Stages / Accounts, remembered per browser. Every account starts open; a click folds it.
   const [view, setView] = React.useState<BoardView>('stages');
@@ -1049,7 +1048,6 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
               {!salesView && (
                 <>
                   <FilterSelect aria-label="Trust PM" value={trustPm} options={trustPmOptions} onValueChange={v => setTrustPm(v ?? '')} className={FILTER_CLS} />
-                  <FilterSelect aria-label="T-Lines PM" value={tlinesPm} options={tlinesPmOptions} onValueChange={v => setTlinesPm(v ?? '')} className={FILTER_CLS} />
                 </>
               )}
             </>

@@ -16,8 +16,8 @@ import type { BoardCardItem, BoardSection } from './BranchBoard';
 // Ready For Installation when they arrive); the rest stay on this card. When the rest arrives the
 // two are joined: one card in Ready For Installation.
 
-/** Steps where part of a project can ship. */
-const SHIP_FROM = new Set(['technical', 'to_production', 'in_production', 'shipped']);
+/** Steps where part of a project can ship: every step but Clients Opportunity. */
+const SHIP_FROM = new Set(['finalization', 'technical', 'to_production', 'in_production', 'shipped', 'ready', 'installation', 'completed']);
 const LAYER = 'z-[10002]';
 const today = () => new Date().toISOString().slice(0, 10);
 const statusWords = (s: string | null) => (s ? (typeLabel(s) ?? s).replace(/\b\w+/g, w => w.charAt(0) + w.slice(1).toLowerCase()) : '—');
@@ -49,7 +49,7 @@ export function PartialShipBar({ item, section, canEdit, onOpenTwin, onDone }: {
 
   if (!p) {
     const rows = (item.trustItems ?? []).filter(i => !!i.key);
-    if (!canEdit || item.kind !== 'trust' || !SHIP_FROM.has(section.key) || rows.length < 2) return null;
+    if (!canEdit || !item.projectNo || !SHIP_FROM.has(section.key) || rows.length < 2) return null;
     return (
       <>
         <button type="button" onClick={() => setPicking(true)}

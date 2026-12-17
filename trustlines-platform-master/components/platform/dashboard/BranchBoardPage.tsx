@@ -317,7 +317,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   const noPf = NO_PF_ROLES.has(userRole);
   const cardItems = (items: TrustItem[] | null | undefined): TrustItem[] =>
     (items ?? []).map(i => (noPf ? { ...i, pfCode: null, pfSignStatus: null, key: undefined } : i));
-  const trustByNo = new Map(trustProjects.map(p => [p.projectNo, cardItems(p.items)]));
+  // Keyed rows (partialShip withItemKeys): every card of the number can mark part of it shipped.
+  const trustByNo = new Map(trustProjects.map(p => [p.projectNo, cardItems(withItemKeys(p.items))]));
   // A Trust System card only has a number: its company is that of our project / deal with the
   // same number (project: service_line or code prefix; deal: ClickUp Industry or code prefix).
   // Any deal with the number first (closed ones included), then an open deal, then our project wins.
