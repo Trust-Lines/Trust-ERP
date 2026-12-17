@@ -2187,3 +2187,14 @@ html[data-hide-amounts] [data-money] { -webkit-text-security: disc; text-securit
 @media (prefers-reduced-motion: reduce) {
   .pf-scan-caret, .pf-scan-caret-inline, .pf-row-hit, .pf-fade-in { animation: none; }
 }
+
+/* A scrollbar that stays visible (tall pop-ups on iPad / short laptop screens), so it's clear
+   there is more below. Touch devices still scroll with a swipe. */
+.scroll-visible {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-input-border) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.scroll-visible::-webkit-scrollbar { width: 8px; }
+.scroll-visible::-webkit-scrollbar-track { background: transparent; }
+.scroll-visible::-webkit-scrollbar-thumb { background: var(--ui-input-border); border-radius: 8px; }
