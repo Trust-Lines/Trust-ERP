@@ -69,3 +69,20 @@ export async function loadPartialShipments(admin: any): Promise<Map<string, Part
   } catch { /* none */ }
   return out;
 }
+
+const norm = (v: string | null | undefined) => (v ?? '').trim().toUpperCase();
+
+/**
+ * A partly shipped project's card shows only its own rows in the pop-up tables (PO + PF,
+ * Production, Shipping): the rows with one of its PF codes, and rows with no PF code of a type it
+ * has. Any other card: every row.
+ */
+export function rowsForCard<R extends { type: string | null; pfCode?: string | null }>(
+  rows: R[], partial: PartialInfo | null | undefined, cardItems: readonly TrustItem[] | null | undefined,
+): R[] {
+  if (!partial) return rows;
+  const items = cardItems ?? [];
+  const pfs = new Set(items.map(i => norm(i.pfCode)).filter(Boolean));
+  const types = new Set(items.map(i => norm(i.type)).filter(Boolean));
+  return rows.filter(r => (norm(r.pfCode) ? pfs.has(norm(r.pfCode)) : types.has(norm(r.type))));
+}

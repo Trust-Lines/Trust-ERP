@@ -19,6 +19,7 @@ import { StepStrip, type ContactStep } from '@/components/platform/marketing/pro
 import { BoardTaskPanel } from './BoardTaskPanel';
 import { BoardTimelinePanel } from './BoardTimelinePanel';
 import { PartialShipBar } from './PartialShip';
+import { rowsForCard } from '@/lib/board/partialShip';
 import { projectNumber } from '@/lib/keyClients/match';
 import {
   buildCardTabs, isShipped, type CardDeal, type CardDetails, type CardInstall, type CardItemDetail, type CardMoney, type CardPhase,
@@ -117,9 +118,14 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   // and any row of the tables opens its own details the same way (onlyId).
   const [rowDetail, setRowDetail] = React.useState<{ focus: CardFocus; onlyId?: string } | null>(null);
   const openRow = React.useCallback((r: CardItemDetail) => setRowDetail({ focus: { type: typeLabel(r.type) ?? r.type, status: r.status ?? '' }, onlyId: r.id }), []);
+  // A partly shipped project: the shipped part's card shows only its rows, the rest's card the rest.
+  const details = React.useMemo(
+    () => (data?.details ? { ...data.details, items: rowsForCard(data.details.items, item.partial, item.trustItems) } : null),
+    [data, item.partial, item.trustItems],
+  );
   const tabs = React.useMemo(
-    () => (data ? buildCardTabs({ deals: data.deals, project: data.project, trustItems: item.trustItems ?? null, details: data.details ?? null, today, allowed: data.allowed }) : []),
-    [data, item.trustItems, today],
+    () => (data ? buildCardTabs({ deals: data.deals, project: data.project, trustItems: item.trustItems ?? null, details, today, allowed: data.allowed }) : []),
+    [data, details, item.trustItems, today],
   );
   // A card past Clients Opportunity opens on After Closed, on the tab of the step it is in (else
   // the furthest project tab). Otherwise on the Opportunity: the card's own deal, else the latest
@@ -422,15 +428,15 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
           </div>
           <div role="tabpanel" className="min-w-0 flex-1 overflow-y-auto rounded-[8px] border border-solid border-ui-divider bg-ui-surface p-6">
             {error ? <p className="m-0 text-[13px] font-medium" style={{ color: 'var(--status-t10-fg)' }}>{error}</p>
-              : active ? <Detail tab={active} project={data?.project ?? null} details={data?.details ?? null} today={today} onOpenDeal={setOpenDeal} focus={focus} onOpenRow={openRow} />
+              : active ? <Detail tab={active} project={data?.project ?? null} details={details} today={today} onOpenDeal={setOpenDeal} focus={focus} onOpenRow={openRow} />
               : data && <EmptyState size="sm" icon={<CircleDashed />} title="No stages yet" description="Its Potential, Opportunity and project stages show up here as it moves along." />}
           </div>
         </div>
         </div>
         )}
       </div>
-      {rowDetail && data?.details && (
-        <RowDetailModal focus={rowDetail.focus} onlyId={rowDetail.onlyId} rows={data.details.items} money={data.details.money} onClose={() => setRowDetail(null)} />
+      {rowDetail && details && (
+        <RowDetailModal focus={rowDetail.focus} onlyId={rowDetail.onlyId} rows={details.items} money={details.money} onClose={() => setRowDetail(null)} />
       )}
       {openDeal && (
         <OpportunityQuickView opportunityId={openDeal.id} kind={openDeal.kind} assignees={assignees} canEdit={canEdit} onClose={() => setOpenDeal(null)} />

@@ -44,3 +44,18 @@ describe('shipped is never late itself', () => {
     expect(t.status).toBe('no_date');
   });
 });
+
+describe('pop-up rows of a partly shipped card', () => {
+  const rows = [
+    { id: '1', type: 'MILLWORK', pfCode: 'MKR-466-M01' },
+    { id: '2', type: 'CEILING', pfCode: 'BTM-466-C01' },
+    { id: '3', type: 'FURNITURE', pfCode: null },
+  ];
+  it('keeps only the card own rows', async () => {
+    const { rowsForCard } = await import('@/lib/board/partialShip');
+    const part = { role: 'part' as const, shipmentId: 's', shippedOn: '2026-12-01', arrivedOn: null, twinId: 't' };
+    expect(rowsForCard(rows, part, [row('CEILING', 'btm-466-c01')]).map(r => r.id)).toEqual(['2']);
+    expect(rowsForCard(rows, { ...part, role: 'rest' }, [row('MILLWORK', 'MKR-466-M01'), row('FURNITURE', null)]).map(r => r.id)).toEqual(['1', '3']);
+    expect(rowsForCard(rows, null, []).length).toBe(3);
+  });
+});
