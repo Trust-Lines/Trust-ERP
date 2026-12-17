@@ -41,8 +41,11 @@ export const STANDARD_DAYS: Record<TimelinePhase, number> = {
 
 /** The shortest a step can normally be done in (about half the standard). Below it = "needs extra hands". */
 export const MIN_DAYS: Record<TimelinePhase, number> = {
-  design_proposal: 7, msci: 4, technical: 4, production: 15, shipped: 30, installation: 30,
+  design_proposal: 7, msci: 4, technical: 4, production: 21, shipped: 30, installation: 30,
 };
+
+/** Never squeezed below these, even for a Priority date: production takes three weeks at least. */
+export const FLOOR_DAYS: Partial<Record<TimelinePhase, number>> = { production: 21 };
 
 /**
  * A far installation date: how the spare time beyond the standard times is spread. Most goes to
@@ -120,7 +123,8 @@ const later = (a: string, b: string) => (a > b ? a : b);
 export function customDays(setting: TimelineSetting | null | undefined, phase: TimelinePhase): number | null {
   if (FIXED_PHASES.includes(phase)) return null;
   const v = setting?.days?.[phase];
-  return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_DAYS ? v : null;
+  if (!(typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_DAYS)) return null;
+  return Math.max(v, FLOOR_DAYS[phase] ?? 1);
 }
 
 /** Clean a days object from the browser / the database. */
@@ -156,9 +160,15 @@ export function planForward(start: string, setting: TimelineSetting): PlanStep[]
  */
 export function shareDays(total: number, phases: TimelinePhase[], setting: TimelineSetting): Map<TimelinePhase, number> {
   const out = new Map<TimelinePhase, number>();
-  const flex = phases.filter(p => customDays(setting, p) === null);
+  let flex = phases.filter(p => customDays(setting, p) === null);
   let left = total;
   for (const p of phases) { const c = customDays(setting, p); if (c !== null) { out.set(p, c); left -= c; } }
+  // Shorter than the shortest times: working back from Shipped, the steps with a floor (Production,
+  // three weeks) keep it, and only the earlier steps are squeezed into what is left.
+  if (left < flex.reduce((n, p) => n + MIN_DAYS[p], 0)) {
+    for (const p of flex) if (FLOOR_DAYS[p]) { out.set(p, FLOOR_DAYS[p]!); left -= FLOOR_DAYS[p]!; }
+    flex = flex.filter(p => !FLOOR_DAYS[p]);
+  }
   const std = flex.reduce((n, p) => n + STANDARD_DAYS[p], 0) || 1;
   const min = flex.reduce((n, p) => n + MIN_DAYS[p], 0) || 1;
   const spare = flex.reduce((n, p) => n + (SPARE_WEIGHT[p] ?? 0), 0) || 1;

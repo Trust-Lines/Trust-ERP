@@ -27,9 +27,16 @@ describe('plan from the installation date (every project)', () => {
   it('squeezes when tight; below the shortest times it says so', () => {
     const fit = planFromInstall('2026-03-15', '2026-01-01', none);   // 43 days before Shipped
     expect(fit).toMatchObject({ tight: true, belowMin: false, fits: true });
-    const tiny = planFromInstall('2026-02-20', '2026-01-01', none);  // 20 days
+    const tiny = planFromInstall('2026-03-02', '2026-01-01', none);  // 30 days
     expect(tiny).toMatchObject({ belowMin: true, fits: true });
     for (const s of tiny.plan) expect(s.days).toBeGreaterThan(0);
+    // Production keeps its three weeks; the earlier steps share the other 9 days.
+    expect(tiny.plan.find(s => s.phase === 'production')!.days).toBe(21);
+    expect(planFromInstall('2026-02-20', '2026-01-01', none).fits).toBe(false);   // 20 days: not even Production
+  });
+  it('never lets a PM give Production under three weeks', () => {
+    const fit = planFromInstall('2026-09-01', '2026-01-01', { priority: false, days: { production: 10 } });
+    expect(fit.plan.find(s => s.phase === 'production')!.days).toBe(21);
   });
   it('keeps the PM’s days and never changes Shipped / Installation', () => {
     const fit = planFromInstall('2026-09-01', '2026-01-01', { priority: false, days: { technical: 21, shipped: 5 } });
@@ -71,11 +78,12 @@ describe('default project, behind: the steps slip and installation moves', () =>
 
 describe('priority project: the installation date never moves', () => {
   it('when behind, squeezes what is left from today and keeps the date', () => {
-    const t = cardTimeline({ stage: 'technical', start: '2026-01-01', installDate: '2026-04-01', stepSince: '2026-01-25', setting: prio }, '2026-02-10');
+    const t = cardTimeline({ stage: 'technical', start: '2026-01-01', installDate: '2026-04-15', stepSince: '2026-01-25', setting: prio }, '2026-02-20');
     expect(t).toMatchObject({ behind: true, status: 'late', shortBy: null });
-    expect(find(t, 'installation').start).toBe('2026-04-01');
-    expect(find(t, 'production').end).toBe('2026-03-02');           // meets Shipped
-    expect(find(t, 'technical').end > '2026-02-10').toBe(true);
+    expect(find(t, 'installation').start).toBe('2026-04-15');
+    expect(find(t, 'production').end).toBe('2026-03-16');           // meets Shipped
+    expect(find(t, 'production').days).toBeGreaterThanOrEqual(21);
+    expect(find(t, 'technical').end > '2026-02-20').toBe(true);
     expect(timelineChip(t)).toMatch(/^Late · catch up by /);
   });
   it('always shows how long the current step has left', () => {
@@ -84,9 +92,10 @@ describe('priority project: the installation date never moves', () => {
     expect(timelineChip(t)).toMatch(/^Due in \d+ days$/);
   });
   it('flags steps squeezed below their shortest times', () => {
-    const t = cardTimeline({ stage: 'finalization', start: '2026-01-01', installDate: '2026-02-20', setting: prio }, '2026-01-03');
+    const t = cardTimeline({ stage: 'finalization', start: '2026-01-01', installDate: '2026-03-02', setting: prio }, '2026-01-03');
     expect(t).toMatchObject({ behind: false, belowMin: true });
-    expect(find(t, 'installation').start).toBe('2026-02-20');
+    expect(find(t, 'installation').start).toBe('2026-03-02');
+    expect(find(t, 'production').days).toBe(21);
   });
 });
 
@@ -100,7 +109,7 @@ describe('#492 Jerry’s Market & Deli (Finalization 11/21, in PO + PF since 12/
   it('priority: the date stays, and it says it is missed even at a day per step', () => {
     const t = cardTimeline({ ...input, setting: prio }, '2026-12-17');
     expect(t).toMatchObject({ behind: true, status: 'late' });
-    expect(t.shortBy).toBe(34);
+    expect(t.shortBy).toBe(54);   // PO + PF 1 day, Production its 3 weeks, Shipped a month
     expect(timelineChip(t)).toBe('Install date at risk');
   });
 });
