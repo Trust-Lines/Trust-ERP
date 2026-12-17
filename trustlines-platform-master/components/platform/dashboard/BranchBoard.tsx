@@ -10,7 +10,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertWalker } from '@/components/platform/dataAlerts/AlertWalker';
 import { DashboardGantt } from './DashboardGantt';
 import {
-  BriefcaseBusiness, ChevronDown, ChevronRight, CircleCheck, Factory, MapPinOff, Pause, Plus, UserRound, Wrench,
+  AlarmClock, ArrowUpRight, BriefcaseBusiness, ChevronDown, ChevronRight, CircleCheck, Factory, MapPinOff, Pause, Plus, SplitSquareHorizontal, UserRound, Wrench,
 } from 'lucide-react';
 import { StatTile } from './StatTile';
 import { Avatar } from '@/components/ui/avatar';
@@ -22,7 +22,8 @@ import { BoardItemView } from './BoardItemView';
 import { BoardArchiveButton } from './BoardArchive';
 import { archiveKey } from '@/lib/board/archive';
 import { DeadlineChips, DeadlineStrip } from './BoardDeadlines';
-import type { CardTimeline } from '@/lib/board/timeline';
+import { timelineChip, type CardTimeline } from '@/lib/board/timeline';
+import type { PartialInfo } from '@/lib/board/partialShip';
 import { BranchLogo } from './BranchLogo';
 import type { TrustItem } from '@/lib/trust/board';
 import { SERVICE_LINES } from '@/lib/regions';
@@ -94,6 +95,8 @@ export interface BoardCardItem {
   installDate?: string | null;
   /** Its column's region (for a new installation plan row). */
   regionCode?: string;
+  /** Partial Shipped (181): this card is the shipped part or the rest of a project, and where its twin is. */
+  partial?: PartialInfo;
   /** Stage deadlines (board_timelines, 176): its plan, current deadline and warning. */
   timeline?: CardTimeline;
   /** yyyy-mm-dd the card came into the step it is in now (board_stage_spells, 157). */
@@ -111,6 +114,9 @@ const assignKey = (item: BoardCardItem, role: AssignRole) =>
 
 /** "Assign to" on the cards — every active user, chosen from the design-system Select. */
 /** Dragging a card onto another stage (board_stage_overrides, 166). Off when the viewer can't set stages. */
+/** Opens a card by its id — a partial shipment's twin. */
+const TwinContext = React.createContext<(id: string) => void>(() => {});
+
 const MoveContext = React.createContext<{
   canMove: boolean;
   canSetInstall?: boolean;
@@ -255,14 +261,17 @@ function Card({ item, section, onOpen }: {
   // Figma card (node 818:12773 / 818:12797): stage tint (grey when On Hold), number badge in the
   // stage tone beside a 16px title, people boxes, 10px address, and a white tile on the right
   // with the date (MAY / 26 / 2026) or "On Hold".
-  // Late (a step past its deadline, or an installation date that can't be made): alarm red.
+  // Late (a step past its deadline, or an installation date that can't be made): the card keeps
+  // its stage colour and gets a red alarm by its number.
   const late = item.timeline?.status === 'late';
-  const fg = late ? 'var(--status-t10-fg)' : section.accent;
-  const tint = late ? 'var(--status-t10-bg)' : section.bg;
+  const fg = section.accent;
+  const tint = section.bg;
+  const openTwin = React.useContext(TwinContext);
   const since = dateParts(item.stageSince ?? null);
   const fit = React.useContext(CardFitContext);
   const { canMove, dragging, setDragging } = React.useContext(MoveContext);
-  const movable = canMove && !!item.projectNo && MOVABLE_TO.has(section.key);
+  // A shipped part has no stage of its own to move: it follows its shipment.
+  const movable = canMove && !!item.projectNo && MOVABLE_TO.has(section.key) && item.partial?.role !== 'part';
   return (
     <div
       role="button"
@@ -272,7 +281,7 @@ function Card({ item, section, onOpen }: {
       onDragEnd={movable ? () => setDragging(null) : undefined}
       data-dragging={dragging?.item.id === item.id && dragging.item.kind === item.kind ? '' : undefined}
       className="flex w-full cursor-pointer items-stretch justify-between gap-2 overflow-hidden rounded-[4px] px-1.5 py-2.5 text-left md:h-[var(--board-card-h,284px)] transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring"
-      style={{ background: item.onHold && !late ? 'var(--board-hold-bg)' : tint, color: fg, boxShadow: late ? 'inset 0 0 0 2px var(--status-t10-fg)' : undefined }}
+      style={{ background: item.onHold ? 'var(--board-hold-bg)' : tint, color: fg }}
       data-late={late ? '' : undefined}
       onClick={() => onOpen(item, section)}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(item, section); } }}
@@ -285,6 +294,13 @@ function Card({ item, section, onOpen }: {
           >
             {[item.badgeTop, item.badgeBottom].filter(Boolean).join(' ')}
           </span>
+          {late && (
+            <span role="img" aria-label={`Late: ${timelineChip(item.timeline) ?? 'behind its deadline'}`} title={timelineChip(item.timeline) ?? 'Late'}
+              className="flex size-7 shrink-0 animate-pulse items-center justify-center rounded-full"
+              style={{ background: 'var(--status-t10-fg)', color: 'var(--status-t10-bg)' }}>
+              <AlarmClock size={16} strokeWidth={2.25} aria-hidden />
+            </span>
+          )}
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-[16px] font-bold leading-[1.1]">{item.title}</span>
             {/* The project itself: City, Address, State — readable, right under the client. */}
@@ -303,6 +319,19 @@ function Card({ item, section, onOpen }: {
         )}
         <DeadlineChips timeline={item.timeline} />
         </span>
+        )}
+        {item.partial && (
+          // The other part of the same project: where it is; a click opens its card.
+          <button type="button"
+            onClick={e => { e.stopPropagation(); openTwin(item.partial!.twinId); }} onKeyDown={e => e.stopPropagation()}
+            title={item.partial.role === 'part' ? 'Open the rest of this project' : 'Open the shipped part of this project'}
+            className="inline-flex h-5 w-fit max-w-full shrink-0 cursor-pointer items-center gap-1 overflow-hidden whitespace-nowrap rounded-full border border-dashed border-current bg-transparent px-1.5 text-[10px] font-semibold leading-none hover:brightness-110">
+            <SplitSquareHorizontal size={11} aria-hidden className="shrink-0" />
+            <span className="truncate">
+              {item.partial.role === 'part' ? 'Part shipped' : 'Partly shipped'} · other part: {item.partial.twinStageLabel ?? 'not on your board'}
+            </span>
+            <ArrowUpRight size={11} aria-hidden className="shrink-0" />
+          </button>
         )}
         {item.statusChips && item.statusChips.length > 0 ? (
           // Per type, each status in the Excel colours; a status opens the card on those rows.
@@ -769,9 +798,9 @@ type DateRange = ReturnType<typeof useDateRange>;
 // Design Finalization … Installation Scheduled); Clients Opportunity without the On Hold ones (the
 // sheet keeps those in a column of their own — shown here under the number).
 const COUNT_TILES: { label: string; keys: string[]; icon: React.ReactNode; color: string; onColor: string; holdApart?: boolean }[] = [
-  { label: 'Active Projects', keys: ['finalization', 'technical', 'to_production', 'in_production', 'shipped', 'ready', 'installation'], icon: <BriefcaseBusiness strokeWidth={1.5} />, color: 'var(--ui-btn-solid)', onColor: 'var(--ui-surface-elevated)' },
+  { label: 'Active Projects', keys: ['finalization', 'technical', 'to_production', 'in_production', 'partial_shipped', 'shipped', 'ready', 'installation'], icon: <BriefcaseBusiness strokeWidth={1.5} />, color: 'var(--ui-btn-solid)', onColor: 'var(--ui-surface-elevated)' },
   { label: 'Clients Opportunity', keys: ['opportunity'], holdApart: true, icon: <UserRound strokeWidth={1.5} />, color: 'var(--status-t4-fg)', onColor: 'var(--status-t4-bg)' },
-  { label: 'In Production', keys: ['to_production', 'in_production', 'shipped'], icon: <Factory strokeWidth={1.5} />, color: 'var(--status-t9-fg)', onColor: 'var(--status-t9-bg)' },
+  { label: 'In Production', keys: ['to_production', 'in_production', 'partial_shipped', 'shipped'], icon: <Factory strokeWidth={1.5} />, color: 'var(--status-t9-fg)', onColor: 'var(--status-t9-bg)' },
   { label: 'Installation', keys: ['installation'], icon: <Wrench strokeWidth={1.5} />, color: 'var(--status-t6-fg)', onColor: 'var(--status-t6-bg)' },
   { label: 'Completed', keys: ['completed'], icon: <CircleCheck strokeWidth={1.5} />, color: 'var(--color-success-normal)', onColor: 'var(--color-success-light)' },
 ];
@@ -1083,7 +1112,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   );
 }
 
-export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
+export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, canPartialShip = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
   /** /dashboard only: the "View as Gantt chart" toggle and, while it shows, its data. */
   gantt?: BoardGantt;
   /** 'dashboard' = Figma "General Manager" (767:13745) on /dashboard: General / Dashboard crumbs,
@@ -1116,6 +1145,8 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   canArchive?: boolean;
   /** Make a project Priority / change its step times (Roles page → "Set project deadlines"). */
   canEditTimeline?: boolean;
+  /** Dashboard card → Partial shipped (Roles page "Mark partial shipments"; never a T-Lines PM). */
+  canPartialShip?: boolean;
   /** Who may set a card's company in its popup: 'any' always, 'empty' only when it has none. */
   /** The viewer's id (task lists: an assignee may tick their own task done). */
   meId?: string | null;
@@ -1205,6 +1236,14 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   }, [router]);
   const moveCtx = React.useMemo(() => ({ canMove: canSetStage, canSetInstall: canSetInstallDate, saveInstall: (i: BoardCardItem, d: string | null) => void saveInstall(i, d), dragging, setDragging, move: (i: BoardCardItem, to: string) => void move(i, to, dragging?.item === i ? dragging.from : undefined) }), [canSetStage, canSetInstallDate, saveInstall, dragging, move]);
   const handleOpen: OpenCard = (item, section, focus) => setOpen({ item, section, focus });
+  // A partial shipment's twin card (the other part of the project), by its id.
+  const openById = React.useCallback((id: string) => {
+    for (const c of columns) for (const s of c.sections) {
+      const item = s.items.find(i => i.id === id);
+      if (item) { setOpen({ item, section: s }); return; }
+    }
+    toast.info('The other part isn’t on your board (another branch or another PM).');
+  }, [columns]);
   // Data Alerts → "show me" (?alert=<id>&i=<n>): open the alert's cards one by one (AlertWalker).
   const searchParams = useSearchParams();
   const alertId = searchParams.get('alert');
@@ -1233,6 +1272,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
 
   return (
     <MoveContext.Provider value={moveCtx}>
+    <TwinContext.Provider value={openById}>
     <AssignContext.Provider value={assignCtx}>
       <PageHead
         heading={heading ?? (isDashboard ? 'Dashboard' : undefined)} subheading={subheading} canCreateTask={canCreateTask}
@@ -1261,6 +1301,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
       )}
       {open && <BoardItemView key={open.item.id} item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
         staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage} canEditTimeline={canEditTimeline}
+        canPartialShip={canPartialShip} onOpenTwin={openById}
         onSetInstall={canSetInstallDate && open.item.projectNo ? date => saveInstall(open.item, date) : undefined}
         onArchive={canArchive ? reason => archiveCard(open.item, reason) : undefined} onClose={() => setOpen(null)} />}
       {alertId && /^[0-9a-f-]{36}$/i.test(alertId) && (
@@ -1270,6 +1311,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
           closeCard={() => setOpen(null)} />
       )}
     </AssignContext.Provider>
+    </TwinContext.Provider>
     </MoveContext.Provider>
   );
 }

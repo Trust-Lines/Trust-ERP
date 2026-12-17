@@ -18,6 +18,7 @@ import { ProspectQuickView } from '@/components/platform/marketing/ProspectQuick
 import { StepStrip, type ContactStep } from '@/components/platform/marketing/prospect-detail/StepStrip';
 import { BoardTaskPanel } from './BoardTaskPanel';
 import { BoardTimelinePanel } from './BoardTimelinePanel';
+import { PartialShipBar } from './PartialShip';
 import { projectNumber } from '@/lib/keyClients/match';
 import {
   buildCardTabs, isShipped, type CardDeal, type CardDetails, type CardInstall, type CardItemDetail, type CardMoney, type CardPhase,
@@ -60,7 +61,7 @@ const AFTER_CLOSED_TAB: Record<string, string> = {
 
 interface CardData { project: CardProject | null; deals: CardDeal[]; details: CardDetails | null; allowed: string[]; prospectId?: string | null }
 
-export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, canEditTimeline = false, focus = null, dealFocus = null, onArchive, onSetInstall, onClose }: {
+export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, canEditTimeline = false, canPartialShip = false, onOpenTwin, focus = null, dealFocus = null, onArchive, onSetInstall, onClose }: {
   /** Change the card's installation date (the deadline's proposal uses it). */
   onSetInstall?: (date: string) => Promise<boolean>;
   item: BoardCardItem;
@@ -87,6 +88,9 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   onArchive?: (reason: string) => Promise<void>;
   /** Priority / step times on the Deadlines panel (Roles page → "Set project deadlines"). */
   canEditTimeline?: boolean;
+  canPartialShip?: boolean;
+  /** Opens the other part of a partially shipped project. */
+  onOpenTwin?: (id: string) => void;
   onClose: () => void;
 }) {
   const [data, setData] = React.useState<CardData | null>(null);
@@ -309,6 +313,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
                 <span><b>On Hold</b> isn’t a board stage. {item.holdReason ?? 'It comes from where this card’s data comes from.'}</span>
               </p>
             )}
+            <PartialShipBar item={item} section={section} canEdit={canPartialShip} onOpenTwin={onOpenTwin} onDone={onClose} />
             <div className="flex items-center gap-2 text-[13px] text-ui-body">
               <span className="font-medium text-ui-text-secondary">Company:</span>
               {canSetCompany ? (

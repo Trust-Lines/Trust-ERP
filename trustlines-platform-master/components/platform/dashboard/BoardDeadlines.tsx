@@ -41,6 +41,9 @@ export function DeadlineChips({ timeline }: { timeline?: CardTimeline | null }) 
 
 function deadlineHint(t: CardTimeline): string {
   if (t.status === 'no_date') return 'No installation date: set it on the card so the steps can be planned back from it.';
+  if (t.arrival) return t.behind
+    ? `Shipped — it can’t be late any more, but it arrives ${fmtDate(t.arrival)}: ${t.shortBy} day${t.shortBy === 1 ? '' : 's'} after installation ${fmtDate(t.installDate!)}.`
+    : `Shipped — arrives ${fmtDate(t.arrival)}, before installation ${fmtDate(t.installDate!)}.`;
   if (t.behind && t.mode === 'flow') return `Behind the plan to installation ${fmtDate(t.installDate!)}.${t.projection ? ` At the standard times installation moves to ${fmtDate(t.projection)}.` : ''}`;
   if (t.behind) return t.shortBy
     ? `Priority: installation ${fmtDate(t.installDate!)} is missed by ${t.shortBy} days even at a day per step.`

@@ -19,6 +19,8 @@ export interface TrustItem {
   poSignStatus?: string | null;
   containerNo: string | null;
   containerDate: string | null;
+  /** Stable row key (lib/board/partialShip withItemKeys) — set by the dashboard, not the Trust System. */
+  key?: string;
 }
 
 export interface TrustProject {

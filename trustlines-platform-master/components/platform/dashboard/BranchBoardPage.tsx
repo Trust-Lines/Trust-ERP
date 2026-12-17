@@ -16,7 +16,7 @@ import { buildMatcher, nameTokens, projectNumber } from '@/lib/keyClients/match'
 import { quickViewLink } from '@/lib/marketing/quickViewLink';
 import { KEY_CLIENT_ADMIN_ROLES } from '@/lib/keyClients/roles';
 import { NO_PF_ROLES } from '@/lib/production/access';
-import { classifyTrustProject, loadTrustProjects, typeLabel, typeStatuses, typeStatusChips, type TrustItem, type TrustStage } from '@/lib/trust/board';
+import { classifyTrustProject, loadTrustProjects, typeLabel, typeStatuses, typeStatusChips, type TrustItem, type TrustProject, type TrustStage } from '@/lib/trust/board';
 import { BranchBoard, type BoardColumn, type BoardSection, type BoardCardItem, type BoardGantt } from '@/components/platform/dashboard/BranchBoard';
 import type { DashboardGanttData } from '@/components/platform/dashboard/DashboardGantt';
 import { loadGanttStageData } from '@/lib/installations/ganttData';
@@ -41,6 +41,7 @@ import { ownProjectsOnly, seesAllProjects } from '@/lib/permissions/ownProjects'
 import { BOARD_COMPANY_KEY, boardAssignAllowed, boardRightAllowed } from '@/lib/board/assignAccess';
 import { isInstalling as installingOn, loadStageSpells } from '@/lib/board/stageHistory';
 import { itemsLeft, itemsOf, siteFor, typesOnSite } from '@/lib/installations/split';
+import { PARTIAL_SHIP_KEY, loadPartialShipments, splitShipped, withItemKeys, type PartialInfo } from '@/lib/board/partialShip';
 import { withDashboardOnly } from '@/lib/permissions/dashboardOnly';
 import { DataAlertsStrip } from '@/components/platform/dataAlerts/DataAlertsStrip';
 import type { StageSpell } from '@/lib/board/stageSpell';
@@ -93,6 +94,8 @@ const SECTION_DEFS = [
   { key: 'technical',     label: 'Technical / PO + PF',    ...boardTone('technical') },
   { key: 'to_production', label: 'To Production',          ...boardTone('to-production') },
   { key: 'in_production', label: 'Production In Progress', ...boardTone('production') },
+  // Part of a project left before the rest (board_partial_shipments, 181): its own card.
+  { key: 'partial_shipped', label: 'Partial Shipped',      ...boardTone('partial-shipped') },
   { key: 'shipped',       label: 'Shipped',                ...boardTone('shipped') },
   { key: 'ready',         label: 'Ready For Installation', ...boardTone('ready') },
   { key: 'installation',  label: 'Installation',           ...boardTone('installation') },
@@ -313,7 +316,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // PF code / PF sign status. Stages were already worked out from the full data above.
   const noPf = NO_PF_ROLES.has(userRole);
   const cardItems = (items: TrustItem[] | null | undefined): TrustItem[] =>
-    (items ?? []).map(i => (noPf ? { ...i, pfCode: null, pfSignStatus: null } : i));
+    (items ?? []).map(i => (noPf ? { ...i, pfCode: null, pfSignStatus: null, key: undefined } : i));
   const trustByNo = new Map(trustProjects.map(p => [p.projectNo, cardItems(p.items)]));
   // A Trust System card only has a number: its company is that of our project / deal with the
   // same number (project: service_line or code prefix; deal: ClickUp Industry or code prefix).
@@ -350,12 +353,24 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       return (r.data ?? []).filter(i => !i.deleted_at);
     });
   const onSite = typesOnSite(planRows, trustProjects.map(p => p.projectNo));
-  const allTrustCards = trustProjects.flatMap(raw => {
+  // Part of a project shipped before the rest (181): those rows get their own card, put on the
+  // board after the PM stage moves (below) so a move never drops it.
+  const partials = regionCodes.length === 0 ? new Map() : await loadPartialShipments(admin);
+  const partCards: { region: string; stage: 'partial_shipped' | 'ready'; item: BoardCardItem }[] = [];
+  const withRows = <T extends TrustProject>(p: T, rows: TrustItem[]): T =>
+    ({ ...p, items: rows, types: [...new Set(rows.map(i => i.type).filter((t): t is string => !!t))] });
+  const allTrustCards = trustProjects.flatMap(raw0 => {
+    // Every row keyed once, on the full list (the partial shipment remembers rows by key).
+    const raw = { ...raw0, items: withItemKeys(raw0.items) };
     // Types at installation leave this card; when all of them are there, the card goes.
     const site = siteFor(onSite, raw.projectNo);
     const left = itemsLeft(raw.items, site);
     if (site && (site.all || ((raw.items ?? []).length > 0 && left.length === 0))) return [];
-    const p = site ? { ...raw, items: left, types: [...new Set(left.map(i => i.type).filter((t): t is string => !!t))] } : raw;
+    const p0 = site ? withRows(raw, left) : raw;
+    const ship = partials.get(raw.projectNo.toUpperCase());
+    const split = ship ? splitShipped(p0.items ?? [], ship.items) : null;
+    const partial = !!ship && !!split && split.part.length > 0 && split.rest.length > 0;
+    const p = partial ? withRows(p0, split!.rest) : p0;
     const e = classifyTrustProject(p, trustToday);
     const brand = dealNames.forCard(p.projectNo, p.address);
     const item: BoardCardItem = {
@@ -383,6 +398,28 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       closedISO: closedByNo.get(projectNumber(p.projectNo) ?? '') ?? null,
       source: 'Trust System (read live on every page load)',
     };
+    if (partial) {
+      const info: PartialInfo = { role: 'rest', shipmentId: ship.id, shippedOn: ship.shippedOn, arrivedOn: ship.arrivedOn, twinId: ship.id };
+      item.partial = info;
+      // The shipped rows' card: Partial Shipped, then Ready For Installation once they arrived.
+      const part = withRows(p0, split!.part);
+      const stage = ship.arrivedOn ? 'ready' as const : 'partial_shipped' as const;
+      const date = ship.arrivedOn ?? ship.shippedOn;
+      partCards.push({ region: p.bucket, stage, item: {
+        ...item,
+        id: ship.id,
+        category: (part.types ?? []).map(typeLabel).filter(Boolean).join(', ') || null,
+        assign: assignFor('trust', ship.id, stage, `#${p.projectNo}`, p.projectNo),
+        onHold: false, holdReason: null,
+        dateISO: date, dateLabel: fmtDate(date),
+        note: null,
+        statuses: typeStatuses(part),
+        statusChips: typeStatusChips(part),
+        trustItems: cardItems(part.items),
+        source: ship.arrivedOn ? 'Partial shipment — arrived (Dashboard → Partial shipped)' : 'Partial shipment (Dashboard → Partial shipped)',
+        partial: { ...info, role: 'part', twinId: p.id },
+      } });
+    }
     return [{ region: p.bucket, stage: e.stage, item, createdAt: p.createdAt }];
   });
   const trustCards = allTrustCards.filter(c => regionCodes.includes(c.region));
@@ -605,6 +642,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       technical:     trustItems(r.code, 'technical').sort(byDate),
       to_production: trustItems(r.code, 'to_production').sort(byDate),
       in_production: trustItems(r.code, 'in_production').sort(byDate),
+      partial_shipped: [],   // filled after the stage moves (partCards)
       shipped:       trustItems(r.code, 'shipped').sort(byDate),
       ready:         [...readyItems].sort(byDate),
       installation:  installingRows.map(toInstallCard).sort(byDate),
@@ -675,7 +713,19 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       } });
     }
   }
-  const placed = applyStageOverrides(allColumns, overrides, extra);
+  const moved = applyStageOverrides(allColumns, overrides, extra);
+  // The partial shipments' own cards, then each part told where its twin is.
+  const withParts = moved.map(c => ({ ...c, sections: c.sections.map(s => {
+    const add = partCards.filter(pc => pc.region === c.regionCode && pc.stage === s.key).map(pc => pc.item);
+    return add.length ? { ...s, items: [...add, ...s.items] } : s;
+  }) }));
+  const whereIs = new Map<string, { key: string; label: string }>();
+  for (const c of withParts) for (const s of c.sections) for (const i of s.items) if (i.partial) whereIs.set(i.id, { key: s.key, label: s.label });
+  const placed = withParts.map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, items: s.items.map(i => {
+    if (!i.partial) return i;
+    const twin = whereIs.get(i.partial.twinId);
+    return { ...i, partial: { ...i.partial, twinStage: twin?.key, twinStageLabel: twin?.label } };
+  }) })) }));
   // Every card's installation date: the installation plan's planned start for its number (the first
   // row not completed) — the same date T-Lines PM → Installation shows.
   const installDateByNo = new Map<string, string | null>();
@@ -713,16 +763,22 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // Since when the card is in its step now: the start of its latest spell in that step.
   const inStepSince = (k: string, stage: string): string | null =>
     (allSpells[k] ?? []).filter(sp => sp.stage === stage).map(sp => sp.from).sort().at(-1) ?? null;
+  // A shipped part has no history of its own: it left / arrived on the shipment's dates and
+  // started with its project.
+  const sinceOf = (i: BoardCardItem, stage: string) => (i.partial?.role === 'part'
+    ? (stage === 'ready' ? i.partial.arrivedOn : i.partial.shippedOn) ?? null
+    : inStepSince(`${i.kind}:${i.id}`, stage));
+  const historyKey = (i: BoardCardItem) => (i.partial?.role === 'part' ? `${i.kind}:${i.partial.twinId}` : `${i.kind}:${i.id}`);
   const timedColumns = columns.map(c => ({
     ...c,
-    sections: c.sections.map(s => (!PLANNED_STAGES.includes(s.key) ? { ...s, items: s.items.map(i => ({ ...i, stageSince: inStepSince(`${i.kind}:${i.id}`, s.key) })) } : {
+    sections: c.sections.map(s => (!PLANNED_STAGES.includes(s.key) ? { ...s, items: s.items.map(i => ({ ...i, stageSince: sinceOf(i, s.key) })) } : {
       ...s,
       items: s.items.map(i => ({
         ...i,
-        stageSince: inStepSince(`${i.kind}:${i.id}`, s.key),
+        stageSince: sinceOf(i, s.key),
         timeline: cardTimeline({
-          stage: s.key, start: plannedFrom(`${i.kind}:${i.id}`), installDate: i.installDate ?? null,
-          stepSince: inStepSince(`${i.kind}:${i.id}`, s.key),
+          stage: s.key, start: plannedFrom(historyKey(i)), installDate: i.installDate ?? null,
+          stepSince: sinceOf(i, s.key),
           setting: timelineSettings.get(archiveKey(i)) ?? { priority: false, days: {} },
         }, planDay),
       })),
@@ -864,6 +920,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       canSetInstallDate={maySetInstallDate}
       canArchive={pageAllowed(userRole, rolePerms, BOARD_ARCHIVE_KEY)}
       canEditTimeline={pageAllowed(userRole, rolePerms, BOARD_TIMELINE_KEY) || coordinator}
+      canPartialShip={!noPf && pageAllowed(userRole, rolePerms, PARTIAL_SHIP_KEY)}
       // A server element passed as a prop into a client component is checked like a list child in
       // dev (React 19 / Next 16) — the key only silences that false "unique key" warning.
       top={isDashboard

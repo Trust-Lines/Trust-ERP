@@ -82,6 +82,24 @@ function InstallWarning({ t, onApply }: { t: CardTimeline; onApply?: (date: stri
       {ahead.map(s => <li key={s.phase}>{SHORT[s.phase]}: finish by <b>{fmtDate(s.end)}</b> ({s.days} d)</li>)}
     </ul>
   );
+  if (t.behind && t.arrival) {
+    // Shipped: on its way — not late itself, but installation comes before it arrives.
+    const use = async () => { setBusy(true); try { await onApply!(t.arrival!); } finally { setBusy(false); } };
+    return (
+      <div role="alert" className="flex flex-col gap-1.5 rounded-[6px] px-3 py-2 text-[12.5px]" style={RED}>
+        <p className="m-0 font-semibold">Installation date missed: it arrives {fmtDate(t.arrival)}, {t.shortBy} day{t.shortBy === 1 ? '' : 's'} after installation {install}.</p>
+        <p className="m-0">It has shipped, so the shipping step isn’t late — shipping always takes a month. Move the installation date, or tell the client.</p>
+        {onApply && (
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <button type="button" disabled={busy} onClick={() => void use()}
+              className="flex h-7 items-center gap-1 rounded-[6px] border border-current px-2.5 text-[12px] font-semibold enabled:hover:brightness-95 disabled:opacity-50">
+              {busy && <Loader2 size={12} className="animate-spin" aria-hidden />} Move installation to {fmtDate(t.arrival)}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
   if (t.behind && t.mode === 'flow') {
     // Would Priority (squeezing from today) still make the date?
     const prioMakesIt = !cardTimeline({ stage: t.stage, start: t.start, installDate: t.installDate, stepSince: t.stepSince, setting: { ...t.setting, priority: true } }).shortBy;
