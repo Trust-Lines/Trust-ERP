@@ -255,8 +255,10 @@ function Card({ item, section, onOpen }: {
   // Figma card (node 818:12773 / 818:12797): stage tint (grey when On Hold), number badge in the
   // stage tone beside a 16px title, people boxes, 10px address, and a white tile on the right
   // with the date (MAY / 26 / 2026) or "On Hold".
-  const fg = section.accent;
-  const tint = section.bg;
+  // Late (a step past its deadline, or an installation date that can't be made): alarm red.
+  const late = item.timeline?.status === 'late';
+  const fg = late ? 'var(--status-t10-fg)' : section.accent;
+  const tint = late ? 'var(--status-t10-bg)' : section.bg;
   const since = dateParts(item.stageSince ?? null);
   const fit = React.useContext(CardFitContext);
   const { canMove, dragging, setDragging } = React.useContext(MoveContext);
@@ -270,7 +272,8 @@ function Card({ item, section, onOpen }: {
       onDragEnd={movable ? () => setDragging(null) : undefined}
       data-dragging={dragging?.item.id === item.id && dragging.item.kind === item.kind ? '' : undefined}
       className="flex w-full cursor-pointer items-stretch justify-between gap-2 overflow-hidden rounded-[4px] px-1.5 py-2.5 text-left md:h-[var(--board-card-h,284px)] transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring"
-      style={{ background: item.onHold ? 'var(--board-hold-bg)' : tint, color: fg }}
+      style={{ background: item.onHold && !late ? 'var(--board-hold-bg)' : tint, color: fg, boxShadow: late ? 'inset 0 0 0 2px var(--status-t10-fg)' : undefined }}
+      data-late={late ? '' : undefined}
       onClick={() => onOpen(item, section)}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(item, section); } }}
     >
@@ -1189,15 +1192,16 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
     else if (h?.error || h?.skipped) toast.warning(`Not opened in the Trust System: ${h.error ?? h.skipped}`);
     router.refresh();
   }, [router]);
-  const saveInstall = React.useCallback(async (item: BoardCardItem, date: string | null) => {
+  const saveInstall = React.useCallback(async (item: BoardCardItem, date: string | null): Promise<boolean> => {
     const res = await fetch('/api/tlines-dashboard/install-date', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ projectNo: item.projectNo, date, name: item.title, site: item.subtitle, region: item.regionCode }),
     }).catch(() => null);
     const b = res ? await res.json().catch(() => null) : null;
-    if (!res?.ok) { toast.error(b?.error ?? 'Could not save the installation date'); return; }
+    if (!res?.ok) { toast.error(b?.error ?? 'Could not save the installation date'); return false; }
     toast.success(date ? `#${item.projectNo} installation: ${date.slice(5, 7)}/${date.slice(8, 10)}/${date.slice(0, 4)}${b?.created ? ' — added to the installation plan' : ''}` : `#${item.projectNo} installation date cleared`);
     router.refresh();
+    return true;
   }, [router]);
   const moveCtx = React.useMemo(() => ({ canMove: canSetStage, canSetInstall: canSetInstallDate, saveInstall: (i: BoardCardItem, d: string | null) => void saveInstall(i, d), dragging, setDragging, move: (i: BoardCardItem, to: string) => void move(i, to, dragging?.item === i ? dragging.from : undefined) }), [canSetStage, canSetInstallDate, saveInstall, dragging, move]);
   const handleOpen: OpenCard = (item, section, focus) => setOpen({ item, section, focus });
@@ -1257,6 +1261,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
       )}
       {open && <BoardItemView key={open.item.id} item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
         staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage} canEditTimeline={canEditTimeline}
+        onSetInstall={canSetInstallDate && open.item.projectNo ? date => saveInstall(open.item, date) : undefined}
         onArchive={canArchive ? reason => archiveCard(open.item, reason) : undefined} onClose={() => setOpen(null)} />}
       {alertId && /^[0-9a-f-]{36}$/i.test(alertId) && (
         <AlertWalker key={`${alertId}:${alertStart}`} alertId={alertId} startAt={alertStart} findCard={findCard}

@@ -60,7 +60,9 @@ const AFTER_CLOSED_TAB: Record<string, string> = {
 
 interface CardData { project: CardProject | null; deals: CardDeal[]; details: CardDetails | null; allowed: string[]; prospectId?: string | null }
 
-export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, canEditTimeline = false, focus = null, dealFocus = null, onArchive, onClose }: {
+export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, canEditTimeline = false, focus = null, dealFocus = null, onArchive, onSetInstall, onClose }: {
+  /** Change the card's installation date (the deadline's proposal uses it). */
+  onSetInstall?: (date: string) => Promise<boolean>;
   item: BoardCardItem;
   section: BoardSection;
   /** Set the card's company here: 'any' always, 'empty' only while it has none. */
@@ -383,7 +385,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
         </div>
 
         {/* ── Deadlines: the project's step plan and its warning (board_timelines, 176) ─── */}
-        {item.timeline && <div className="shrink-0"><BoardTimelinePanel item={item} canEdit={canEditTimeline} /></div>}
+        {item.timeline && <div className="shrink-0"><BoardTimelinePanel item={item} canEdit={canEditTimeline} onSetInstall={onSetInstall} /></div>}
 
         {/* ── Body: stage tabs on the left, the selected stage's details ─── */}
         <div className="flex min-h-0 flex-1 gap-4">
