@@ -16,6 +16,14 @@ describe('plan from the installation date (every project)', () => {
     const d = Object.fromEntries(fit.plan.map(s => [s.phase, s.days]));
     expect(d.design_proposal + d.msci + d.technical + d.production).toBe(213);
   });
+  it('spreads a far date sensibly: the spare time goes mostly to Finalization', () => {
+    const d = Object.fromEntries(planFromInstall('2026-09-01', '2026-01-01', none).plan.map(s => [s.phase, s.days]));
+    // 213 days: standard 58 + 155 spare (40/30/15/15).
+    expect(d).toMatchObject({ design_proposal: 76, msci: 54, technical: 30 });
+    expect(d.production).toBe(53);
+    expect(d.design_proposal).toBeGreaterThan(d.msci);
+    expect(d.msci).toBeGreaterThan(d.technical);
+  });
   it('squeezes when tight; below the shortest times it says so', () => {
     const fit = planFromInstall('2026-03-15', '2026-01-01', none);   // 43 days before Shipped
     expect(fit).toMatchObject({ tight: true, belowMin: false, fits: true });

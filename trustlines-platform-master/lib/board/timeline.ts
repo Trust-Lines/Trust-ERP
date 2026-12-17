@@ -12,7 +12,8 @@
 //
 // Every project is planned back from its installation date, from the day it entered Finalization:
 // Installation starts on the date, Shipped is the month before, and the steps before Shipped share
-// the time between Finalization and Shipped (in proportion to their standard times).
+// the time between Finalization and Shipped: each its standard time, and when the date is far the
+// spare time goes mostly to Finalization (SPARE_WEIGHT); when tight they are squeezed.
 //
 // When the project falls behind that plan (a step past its date, or a date the steps can't fit):
 //   • Default: the steps slip. What is left is worked out from today at the standard times, and
@@ -41,6 +42,15 @@ export const STANDARD_DAYS: Record<TimelinePhase, number> = {
 /** The shortest a step can normally be done in (about half the standard). Below it = "needs extra hands". */
 export const MIN_DAYS: Record<TimelinePhase, number> = {
   design_proposal: 7, msci: 4, technical: 4, production: 15, shipped: 30, installation: 30,
+};
+
+/**
+ * A far installation date: how the spare time beyond the standard times is spread. Most goes to
+ * Finalization (design proposal, then MSCI — client decisions take the time); PO + PF and
+ * Production get a little, so production still runs close to shipping.
+ */
+export const SPARE_WEIGHT: Partial<Record<TimelinePhase, number>> = {
+  design_proposal: 40, msci: 30, technical: 15, production: 15,
 };
 
 /** Shipping and installation always take a month — nobody changes them. */
@@ -151,11 +161,12 @@ export function shareDays(total: number, phases: TimelinePhase[], setting: Timel
   for (const p of phases) { const c = customDays(setting, p); if (c !== null) { out.set(p, c); left -= c; } }
   const std = flex.reduce((n, p) => n + STANDARD_DAYS[p], 0) || 1;
   const min = flex.reduce((n, p) => n + MIN_DAYS[p], 0) || 1;
+  const spare = flex.reduce((n, p) => n + (SPARE_WEIGHT[p] ?? 0), 0) || 1;
   let given = 0;
   flex.forEach((p, i) => {
     let d: number;
     if (i === flex.length - 1) d = left - given;
-    else if (left >= std) d = Math.round((left * STANDARD_DAYS[p]) / std);              // room to spare: stretched
+    else if (left >= std) d = STANDARD_DAYS[p] + Math.round(((left - std) * (SPARE_WEIGHT[p] ?? 0)) / spare); // room to spare
     else if (left >= min) d = MIN_DAYS[p] + Math.round(((left - min) * (STANDARD_DAYS[p] - MIN_DAYS[p])) / (std - min || 1));
     else d = Math.round((Math.max(0, left) * MIN_DAYS[p]) / min);                          // below the shortest
     d = Math.max(1, d);
