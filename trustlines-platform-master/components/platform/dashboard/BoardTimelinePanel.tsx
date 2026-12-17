@@ -49,11 +49,11 @@ export function BoardTimelinePanel({ item, canEdit, onSetInstall }: {
         )}
         {chip && <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={t.status === 'late' ? RED : t.status === 'soon' ? AMBER : GREY}>{chip}</span>}
         <span className="text-[12px] text-ui-text-secondary">
-          {!t.plan
-            ? 'Priority project with no installation date — set it on the card to plan the steps'
+          {!t.installDate
+            ? 'No installation date yet — standard times from Finalization'
             : setting.priority
-              ? `Priority: locked to installation ${fmtDate(t.installDate!)}`
-              : 'Standard times from Finalization'}
+              ? `Priority: installation ${fmtDate(t.installDate)} is fixed — the steps are squeezed to make it`
+              : `Planned back from installation ${fmtDate(t.installDate)}`}
         </span>
         {canEdit && (
           <button type="button" onClick={() => setEditing(true)}
@@ -72,40 +72,62 @@ export function BoardTimelinePanel({ item, canEdit, onSetInstall }: {
   );
 }
 
-/** The installation date can't be made → the proposal; the flow runs past it → a note. */
+/** What the plan means right now: behind (slipped / catch-up plan), squeezed, or no date. */
 function InstallWarning({ t, onApply }: { t: CardTimeline; onApply?: (date: string) => Promise<void> }) {
-  const [busy, setBusy] = React.useState<string | null>(null);
-  if (t.impossible) {
-    const { fastest, standard } = t.impossible;
-    const use = async (d: string) => { setBusy(d); try { await onApply!(d); } finally { setBusy(null); } };
-    const btn = (d: string, label: string) => (
-      <button type="button" disabled={!!busy} onClick={() => void use(d)}
-        className="flex h-7 items-center gap-1 rounded-[6px] border border-current px-2.5 text-[12px] font-semibold enabled:hover:brightness-95 disabled:opacity-50">
-        {busy === d && <Loader2 size={12} className="animate-spin" aria-hidden />} {label}
-      </button>
-    );
+  const [busy, setBusy] = React.useState(false);
+  const install = t.installDate ? fmtDate(t.installDate) : null;
+  const ahead = (t.plan ?? []).filter(s => !FIXED_PHASES.includes(s.phase) && s.end >= utcToday());
+  const finishBy = ahead.length > 0 && (
+    <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-0.5 p-0">
+      {ahead.map(s => <li key={s.phase}>{SHORT[s.phase]}: finish by <b>{fmtDate(s.end)}</b> ({s.days} d)</li>)}
+    </ul>
+  );
+  if (t.behind && t.mode === 'flow') {
+    // Would Priority (squeezing from today) still make the date?
+    const prioMakesIt = !cardTimeline({ stage: t.stage, start: t.start, installDate: t.installDate, stepSince: t.stepSince, setting: { ...t.setting, priority: true } }).shortBy;
+    const use = async () => { setBusy(true); try { await onApply!(t.projection!); } finally { setBusy(false); } };
     return (
       <div role="alert" className="flex flex-col gap-1.5 rounded-[6px] px-3 py-2 text-[12.5px]" style={RED}>
-        <p className="m-0 font-semibold">The installation date {fmtDate(t.installDate!)} can’t be made — this project is late.</p>
-        <p className="m-0">
-          Shipping and installation always take a month, and the steps before them can’t be squeezed further.
-          Earliest installation it can make: <b>{fmtDate(fastest)}</b> with the shortest step times, <b>{fmtDate(standard)}</b> with the standard times.
-        </p>
-        {onApply ? (
-          <div className="flex flex-wrap gap-2 pt-0.5">
-            {btn(fastest, `Move installation to ${fmtDate(fastest)}`)}
-            {standard !== fastest && btn(standard, `Move to ${fmtDate(standard)} (standard)`)}
-          </div>
-        ) : <p className="m-0 text-[11.5px]">Ask someone who can set installation dates to move it.</p>}
+        <p className="m-0 font-semibold">Behind the plan to installation {install} — this project is late.</p>
+        {t.projection ? (
+          <>
+            <p className="m-0">At the standard times from today the steps slip and installation moves to <b>{fmtDate(t.projection)}</b>:</p>
+            {finishBy}
+            {onApply ? (
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <button type="button" disabled={busy} onClick={() => void use()}
+                  className="flex h-7 items-center gap-1 rounded-[6px] border border-current px-2.5 text-[12px] font-semibold enabled:hover:brightness-95 disabled:opacity-50">
+                  {busy && <Loader2 size={12} className="animate-spin" aria-hidden />} Move installation to {fmtDate(t.projection)}
+                </button>
+                {prioMakesIt && <span className="text-[11.5px]">Or make it Priority to keep {install} with squeezed steps.</span>}
+              </div>
+            ) : <p className="m-0 text-[11.5px]">Ask someone who can set installation dates to move it{prioMakesIt ? `, or make it Priority to keep ${install}` : ''}.</p>}
+          </>
+        ) : <p className="m-0">The current step is past its date.</p>}
       </div>
     );
   }
-  if (t.flowAfterInstall) {
+  if (t.behind) {
     return (
-      <p className="m-0 rounded-[6px] px-3 py-1.5 text-[12px]" style={AMBER}>
-        With the standard times this project reaches installation on {fmtDate(t.flowAfterInstall)}, after the card’s date {fmtDate(t.installDate!)}.
-        Make it Priority to plan every step to that date.
-      </p>
+      <div role="alert" className="flex flex-col gap-1.5 rounded-[6px] px-3 py-2 text-[12.5px]" style={RED}>
+        <p className="m-0 font-semibold">Priority — behind the plan. Installation stays {install}: catch-up plan from today.</p>
+        {finishBy}
+        {t.shortBy
+          ? <p className="m-0 font-semibold">Even at a day per step, shipping (always a month) ends {t.shortBy} day{t.shortBy === 1 ? '' : 's'} after {install}. The date can’t be kept as things stand: change it on the card or turn Priority off.</p>
+          : t.belowMin && <p className="m-0">Below the shortest times — it needs extra hands or overtime to make it.</p>}
+      </div>
+    );
+  }
+  if (t.status === 'no_date') {
+    return <p className="m-0 rounded-[6px] px-3 py-1.5 text-[12px]" style={GREY}>No installation date: the standard times are shown. Set the date on the card — every step is planned back from it.</p>;
+  }
+  if (t.mode === 'priority' && (t.tight || t.belowMin)) {
+    return (
+      <div className="flex flex-col gap-1 rounded-[6px] px-3 py-2 text-[12.5px]" style={AMBER}>
+        <p className="m-0 font-semibold">Squeezed to make installation {install}:</p>
+        {finishBy}
+        {t.belowMin && <p className="m-0">Below the shortest times — it needs extra hands or overtime.</p>}
+      </div>
     );
   }
   return null;
@@ -215,8 +237,8 @@ function SetDeadline({ item, base, saved, onApply, onClose, onSaved }: {
     <Modal open onOpenChange={o => { if (!o) onClose(); }}>
       <ModalContent size="xl" layerClassName="z-[10002]" title={`Set deadline — ${item.projectNo ? `#${item.projectNo} ` : ''}${item.title}`}
         description={setting.priority
-          ? 'Priority: locked to the installation date. Shipped and Installation keep their month; the steps before share the time left (never below their shortest). Every step that runs over is late. Leave a step empty to let the system work it out.'
-          : 'Let it flow: the standard times, one after another from the day the project entered Finalization.'}
+          ? 'Priority: the installation date never moves. Shipped and Installation keep their month; the steps before share the time from Finalization, and when a step runs late the rest is squeezed from today. Leave a step empty to let the system work it out.'
+          : 'Planned back from the installation date, from the day the project entered Finalization. Shipped and Installation keep their month. When a step runs late the steps slip and the system proposes the new installation date.'}
         footer={(
           <div className="flex w-full items-center justify-end gap-2">
             {Object.keys(setting.days).length > 0 && (
@@ -235,10 +257,8 @@ function SetDeadline({ item, base, saved, onApply, onClose, onSaved }: {
             <Switch checked={setting.priority} onCheckedChange={v => setSetting(s => ({ ...s, priority: !!v }))} aria-label="Priority project" />
           </label>
           <InstallWarning t={t} onApply={onApply} />
-          {t.plan ? <DeadlineLine t={t} /> : (
-            <p className="m-0 text-[13px] text-ui-text-secondary">A Priority project is planned back from its installation date: set the date on the card first.</p>
-          )}
-          {t.tight && !t.impossible && <p className="m-0 text-[12px]" style={{ color: 'var(--status-t7-fg)' }}>Less time than the standard steps need — the steps before Shipped are shortened (never below their shortest times).</p>}
+          {t.plan && <DeadlineLine t={t} />}
+          {t.tight && !t.behind && t.mode === 'flow' && <p className="m-0 text-[12px]" style={{ color: 'var(--status-t7-fg)' }}>Less time than the standard steps need — the steps before Shipped are shortened.</p>}
           <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 gap-y-2 text-[13px]">
             <span className="text-[12px] font-medium text-ui-text-secondary">Step</span>
             <span className="text-[12px] font-medium text-ui-text-secondary">Days</span>
