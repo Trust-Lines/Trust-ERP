@@ -709,6 +709,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         stageSince: inStepSince(`${i.kind}:${i.id}`, s.key),
         timeline: cardTimeline({
           stage: s.key, start: plannedFrom(`${i.kind}:${i.id}`), installDate: i.installDate ?? null,
+          stepSince: inStepSince(`${i.kind}:${i.id}`, s.key),
           setting: timelineSettings.get(archiveKey(i)) ?? { priority: false, days: {} },
         }, planDay),
       })),

@@ -7,8 +7,8 @@ import { CalendarClock, CircleCheck, Flag, Loader2 } from 'lucide-react';
 import { Modal, ModalContent } from '@/components/ui/modal';
 import { Switch } from '@/components/ui/switch';
 import {
-  MAX_DAYS, PHASE_LABEL, STAGE_PHASE, STANDARD_DAYS, cardTimeline, daysBetween, timelineChip, utcToday,
-  type CardTimeline, type TimelinePhase, type TimelineSetting,
+  FIXED_PHASES, MAX_DAYS, MIN_DAYS, PHASE_LABEL, STAGE_PHASE, STANDARD_DAYS, cardTimeline, daysBetween, timelineChip, utcToday,
+  type CardTimeline, type CardTimelineInput, type TimelinePhase, type TimelineSetting,
 } from '@/lib/board/timeline';
 import { isoDateToUS as fmtDate } from '@/lib/formatters';
 import type { BoardCardItem } from './BranchBoard';
@@ -17,6 +17,7 @@ import type { BoardCardItem } from './BranchBoard';
 // name above and its end date under, done steps filled, the current one marked with "today".
 // Everyone sees the strip. People with "Set project deadlines" (GM, or the Coordinator) get a
 // "Set deadline" button: a window to make the project Priority or give steps their own days.
+// When the installation date can't be made, a red box proposes the earliest date that can.
 
 const SHORT: Record<TimelinePhase, string> = {
   design_proposal: 'Design proposal', msci: 'MSCI', technical: 'PO + PF',
@@ -26,12 +27,17 @@ const RED = { background: 'var(--status-t10-bg)', color: 'var(--status-t10-fg)' 
 const AMBER = { background: 'var(--status-t7-bg)', color: 'var(--status-t7-fg)' };
 const GREY = { background: 'var(--ui-hover-bg)', color: 'var(--ui-text-secondary)' };
 
-export function BoardTimelinePanel({ item, canEdit }: { item: BoardCardItem; canEdit: boolean }) {
-  const base = item.timeline;
-  const [setting, setSetting] = React.useState<TimelineSetting>(() => base?.setting ?? { priority: false, days: {} });
+export function BoardTimelinePanel({ item, canEdit, onSetInstall }: {
+  item: BoardCardItem; canEdit: boolean; onSetInstall?: (date: string) => Promise<boolean>;
+}) {
+  const given = item.timeline;
+  const [setting, setSetting] = React.useState<TimelineSetting>(() => given?.setting ?? { priority: false, days: {} });
+  const [installDate, setInstallDate] = React.useState<string | null>(given?.installDate ?? null);
   const [editing, setEditing] = React.useState(false);
-  if (!base) return null;
+  if (!given) return null;
+  const base = { ...given, installDate };
   const t = cardTimeline({ ...base, setting });
+  const apply = onSetInstall ? async (d: string) => { if (await onSetInstall(d)) setInstallDate(d); } : undefined;
   const chip = timelineChip(t);
 
   return (
@@ -43,9 +49,11 @@ export function BoardTimelinePanel({ item, canEdit }: { item: BoardCardItem; can
         )}
         {chip && <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={t.status === 'late' ? RED : t.status === 'soon' ? AMBER : GREY}>{chip}</span>}
         <span className="text-[12px] text-ui-text-secondary">
-          {t.plan
-            ? (setting.priority ? 'Standard times from Finalization' : `Planned back from installation ${fmtDate(t.installDate!)}`)
-            : 'No installation date yet — set it on the card to plan the steps'}
+          {!t.plan
+            ? 'Priority project with no installation date — set it on the card to plan the steps'
+            : setting.priority
+              ? `Priority: locked to installation ${fmtDate(t.installDate!)}`
+              : 'Standard times from Finalization'}
         </span>
         {canEdit && (
           <button type="button" onClick={() => setEditing(true)}
@@ -54,13 +62,53 @@ export function BoardTimelinePanel({ item, canEdit }: { item: BoardCardItem; can
           </button>
         )}
       </div>
+      <InstallWarning t={t} onApply={apply} />
       {t.plan && <DeadlineLine t={t} />}
       {editing && (
-        <SetDeadline item={item} base={base} saved={setting} onClose={() => setEditing(false)}
+        <SetDeadline item={item} base={base} saved={setting} onApply={apply} onClose={() => setEditing(false)}
           onSaved={s => { setSetting(s); setEditing(false); }} />
       )}
     </section>
   );
+}
+
+/** The installation date can't be made → the proposal; the flow runs past it → a note. */
+function InstallWarning({ t, onApply }: { t: CardTimeline; onApply?: (date: string) => Promise<void> }) {
+  const [busy, setBusy] = React.useState<string | null>(null);
+  if (t.impossible) {
+    const { fastest, standard } = t.impossible;
+    const use = async (d: string) => { setBusy(d); try { await onApply!(d); } finally { setBusy(null); } };
+    const btn = (d: string, label: string) => (
+      <button type="button" disabled={!!busy} onClick={() => void use(d)}
+        className="flex h-7 items-center gap-1 rounded-[6px] border border-current px-2.5 text-[12px] font-semibold enabled:hover:brightness-95 disabled:opacity-50">
+        {busy === d && <Loader2 size={12} className="animate-spin" aria-hidden />} {label}
+      </button>
+    );
+    return (
+      <div role="alert" className="flex flex-col gap-1.5 rounded-[6px] px-3 py-2 text-[12.5px]" style={RED}>
+        <p className="m-0 font-semibold">The installation date {fmtDate(t.installDate!)} can’t be made — this project is late.</p>
+        <p className="m-0">
+          Shipping and installation always take a month, and the steps before them can’t be squeezed further.
+          Earliest installation it can make: <b>{fmtDate(fastest)}</b> with the shortest step times, <b>{fmtDate(standard)}</b> with the standard times.
+        </p>
+        {onApply ? (
+          <div className="flex flex-wrap gap-2 pt-0.5">
+            {btn(fastest, `Move installation to ${fmtDate(fastest)}`)}
+            {standard !== fastest && btn(standard, `Move to ${fmtDate(standard)} (standard)`)}
+          </div>
+        ) : <p className="m-0 text-[11.5px]">Ask someone who can set installation dates to move it.</p>}
+      </div>
+    );
+  }
+  if (t.flowAfterInstall) {
+    return (
+      <p className="m-0 rounded-[6px] px-3 py-1.5 text-[12px]" style={AMBER}>
+        With the standard times this project reaches installation on {fmtDate(t.flowAfterInstall)}, after the card’s date {fmtDate(t.installDate!)}.
+        Make it Priority to plan every step to that date.
+      </p>
+    );
+  }
+  return null;
 }
 
 /** The line: a piece per step, as long as its days. Done steps green; in the current one the
@@ -132,8 +180,9 @@ function DeadlineLine({ t }: { t: CardTimeline }) {
 }
 
 /** "Set deadline": Priority on / off and each step's own days. */
-function SetDeadline({ item, base, saved, onClose, onSaved }: {
-  item: BoardCardItem; base: CardTimeline; saved: TimelineSetting; onClose: () => void; onSaved: (s: TimelineSetting) => void;
+function SetDeadline({ item, base, saved, onApply, onClose, onSaved }: {
+  item: BoardCardItem; base: CardTimelineInput; saved: TimelineSetting; onApply?: (date: string) => Promise<void>;
+  onClose: () => void; onSaved: (s: TimelineSetting) => void;
 }) {
   const router = useRouter();
   const [setting, setSetting] = React.useState<TimelineSetting>(saved);
@@ -144,7 +193,7 @@ function SetDeadline({ item, base, saved, onClose, onSaved }: {
     const days = { ...s.days };
     const n = Number(raw);
     if (raw.trim() === '' || !Number.isInteger(n) || n < 1) delete days[phase];
-    else days[phase] = Math.min(n, MAX_DAYS);
+    else days[phase] = Math.min(Math.max(n, MIN_DAYS[phase]), MAX_DAYS);
     return { ...s, days };
   });
 
@@ -166,8 +215,8 @@ function SetDeadline({ item, base, saved, onClose, onSaved }: {
     <Modal open onOpenChange={o => { if (!o) onClose(); }}>
       <ModalContent size="xl" layerClassName="z-[10002]" title={`Set deadline — ${item.projectNo ? `#${item.projectNo} ` : ''}${item.title}`}
         description={setting.priority
-          ? 'Priority: the standard times, from the day the project entered Finalization.'
-          : 'Planned back from the installation date: Installation and Shipped get their month, the earlier steps share the time left. Leave a step empty to let the system work it out.'}
+          ? 'Priority: locked to the installation date. Shipped and Installation keep their month; the steps before share the time left (never below their shortest). Every step that runs over is late. Leave a step empty to let the system work it out.'
+          : 'Let it flow: the standard times, one after another from the day the project entered Finalization.'}
         footer={(
           <div className="flex w-full items-center justify-end gap-2">
             {Object.keys(setting.days).length > 0 && (
@@ -185,10 +234,11 @@ function SetDeadline({ item, base, saved, onClose, onSaved }: {
             <span className="flex items-center gap-2"><Flag size={16} aria-hidden /> Priority project</span>
             <Switch checked={setting.priority} onCheckedChange={v => setSetting(s => ({ ...s, priority: !!v }))} aria-label="Priority project" />
           </label>
+          <InstallWarning t={t} onApply={onApply} />
           {t.plan ? <DeadlineLine t={t} /> : (
-            <p className="m-0 text-[13px] text-ui-text-secondary">No installation date yet: set it on the card, or make the project Priority.</p>
+            <p className="m-0 text-[13px] text-ui-text-secondary">A Priority project is planned back from its installation date: set the date on the card first.</p>
           )}
-          {t.tight && !setting.priority && <p className="m-0 text-[12px]" style={{ color: 'var(--status-t7-fg)' }}>There is less time than the standard steps need — the steps are shortened.</p>}
+          {t.tight && !t.impossible && <p className="m-0 text-[12px]" style={{ color: 'var(--status-t7-fg)' }}>Less time than the standard steps need — the steps before Shipped are shortened (never below their shortest times).</p>}
           <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 gap-y-2 text-[13px]">
             <span className="text-[12px] font-medium text-ui-text-secondary">Step</span>
             <span className="text-[12px] font-medium text-ui-text-secondary">Days</span>
@@ -196,10 +246,14 @@ function SetDeadline({ item, base, saved, onClose, onSaved }: {
             {(t.plan ?? []).map(step => (
               <React.Fragment key={step.phase}>
                 <span className="text-ui-body">{PHASE_LABEL[step.phase]}</span>
-                <input type="number" min={1} max={MAX_DAYS} inputMode="numeric" aria-label={`${PHASE_LABEL[step.phase]} days`}
-                  value={setting.days[step.phase] ?? ''} placeholder={String(step.days)} onChange={e => setDays(step.phase, e.target.value)}
-                  title={`Standard: ${STANDARD_DAYS[step.phase]} days`}
-                  className="h-8 w-20 rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2 text-[13px]" />
+                {FIXED_PHASES.includes(step.phase) ? (
+                  <span className="flex h-8 w-20 items-center px-2 text-[13px] text-ui-text-secondary" title="Always a month — can’t be shortened">{step.days} · fixed</span>
+                ) : (
+                  <input type="number" min={MIN_DAYS[step.phase]} max={MAX_DAYS} inputMode="numeric" aria-label={`${PHASE_LABEL[step.phase]} days`}
+                    value={setting.days[step.phase] ?? ''} placeholder={String(step.days)} onChange={e => setDays(step.phase, e.target.value)}
+                    title={`Standard: ${STANDARD_DAYS[step.phase]} days · shortest: ${MIN_DAYS[step.phase]}`}
+                    className="h-8 w-20 rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2 text-[13px]" />
+                )}
                 <span className="text-ui-text-secondary">{fmtDate(step.end)}</span>
               </React.Fragment>
             ))}
