@@ -21,12 +21,12 @@ const TONE = {
 export function DeadlineChips({ timeline }: { timeline?: CardTimeline | null }) {
   if (!timeline) return null;
   const words = timelineChip(timeline);
-  const tone = timeline.status === 'late' || timeline.status === 'soon' || timeline.status === 'no_date' ? TONE[timeline.status] : null;
+  const tone = timeline.status === 'late' || timeline.status === 'soon' || timeline.status === 'no_date' ? TONE[timeline.status] : TONE.no_date;
   if (!timeline.setting.priority && !words) return null;
   return (
     <span className="flex shrink-0 gap-1 whitespace-nowrap">
       {timeline.setting.priority && (
-        <span className="inline-flex h-4 items-center gap-0.5 rounded-full border border-current px-1.5 text-[10px] font-semibold leading-none" title="Priority: locked to the installation date — every step must keep its date">
+        <span className="inline-flex h-4 items-center gap-0.5 rounded-full border border-current px-1.5 text-[10px] font-semibold leading-none" title="Priority: the installation date never moves — the steps are squeezed to make it">
           <Flag size={9} aria-hidden /> Priority
         </span>
       )}
@@ -40,12 +40,15 @@ export function DeadlineChips({ timeline }: { timeline?: CardTimeline | null }) 
 }
 
 function deadlineHint(t: CardTimeline): string {
-  if (t.status === 'no_date') return 'Priority project with no installation date: set it on the card so the steps can be planned back from it.';
-  if (t.impossible) return `The installation date ${fmtDate(t.installDate!)} can't be made, even with the shortest step times. Earliest: ${fmtDate(t.impossible.fastest)} (standard times: ${fmtDate(t.impossible.standard)}).`;
+  if (t.status === 'no_date') return 'No installation date: set it on the card so the steps can be planned back from it.';
+  if (t.behind && t.mode === 'flow') return `Behind the plan to installation ${fmtDate(t.installDate!)}.${t.projection ? ` At the standard times installation moves to ${fmtDate(t.projection)}.` : ''}`;
+  if (t.behind) return t.shortBy
+    ? `Priority: installation ${fmtDate(t.installDate!)} is missed by ${t.shortBy} days even at a day per step.`
+    : `Priority: behind — catch-up plan to keep installation ${fmtDate(t.installDate!)}; current step due ${t.due ? fmtDate(t.due) : ''}.`;
   const phase = STAGE_PHASE[t.stage];
   const step = phase ? PHASE_LABEL[phase] : '';
   const next = t.status === 'late' ? 'It should be in the next step by now.' : 'It should move to the next step by then.';
-  return `${step} due ${t.due ? fmtDate(t.due) : ''} (${t.mode === 'priority' ? 'Priority: locked to the installation date' : 'standard times from Finalization'}). ${next}`;
+  return `${step} due ${t.due ? fmtDate(t.due) : ''} (${t.mode === 'priority' ? 'Priority: installation date fixed' : 'planned back from the installation date'}). ${next}`;
 }
 
 interface Found { item: BoardCardItem; section: BoardSection; t: CardTimeline }

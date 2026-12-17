@@ -8,18 +8,19 @@
 //   Shipped                 = 1 month   (Ready For Installation has no time of its own)
 //   Installation            = 1 month   → about 4 months in all.
 // Shipped and Installation always take a month: shipping can't be made shorter. Only the steps
-// before Shipped can be squeezed or given their own days.
+// before Shipped are shared out, squeezed, or given their own days.
 //
-// Two ways to lay them out:
-//   • Default ("let it flow"): the standard times one after another from the day the project
-//     entered Finalization. The card's installation date doesn't move the plan; when the flow
-//     reaches installation after it, the card says so.
-//   • Priority (switched on per project): locked to the installation date — it must not slip.
-//     Installation starts on the date, Shipped is the month before, and the steps before Shipped
-//     share the time between Finalization and Shipped (never below their shortest times). Every
-//     step that runs over its share is late.
-// When the installation date can't be made even with the shortest times, nothing is squeezed to
-// zero days: the card turns red and the system proposes the earliest date it can make.
+// Every project is planned back from its installation date, from the day it entered Finalization:
+// Installation starts on the date, Shipped is the month before, and the steps before Shipped share
+// the time between Finalization and Shipped (in proportion to their standard times).
+//
+// When the project falls behind that plan (a step past its date, or a date the steps can't fit):
+//   • Default: the steps slip. What is left is worked out from today at the standard times, and
+//     the card says when installation will really be — the proposed new installation date.
+//   • Priority: the installation date never moves. What is left is squeezed into the time from
+//     today to Shipped, so every step gets the date it must be finished by. If even a day per step
+//     can't make it, the card says by how many days.
+// Either way a late card is red.
 
 export const TIMELINE_PHASES = ['design_proposal', 'msci', 'technical', 'production', 'shipped', 'installation'] as const;
 export type TimelinePhase = (typeof TIMELINE_PHASES)[number];
@@ -37,7 +38,7 @@ export const STANDARD_DAYS: Record<TimelinePhase, number> = {
   design_proposal: 14, msci: 7, technical: 7, production: 30, shipped: 30, installation: 30,
 };
 
-/** The shortest a step can be squeezed to for a Priority date (about half the standard). */
+/** The shortest a step can normally be done in (about half the standard). Below it = "needs extra hands". */
 export const MIN_DAYS: Record<TimelinePhase, number> = {
   design_proposal: 7, msci: 4, technical: 4, production: 15, shipped: 30, installation: 30,
 };
@@ -45,7 +46,7 @@ export const MIN_DAYS: Record<TimelinePhase, number> = {
 /** Shipping and installation always take a month — nobody changes them. */
 export const FIXED_PHASES: readonly TimelinePhase[] = ['shipped', 'installation'];
 
-/** Before Shipped: shared out in the Priority plan. */
+/** Before Shipped: the steps that share the time. */
 const BEFORE_SHIPPED: TimelinePhase[] = ['design_proposal', 'msci', 'technical', 'production'];
 
 /** The board step a card is in → the plan step whose end is its deadline (null = no deadline). */
@@ -67,14 +68,6 @@ export interface TimelineSetting { priority: boolean; days: Partial<Record<Timel
 export interface PlanStep { phase: TimelinePhase; start: string; end: string; days: number; custom: boolean }
 export type TimelineStatus = 'late' | 'soon' | 'ok' | 'no_date' | 'none';
 
-/** The installation date can't be made: the dates the system proposes instead. */
-export interface InstallProposal {
-  /** The earliest it can make, with the shortest step times. */
-  fastest: string;
-  /** With the standard step times. */
-  standard: string;
-}
-
 /** What the board sends with a card: enough to work the plan out again in the browser. */
 export interface CardTimelineInput {
   stage: string;
@@ -87,17 +80,22 @@ export interface CardTimelineInput {
 }
 export interface CardTimeline extends CardTimelineInput {
   mode: 'priority' | 'flow';
+  /** The plan shown: from the installation date, or — when behind — the slipped / catch-up plan. */
   plan: PlanStep[] | null;
-  /** The current step's deadline. */
+  /** The current step's deadline (in the plan shown). */
   due: string | null;
   daysLeft: number | null;
   status: TimelineStatus;
-  /** Priority plan: less time before Shipped than the standard times need (steps shortened). */
+  /** Behind the plan from the installation date (the card is red). */
+  behind: boolean;
+  /** Steps squeezed below their standard times. */
   tight: boolean;
-  /** The card's installation date can't be made (the card is red), and the dates proposed instead. */
-  impossible: InstallProposal | null;
-  /** Default plan: the standard flow reaches installation after the card's date (Priority can still make it). */
-  flowAfterInstall: string | null;
+  /** Steps squeezed below their shortest times (needs extra hands / overtime). */
+  belowMin: boolean;
+  /** Default, behind: when installation will really be at the standard times (the proposed new date). */
+  projection: string | null;
+  /** Priority, behind: days the installation date is missed by even at one day per step. */
+  shortBy: number | null;
 }
 
 const DAY = 86_400_000;
@@ -106,6 +104,7 @@ export const addDays = (d: string, n: number) => new Date(toMs(d) + n * DAY).toI
 export const daysBetween = (a: string, b: string) => Math.round((toMs(b) - toMs(a)) / DAY);
 export const utcToday = () => new Date().toISOString().slice(0, 10);
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const later = (a: string, b: string) => (a > b ? a : b);
 
 /** A PM's own days for a step, when valid (never for Shipped / Installation). */
 export function customDays(setting: TimelineSetting | null | undefined, phase: TimelinePhase): number | null {
@@ -126,7 +125,9 @@ export function cleanDays(raw: unknown): Partial<Record<TimelinePhase, number>> 
   return out;
 }
 
-/** Default: standard (or the PM's) times one after another from the Finalization day. */
+const stdOf = (setting: TimelineSetting, p: TimelinePhase) => customDays(setting, p) ?? STANDARD_DAYS[p];
+
+/** No installation date: the standard (or the PM's) times one after another from the Finalization day. */
 export function planForward(start: string, setting: TimelineSetting): PlanStep[] {
   let at = start;
   return TIMELINE_PHASES.map(phase => {
@@ -139,119 +140,181 @@ export function planForward(start: string, setting: TimelineSetting): PlanStep[]
 }
 
 /**
- * Priority: back from the installation date. Installation and Shipped get their month; the steps
- * before Shipped share the time left, each at least its shortest time. Null when even the
- * shortest times don't fit.
+ * Share `total` days among `phases`: a PM's own days stay; the others get their standard share
+ * (stretched or squeezed). Squeezed below the shortest times they shrink in proportion, never under
+ * a day — so the sum can be more than `total` when even that doesn't fit.
  */
-export function planFromInstall(installDate: string, start: string, setting: TimelineSetting): { plan: PlanStep[]; tight: boolean } | null {
-  const shipDays = STANDARD_DAYS.shipped;
-  const instDays = STANDARD_DAYS.installation;
-  const shippedStart = addDays(installDate, -shipDays);
-  const window = daysBetween(start, shippedStart);
-
-  const flex = BEFORE_SHIPPED.filter(p => customDays(setting, p) === null);
-  const fixedSum = BEFORE_SHIPPED.reduce((n, p) => n + (customDays(setting, p) ?? 0), 0);
-  const minSum = flex.reduce((n, p) => n + MIN_DAYS[p], 0);
-  const left = window - fixedSum;
-  if (left < minSum) return null;
-
-  // Each flexible step gets its shortest time plus a part of the rest, in proportion to how much
-  // longer its standard time is; the last takes the rounding rest so the steps meet Shipped.
-  const extra = left - minSum;
-  const weight = flex.reduce((n, p) => n + (STANDARD_DAYS[p] - MIN_DAYS[p]), 0) || 1;
-  const share = new Map<TimelinePhase, number>();
+export function shareDays(total: number, phases: TimelinePhase[], setting: TimelineSetting): Map<TimelinePhase, number> {
+  const out = new Map<TimelinePhase, number>();
+  const flex = phases.filter(p => customDays(setting, p) === null);
+  let left = total;
+  for (const p of phases) { const c = customDays(setting, p); if (c !== null) { out.set(p, c); left -= c; } }
+  const std = flex.reduce((n, p) => n + STANDARD_DAYS[p], 0) || 1;
+  const min = flex.reduce((n, p) => n + MIN_DAYS[p], 0) || 1;
   let given = 0;
   flex.forEach((p, i) => {
-    const d = i === flex.length - 1
-      ? left - given
-      : MIN_DAYS[p] + Math.round((extra * (STANDARD_DAYS[p] - MIN_DAYS[p])) / weight);
-    share.set(p, d);
+    let d: number;
+    if (i === flex.length - 1) d = left - given;
+    else if (left >= std) d = Math.round((left * STANDARD_DAYS[p]) / std);              // room to spare: stretched
+    else if (left >= min) d = MIN_DAYS[p] + Math.round(((left - min) * (STANDARD_DAYS[p] - MIN_DAYS[p])) / (std - min || 1));
+    else d = Math.round((Math.max(0, left) * MIN_DAYS[p]) / min);                          // below the shortest
+    d = Math.max(1, d);
+    out.set(p, d);
     given += d;
   });
-
-  // Laid out backwards from the start of Shipped.
-  const before: PlanStep[] = [];
-  let end = shippedStart;
-  for (const p of [...BEFORE_SHIPPED].reverse()) {
-    const custom = customDays(setting, p);
-    const days = custom ?? share.get(p) ?? 0;
-    before.unshift({ phase: p, start: addDays(end, -days), end, days, custom: custom !== null });
-    end = addDays(end, -days);
-  }
-  const plan: PlanStep[] = [
-    ...before,
-    { phase: 'shipped', start: shippedStart, end: installDate, days: shipDays, custom: false },
-    { phase: 'installation', start: installDate, end: addDays(installDate, instDays), days: instDays, custom: false },
-  ];
-  const stdBefore = BEFORE_SHIPPED.reduce((n, p) => n + (customDays(setting, p) ?? STANDARD_DAYS[p]), 0);
-  return { plan, tight: window < stdBefore };
+  return out;
 }
 
-/**
- * The earliest installation date that can still be made: what is left of the step the card is in
- * now plus the steps after it (shortest or standard times), and never earlier than the whole
- * chain from the Finalization day allows.
- */
-export function earliestInstall(input: CardTimelineInput, today: string, times: 'min' | 'standard'): string {
-  const { stage, setting } = input;
-  const start = isDay(input.start) ? input.start : today;
-  const days = (p: TimelinePhase) => customDays(setting, p) ?? (times === 'min' ? MIN_DAYS[p] : STANDARD_DAYS[p]);
-  const phase = STAGE_PHASE[stage];
-  const beforeInstall = TIMELINE_PHASES.filter(p => p !== 'installation');
-  let rest = 0;
-  if (phase && phase !== 'installation') {
-    const idx = beforeInstall.indexOf(phase);
-    const used = isDay(input.stepSince) ? Math.max(0, daysBetween(input.stepSince, today)) : 0;
-    rest = Math.max(0, days(phase) - used) + beforeInstall.slice(idx + 1).reduce((n, p) => n + days(p), 0);
+/** The steps before Shipped laid back from `end` with the given days. */
+function layBack(phases: TimelinePhase[], days: Map<TimelinePhase, number>, end: string, setting: TimelineSetting): PlanStep[] {
+  const out: PlanStep[] = [];
+  let at = end;
+  for (const p of [...phases].reverse()) {
+    const d = days.get(p)!;
+    out.unshift({ phase: p, start: addDays(at, -d), end: at, days: d, custom: customDays(setting, p) !== null });
+    at = addDays(at, -d);
   }
-  const fromToday = addDays(today, rest);
-  const fromStart = addDays(start, beforeInstall.reduce((n, p) => n + days(p), 0));
-  return fromToday > fromStart ? fromToday : fromStart;
+  return out;
+}
+
+const shippedAndInstall = (shippedStart: string): PlanStep[] => {
+  const install = addDays(shippedStart, STANDARD_DAYS.shipped);
+  return [
+    { phase: 'shipped', start: shippedStart, end: install, days: STANDARD_DAYS.shipped, custom: false },
+    { phase: 'installation', start: install, end: addDays(install, STANDARD_DAYS.installation), days: STANDARD_DAYS.installation, custom: false },
+  ];
+};
+
+/** The plan from the installation date: the steps before Shipped share Finalization → Shipped. */
+export function planFromInstall(installDate: string, start: string, setting: TimelineSetting): { plan: PlanStep[]; tight: boolean; belowMin: boolean; fits: boolean } {
+  const shippedStart = addDays(installDate, -STANDARD_DAYS.shipped);
+  const window = daysBetween(start, shippedStart);
+  const days = shareDays(window, BEFORE_SHIPPED, setting);
+  const sum = BEFORE_SHIPPED.reduce((n, p) => n + days.get(p)!, 0);
+  return {
+    plan: [...layBack(BEFORE_SHIPPED, days, shippedStart, setting), ...shippedAndInstall(shippedStart)],
+    tight: window < BEFORE_SHIPPED.reduce((n, p) => n + stdOf(setting, p), 0),
+    belowMin: window < BEFORE_SHIPPED.reduce((n, p) => n + (customDays(setting, p) ?? MIN_DAYS[p]), 0),
+    fits: sum <= window,
+  };
 }
 
 /** A card's plan, its current deadline and whether it is late. */
 export function cardTimeline(input: CardTimelineInput, today = utcToday()): CardTimeline {
   const { stage, setting } = input;
   const mode = setting.priority ? 'priority' : 'flow';
-  const base: CardTimeline = { ...input, mode, plan: null, due: null, daysLeft: null, status: 'none', tight: false, impossible: null, flowAfterInstall: null };
+  const base: CardTimeline = {
+    ...input, mode, plan: null, due: null, daysLeft: null, status: 'none',
+    behind: false, tight: false, belowMin: false, projection: null, shortBy: null,
+  };
   if (!PLANNED_STAGES.includes(stage)) return base;
   const start = isDay(input.start) ? input.start : today;
   const install = isDay(input.installDate) ? input.installDate : null;
-
-  // Can the card's installation date still be made, even with the shortest step times?
-  let impossible: InstallProposal | null = null;
-  if (install && stage !== 'installation') {
-    const fastest = earliestInstall(input, today, 'min');
-    if (fastest > install) impossible = { fastest, standard: earliestInstall(input, today, 'standard') };
-  }
-
-  let plan: PlanStep[];
-  let tight = false;
-  let flowAfterInstall: string | null = null;
-  if (mode === 'priority') {
-    if (!install) return { ...base, status: STAGE_PHASE[stage] ? 'no_date' : 'none' };
-    const fit = impossible ? null : planFromInstall(install, start, setting);
-    if (fit) ({ plan, tight } = fit);
-    else plan = planForward(start, setting);   // the honest standard plan, beside the red warning
-  } else {
-    plan = planForward(start, setting);
-    const flowInstall = plan.find(s => s.phase === 'installation')!.start;
-    if (install && !impossible && flowInstall > install) flowAfterInstall = flowInstall;
-  }
   const phase = STAGE_PHASE[stage];
-  const due = phase ? plan.find(s => s.phase === phase)!.end : null;
-  const daysLeft = due ? daysBetween(today, due) : null;
-  let status: TimelineStatus = daysLeft === null ? 'none' : daysLeft < 0 ? 'late' : daysLeft <= SOON_DAYS ? 'soon' : 'ok';
-  if (impossible) status = 'late';
-  return { ...base, plan, due, daysLeft, status, tight, impossible, flowAfterInstall };
+  const finish = (plan: PlanStep[], extra: Partial<CardTimeline>, forceLate: boolean): CardTimeline => {
+    const due = phase ? plan.find(s => s.phase === phase)!.end : null;
+    const daysLeft = due ? daysBetween(today, due) : null;
+    const status: TimelineStatus = forceLate || (daysLeft !== null && daysLeft < 0) ? 'late'
+      : daysLeft === null ? 'none' : daysLeft <= SOON_DAYS ? 'soon' : 'ok';
+    return { ...base, ...extra, plan, due, daysLeft, status };
+  };
+
+  // No installation date: the standard times, and a request for the date.
+  if (!install) {
+    const t = finish(planForward(start, setting), {}, false);
+    return t.status === 'late' ? t : { ...t, status: phase || stage === 'ready' ? 'no_date' : t.status };
+  }
+
+  const fromInstall = planFromInstall(install, start, setting);
+  const plan0 = fromInstall.plan;
+  const due0 = phase ? plan0.find(s => s.phase === phase)!.end : null;
+  const behind = !fromInstall.fits
+    || (due0 !== null && today > due0)
+    || (stage === 'ready' && today > install)
+    || (mode === 'flow' && fromInstall.belowMin);   // a date only extra hands could make: the flow slips
+  if (!behind) return finish(plan0, { tight: fromInstall.tight, belowMin: fromInstall.belowMin }, false);
+
+  const used = isDay(input.stepSince) ? Math.max(0, daysBetween(input.stepSince, today)) : 0;
+  const idx = phase ? BEFORE_SHIPPED.indexOf(phase) : -1;
+  const curStart = (p: TimelinePhase) => (isDay(input.stepSince) ? input.stepSince : later(plan0.find(s => s.phase === p)!.start, start));
+  // The steps already behind it: what they really took, from the Finalization day to this step.
+  const done = idx > 0
+    ? layBack(BEFORE_SHIPPED.slice(0, idx), shareDays(daysBetween(start, curStart(BEFORE_SHIPPED[idx])), BEFORE_SHIPPED.slice(0, idx), setting), curStart(BEFORE_SHIPPED[idx]), setting)
+    : [];
+
+  if (mode === 'flow') {
+    // The steps slip: what is left at the standard times from today → when installation really is.
+    let steps: PlanStep[];
+    if (idx >= 0) {
+      const rest = BEFORE_SHIPPED.slice(idx);
+      const cur = rest[0];
+      const firstEnd = addDays(today, Math.max(1, stdOf(setting, cur) - used));
+      steps = [{ phase: cur, start: curStart(cur), end: firstEnd, days: daysBetween(curStart(cur), firstEnd), custom: customDays(setting, cur) !== null }];
+      let at = firstEnd;
+      for (const p of rest.slice(1)) {
+        const d = stdOf(setting, p);
+        steps.push({ phase: p, start: at, end: addDays(at, d), days: d, custom: customDays(setting, p) !== null });
+        at = addDays(at, d);
+      }
+      steps = [...done, ...steps, ...shippedAndInstall(at)];
+    } else if (phase === 'shipped') {
+      const s0 = curStart('shipped');
+      const end = addDays(today, Math.max(1, STANDARD_DAYS.shipped - used));
+      steps = [...plan0.slice(0, 4), { phase: 'shipped', start: s0, end, days: daysBetween(s0, end), custom: false },
+        { phase: 'installation', start: end, end: addDays(end, STANDARD_DAYS.installation), days: STANDARD_DAYS.installation, custom: false }];
+    } else if (stage === 'ready') {
+      const next = addDays(today, 1);
+      steps = [...plan0.slice(0, 5), { phase: 'installation', start: next, end: addDays(next, STANDARD_DAYS.installation), days: STANDARD_DAYS.installation, custom: false }];
+    } else {
+      return finish(plan0, {}, true);   // installing: nothing to move
+    }
+    const projection = steps.find(s => s.phase === 'installation')!.start;
+    return finish(steps, { behind: true, projection: projection > install ? projection : null }, true);
+  }
+
+  // Priority: the date stays. What is left is squeezed into today → Shipped.
+  const shippedStart = addDays(install, -STANDARD_DAYS.shipped);
+  if (idx < 0) {
+    // Shipping / waiting to install / installing and past the date: only the days missed can be told.
+    const missed = phase === 'shipped' ? Math.max(0, daysBetween(install, addDays(today, 1))) : Math.max(0, daysBetween(install, today));
+    return finish(plan0, { behind: true, shortBy: missed || null }, true);
+  }
+  const rest = BEFORE_SHIPPED.slice(idx);
+  const room = daysBetween(today, shippedStart);
+  const days = shareDays(room, rest, setting);
+  const steps: PlanStep[] = [...done];
+  let at = today;
+  rest.forEach((p, i) => {
+    const s = i === 0 ? curStart(p) : at;
+    const end = addDays(at, days.get(p)!);
+    steps.push({ phase: p, start: s, end, days: daysBetween(s, end), custom: customDays(setting, p) !== null });
+    at = end;
+  });
+  const shipFrom = later(at, shippedStart);
+  steps.push(...shippedAndInstall(shipFrom));
+  const realInstall = steps.find(s => s.phase === 'installation')!.start;
+  const minRest = rest.reduce((n, p) => n + (customDays(setting, p) ?? MIN_DAYS[p]), 0);
+  return finish(steps, {
+    behind: true,
+    tight: true,
+    belowMin: room < minRest,
+    shortBy: realInstall > install ? daysBetween(install, realInstall) : null,
+  }, true);
 }
+
+const md = (d: string) => `${d.slice(5, 7)}/${d.slice(8, 10)}`;
 
 /** Short words for the card chip. */
 export function timelineChip(t: CardTimeline | null | undefined): string | null {
   if (!t) return null;
-  if (t.impossible) return 'Install date at risk';
+  if (t.behind) {
+    if (t.mode === 'flow') return t.projection ? `Late · install ${md(t.projection)}` : 'Late';
+    return t.shortBy ? `Install date at risk` : t.due ? `Late · catch up by ${md(t.due)}` : 'Late';
+  }
   if (t.status === 'late') return `${-t.daysLeft!} day${t.daysLeft === -1 ? '' : 's'} late`;
   if (t.status === 'soon') return t.daysLeft === 0 ? 'Due today' : `Due in ${t.daysLeft} day${t.daysLeft === 1 ? '' : 's'}`;
   if (t.status === 'no_date') return 'Set install date';
+  // Priority: always on the card — how long the current step has left.
+  if (t.mode === 'priority' && t.daysLeft !== null) return `Due in ${t.daysLeft} days`;
   return null;
 }
