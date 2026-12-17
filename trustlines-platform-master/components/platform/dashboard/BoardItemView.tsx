@@ -253,7 +253,10 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
             <ProspectQuickView embedded prospectId={data.prospectId} canEdit={canEdit} onClose={onClose} />
             </div>
           </div>
-        ) : (<>
+        ) : (
+        // Everything under the step strip scrolls as one when the screen is short (iPad, small
+        // laptops); the stage list / details below keep a usable height instead of being squeezed.
+        <div className="scroll-visible -mr-4 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain pr-4">
         {/* ── Page heading ─────────────────────────────────────────── */}
         <div className="flex shrink-0 items-end justify-between gap-6">
           <div className="flex min-w-0 flex-col gap-4">
@@ -388,7 +391,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
         {item.timeline && <div className="shrink-0"><BoardTimelinePanel item={item} canEdit={canEditTimeline} onSetInstall={onSetInstall} /></div>}
 
         {/* ── Body: stage tabs on the left, the selected stage's details ─── */}
-        <div className="flex min-h-0 flex-1 gap-4">
+        <div className="flex min-h-[min(560px,75vh)] flex-1 gap-4">
           <div role="tablist" aria-orientation="vertical" className="flex w-[262px] shrink-0 flex-col gap-2 overflow-y-auto rounded-[10px] bg-ui-surface p-2">
             {!data && !error && <p className="m-0 flex items-center gap-2 p-3 text-[13px] text-ui-text-secondary"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading…</p>}
             {data && stepTabs.length === 0 && (
@@ -418,7 +421,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
               : data && <EmptyState size="sm" icon={<CircleDashed />} title="No stages yet" description="Its Potential, Opportunity and project stages show up here as it moves along." />}
           </div>
         </div>
-        </>)}
+        </div>
+        )}
       </div>
       {rowDetail && data?.details && (
         <RowDetailModal focus={rowDetail.focus} onlyId={rowDetail.onlyId} rows={data.details.items} money={data.details.money} onClose={() => setRowDetail(null)} />
