@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const [plans, installs] = await Promise.all([
     admin.from('delivery_plans').select('project_id, delivery_method, installation_date, build_by, status, site_confirmed')
       .or(`and(installation_date.gte.${from},installation_date.lte.${to}),and(build_by.gte.${from},build_by.lte.${to})`).limit(500),
-    admin.from('installations').select('id, project_no, project_name, city_state, planned_start, planned_finish, team, status')
+    admin.from('installations').select('*')
       .lte('planned_start', to).gte('planned_finish', from).limit(500),
   ]);
   const ids = [...new Set(((plans.data ?? []) as { project_id: string }[]).map(p => p.project_id))];
@@ -30,6 +30,9 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     deliveries: ((plans.data ?? []) as { project_id: string }[]).filter(p => proj[p.project_id])
       .map(p => ({ ...p, project_code: proj[p.project_id].code, project_name: proj[p.project_id].name })),
-    installations: ownOnly ? [] : installs.data ?? [],
+    // Only what the app shows; rows in the plan's trash left out.
+    installations: ownOnly ? [] : ((installs.data ?? []) as { deleted_at?: string | null; id: string; project_no: string | null; project_name: string | null; city_state: string | null; planned_start: string | null; planned_finish: string | null; team: string | null; status: string | null }[])
+      .filter(i => !i.deleted_at)
+      .map(({ id, project_no, project_name, city_state, planned_start, planned_finish, team, status }) => ({ id, project_no, project_name, city_state, planned_start, planned_finish, team, status })),
   });
 }

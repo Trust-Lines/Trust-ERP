@@ -59,7 +59,7 @@ export async function loadCardDetails(admin: any, p: {
       ).eq('project_id', projectId).is('deleted_at', null).order('sort_index').limit(200)
       : { data: [] },
     no
-      ? admin.from('installations').select('project_no, planned_start, planned_finish, team, team_size, scope, pm_name, status, confidence, blockers, notes')
+      ? admin.from('installations').select('*')
         .ilike('project_no', `%${no}%`).limit(20)
       : { data: [] },
     // The PO documents: only this project, only 'po_bo' rows (indexed by project_id); form_data is
@@ -133,7 +133,7 @@ export async function loadCardDetails(admin: any, p: {
     ...(level === 'all' ? { marginTarget: proj.margin_target_pct ?? null } : {}),
   };
 
-  const installs: CardInstall[] = ((instRes.error ? [] : instRes.data ?? []) as any[])
+  const installs: CardInstall[] = ((instRes.error ? [] : instRes.data ?? []) as any[]).filter(r => !r.deleted_at)
     .filter(i => !no || projectNumber(String(i.project_no ?? '').replace(/^#+\s*/, '')) === no)
     .map(i => ({
       label: String(i.project_no ?? '').replace(/^#+\s*/, ''), start: i.planned_start, finish: i.planned_finish,

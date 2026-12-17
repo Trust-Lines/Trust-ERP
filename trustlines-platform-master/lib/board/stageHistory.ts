@@ -3,6 +3,7 @@ import { loadClientOpportunities } from '@/lib/keyClients/server';
 import { projectNumber } from '@/lib/keyClients/match';
 import { classifyTrustProject, loadTrustProjects } from '@/lib/trust/board';
 import type { StageSpell } from './stageSpell';
+import { STARTED_STATUSES, installStage, itemsLeft, typesOnSite } from '@/lib/installations/split';
 import { loadStageOverrides } from './stageOverride';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -11,11 +12,11 @@ import { loadStageOverrides } from './stageOverride';
 // board step each card is in; the dashboard's From / To + step filter reads it back to list the
 // cards that were in a step during a period, not only the ones in it today.
 
-/** Installation plan rows that count as "Installation" on the board (else Completed / not yet). */
-export const INSTALLING_STATUSES = ['In Progress', 'Delayed', 'On Hold'];
-export function isInstalling(i: { status: string | null; planned_start: string | null }, today: string): boolean {
-  return i.status !== 'Completed'
-    && (INSTALLING_STATUSES.includes(i.status ?? '') || (!!i.planned_start && i.planned_start <= today));
+/** Installation plan rows that count as "Installation" on the board (else Completed / not yet):
+ *  only once someone marks the installation started — a planned date passing doesn't move it. */
+export const INSTALLING_STATUSES = STARTED_STATUSES;
+export function isInstalling(i: { status: string | null; deleted_at?: string | null }, _today?: string): boolean {
+  return installStage({ project_no: null, ...i }) === 'installation';
 }
 
 export interface StageEntry { itemKey: string; stage: string; region: string | null; projectNo: string | null }
@@ -32,15 +33,21 @@ export async function currentStageEntries(admin: any, today = utcDay()): Promise
   const [trust, opps, installs, delivered] = await Promise.all([
     loadTrustProjects(),
     loadClientOpportunities(admin, { includeLeads: true }).catch(() => ({ regions: {} as Record<string, any[]> })),
-    admin.from('installations').select('id, project_no, branch, planned_start, status').limit(5000)
-      .then((r: { data: any[] | null }) => r.data ?? []),
+    admin.from('installations').select('*').limit(5000)
+      .then((r: { data: any[] | null }) => (r.data ?? []).filter((i: any) => !i.deleted_at)),
     admin.from('projects').select('id, code, region').eq('current_stage', 'delivered')
       .is('deleted_at', null).neq('is_archived', true).eq('is_draft', false).limit(5000)
       .then((r: { data: any[] | null }) => r.data ?? []),
   ]);
   const entries: StageEntry[] = [];
 
-  for (const p of trust.projects) {
+  // Types already at installation leave the project's own card; all of them → no own card.
+  const onSite = typesOnSite(installs);
+  for (const raw of trust.projects) {
+    const site = onSite.get(projectNumber(raw.projectNo) ?? '');
+    const left = itemsLeft(raw.items, site);
+    if (site && (site.all || ((raw.items ?? []).length > 0 && left.length === 0))) continue;
+    const p = site ? { ...raw, items: left } : raw;
     entries.push({ itemKey: `trust:${p.id}`, stage: classifyTrustProject(p, today).stage, region: p.bucket, projectNo: projectNumber(p.projectNo) });
   }
   for (const o of Object.values(opps.regions).flat() as { id: string; region: string | null; projectNo: string | null; isClient: boolean }[]) {
@@ -49,10 +56,10 @@ export async function currentStageEntries(admin: any, today = utcDay()): Promise
   }
   const regionOfBranch = new Map(REGIONS.map(r => [r.dropboxShort, r.code]));
   const installNos = new Map<string, Set<string>>();   // region → project numbers with an install on the board
-  for (const i of installs as { id: string; project_no: string | null; branch: string | null; planned_start: string | null; status: string | null }[]) {
+  for (const i of installs as { id: string; project_no: string | null; branch: string | null; planned_start: string | null; status: string | null; types?: string[] | null }[]) {
     const region = i.branch ? regionOfBranch.get(i.branch) : undefined;
     if (!region || !i.project_no) continue;
-    const stage = i.status === 'Completed' ? 'completed' : isInstalling(i, today) ? 'installation' : null;
+    const stage = installStage(i);
     if (!stage) continue;
     const no = projectNumber(i.project_no.replace(/^#+\s*/, ''));
     if (no) installNos.set(region, (installNos.get(region) ?? new Set()).add(no));

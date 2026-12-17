@@ -40,6 +40,7 @@ import { isoDateToUS as fmtDate } from '@/lib/formatters';
 import { ownProjectsOnly, seesAllProjects } from '@/lib/permissions/ownProjects';
 import { BOARD_COMPANY_KEY, boardAssignAllowed, boardRightAllowed } from '@/lib/board/assignAccess';
 import { isInstalling as installingOn, loadStageSpells } from '@/lib/board/stageHistory';
+import { itemsLeft, itemsOf, typesOnSite } from '@/lib/installations/split';
 import { withDashboardOnly } from '@/lib/permissions/dashboardOnly';
 import { DataAlertsStrip } from '@/components/platform/dataAlerts/DataAlertsStrip';
 import type { StageSpell } from '@/lib/board/stageSpell';
@@ -334,7 +335,27 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     if (no && pr.closed_deal_date && !closedByNo.has(no)) closedByNo.set(no, pr.closed_deal_date.slice(0, 10));
   }
   const trustToday = new Date().toISOString().slice(0, 10);
-  const allTrustCards = trustProjects.map(p => {
+  // The installation plan (installations, 142 / 179), rows in its trash left out. Read for every
+  // viewer: the types taken into installation leave their project's card (lib/installations/split).
+  // Only people allowed to open the plan get its Installation / Completed cards (below).
+  type InstallRow = {
+    id: string; project_no: string | null; project_name: string | null; branch: string | null; city_state: string | null;
+    planned_start: string | null; planned_finish: string | null; team: string | null; scope: string | null;
+    pm_name: string | null; status: string | null; blockers: string | null; types?: string[] | null; deleted_at?: string | null;
+  };
+  const planRows: InstallRow[] = regionCodes.length === 0 ? [] : await admin.from('installations').select('*')
+    .order('sort_order', { ascending: true }).limit(2000)
+    .then((r: { data: InstallRow[] | null; error: { message: string } | null }) => {
+      if (r.error) console.error('[dashboard] installation plan unavailable (migration 142?):', r.error.message);
+      return (r.data ?? []).filter(i => !i.deleted_at);
+    });
+  const onSite = typesOnSite(planRows);
+  const allTrustCards = trustProjects.flatMap(raw => {
+    // Types at installation leave this card; when all of them are there, the card goes.
+    const site = onSite.get(projectNumber(raw.projectNo) ?? '');
+    const left = itemsLeft(raw.items, site);
+    if (site && (site.all || ((raw.items ?? []).length > 0 && left.length === 0))) return [];
+    const p = site ? { ...raw, items: left, types: [...new Set(left.map(i => i.type).filter((t): t is string => !!t))] } : raw;
     const e = classifyTrustProject(p, trustToday);
     const brand = dealNames.forCard(p.projectNo, p.address);
     const item: BoardCardItem = {
@@ -362,7 +383,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       closedISO: closedByNo.get(projectNumber(p.projectNo) ?? '') ?? null,
       source: 'Trust System (read live on every page load)',
     };
-    return { region: p.bucket, stage: e.stage, item, createdAt: p.createdAt };
+    return [{ region: p.bucket, stage: e.stage, item, createdAt: p.createdAt }];
   });
   const trustCards = allTrustCards.filter(c => regionCodes.includes(c.region));
 
@@ -416,23 +437,13 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // Installation / Completed rows: the installation plan (installations, migration 142), read only
   // for people allowed to open it (page.installation, same switch as /api/installations). A
   // tlines_pm additionally sees only the installs of their own projects. Missing table → empty.
-  type InstallRow = {
-    id: string; project_no: string | null; project_name: string | null; branch: string | null; city_state: string | null;
-    planned_start: string | null; planned_finish: string | null; team: string | null; scope: string | null;
-    pm_name: string | null; status: string | null; blockers: string | null;
-  };
   let installRows: InstallRow[] = [];
   // "Dashboard only" people (migration 168) get no link out to the Installations page.
   const rolePerms = withDashboardOnly(await getRolePermissions(admin, userRole), (profileData as { dashboard_only?: boolean } | null)?.dashboard_only === true);
   const mayOpenInstallations = pageAllowed(userRole, rolePerms, 'page.installation');
   const maySetInstallDate = mayOpenInstallations && canEditInstallations(userRole, rolePerms);
   if (regionCodes.length > 0 && mayOpenInstallations) {
-    const { data, error } = await admin.from('installations')
-      .select('id, project_no, project_name, branch, city_state, planned_start, planned_finish, team, scope, pm_name, status, blockers')
-      .order('sort_order', { ascending: true })
-      .limit(2000) as { data: InstallRow[] | null; error: { message: string } | null };
-    if (error) console.error('[dashboard] installation plan unavailable (migration 142?):', error.message);
-    installRows = data ?? [];
+    installRows = planRows;
     // Their "Assign to" (Trust PM / T-Lines PM per stage: installation, completed), stored like
     // the Trust cards' under item_kind 'trust' with the installation's id.
     const installAssign = await fetchInChunks(installRows.map(i => i.id), chunk => admin.from('board_assignees')
@@ -558,7 +569,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         subtitle: i.city_state,
         account: accountOf(name, undefined, undefined, [i.project_name, trustNameByNo.get(no)]),
         company: companyByNo.get(no) ?? null,
-        category: i.scope,
+        category: i.types?.length ? i.types.map(typeLabel).filter(Boolean).join(', ') : i.scope,
         pmName: i.pm_name, pmLabel: 'PM',
         // Trust PM / T-Lines PM like every other card; the T-Lines PM falls back to the one set
         // in the other stage, else the project number's.
@@ -571,7 +582,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         note: i.blockers,
         statuses: i.status ? [i.status] : [],
         projectNo: no,
-        trustItems: trustByNo.get(no) ?? null,
+        // Only the types this installation covers (all of them when it names none).
+        trustItems: trustByNo.has(no) ? itemsOf(trustByNo.get(no), i.types) : null,
         closedISO: closedByNo.get(no) ?? null,
         source: 'Installation plan (T-Lines PM → Installation)',
       };
@@ -817,7 +829,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       if (planError) console.error('[dashboard] gantt: installation plan unavailable:', planError.message);
       const branches = new Set(visibleRegions.map(r => r.dropboxShort));
       const everyBranch = visibleRegions.length === REGIONS.length;
-      const rows = (planRows ?? []).filter(r => (r.branch ? branches.has(r.branch) : everyBranch));
+      const rows = (planRows ?? []).filter(r => !r.deleted_at && (r.branch ? branches.has(r.branch) : everyBranch));
       const stages = await loadGanttStageData(admin, rows, projectRefs ?? [], trustToday, trustProjects);
       data = {
         ...stages, rows, teams: teamRows ?? [], today: trustToday,

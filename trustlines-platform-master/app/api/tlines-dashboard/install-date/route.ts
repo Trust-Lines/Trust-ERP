@@ -23,9 +23,9 @@ export async function PUT(req: Request) {
   if (date === undefined) return NextResponse.json({ error: 'Pick a date' }, { status: 400 });
   const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 
-  const { data: found, error } = await admin.from('installations').select('id, project_no, planned_start, planned_finish, status').ilike('project_no', `%${no}%`).limit(50);
+  const { data: found, error } = await admin.from('installations').select('*').ilike('project_no', `%${no}%`).limit(50);
   if (error) return NextResponse.json({ error: 'The installation plan isn’t set up yet (migration 142)' }, { status: 503 });
-  const rows = ((found ?? []) as any[]).filter(r => projectNumber(String(r.project_no ?? '').replace(/^#+\s*/, '')) === no);
+  const rows = ((found ?? []) as any[]).filter(r => !r.deleted_at && projectNumber(String(r.project_no ?? '').replace(/^#+\s*/, '')) === no);
   // The row the card shows: the first not completed (earliest start), else the first.
   const open = rows.filter(r => r.status !== 'Completed').sort((a, b) => String(a.planned_start ?? '9').localeCompare(String(b.planned_start ?? '9')));
   const target = open[0] ?? rows[0] ?? null;

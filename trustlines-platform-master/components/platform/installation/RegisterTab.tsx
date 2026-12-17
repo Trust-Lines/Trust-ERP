@@ -105,7 +105,17 @@ export function RegisterTab({ rows, today, clashes, canEdit, projectByNo, onSave
                 no: canEdit
                   ? <TextCell value={r.project_no} onCommit={save('project_no')} placeholder="#" className={STRONG} />
                   : <ProjectNo row={r} projectByNo={projectByNo} />,
-                name: <TextCell value={r.project_name} onCommit={save('project_name')} readOnly={!canEdit} className={STRONG} />,
+                name: (
+                  <>
+                    <TextCell value={r.project_name} onCommit={save('project_name')} readOnly={!canEdit} className={STRONG} />
+                    {/* The Trust types this installation covers (taken in from the dashboard, migration 179). */}
+                    {r.types && r.types.length > 0 && (
+                      <span className="block px-2 text-[11px] text-ui-text-secondary" title="Types at installation — the project's other types stay in their dashboard step">
+                        {r.types.map(t => t.charAt(0) + t.slice(1).toLowerCase().replace(/_/g, ' ')).join(', ')}
+                      </span>
+                    )}
+                  </>
+                ),
                 branch: <ChoiceCell value={r.branch} options={BRANCHES} onCommit={save('branch')} readOnly={!canEdit}
                   fill={r.branch ? BRANCH_COLOR[r.branch] : undefined} label="Branch" small />,
                 city: <TextCell value={r.city_state} onCommit={save('city_state')} readOnly={!canEdit} className={MUTED} />,

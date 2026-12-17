@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { ArrowDownUp, FileSpreadsheet, Plus, Search, X } from 'lucide-react';
+import { ArrowDownUp, FileSpreadsheet, FolderInput, Plus, Search, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -18,6 +18,8 @@ import { ColumnsMenu, REGISTER_COLUMNS, REGISTER_SORTS, RegisterTab, sorters, ty
 import { GANTT_COLUMNS, GanttTab, type GanttColumn } from './GanttTab';
 import { TeamsManagerTab, type TeamDraft } from './TeamsManagerTab';
 import { RowEditModal } from './RowEditModal';
+import { AddFromProjects } from './AddFromProjects';
+import { TrashModal } from './TrashModal';
 
 type Tab = 'dashboard' | 'register' | 'gantt' | 'teamsMgr';
 const TABS: { key: Tab; label: string }[] = [
@@ -44,8 +46,10 @@ const COLS_KEY = 'tl_install_hidden_cols';
 const GANTT_COLS_KEY = 'tl_install_gantt_hidden_cols';
 const FILTER_CLS = 'inline-flex h-9 w-auto shrink-0 cursor-pointer items-center gap-1 rounded-[6px] border border-solid border-[var(--ui-input-border)] bg-ui-input-bg pl-3 pr-2 text-[13px] font-medium leading-normal text-[var(--color-secondary-700)] dark:rounded-[6px] dark:border-[var(--ui-input-border)] dark:bg-ui-input-bg dark:text-ui-heading [&_svg]:size-3.5';
 
-export function InstallationClient({ initialRows, initialTeams, teamsSetupNeeded, setupNeeded, loadError, canEdit, projectByNo, today }: {
+export function InstallationClient({ initialRows, initialTrash = 0, initialTeams, teamsSetupNeeded, setupNeeded, loadError, canEdit, projectByNo, today }: {
   initialRows: Installation[];
+  /** Rows in the trash (migration 179). */
+  initialTrash?: number;
   initialTeams: InstallTeam[];
   /** install_teams missing (migration 143 not run yet). */
   teamsSetupNeeded: boolean;
@@ -60,6 +64,9 @@ export function InstallationClient({ initialRows, initialTeams, teamsSetupNeeded
   // Rows with their saved team read live from the team.
   const rows = React.useMemo(() => resolveTeams(rawRows, teams), [rawRows, teams]);
   const [editing, setEditing] = React.useState<Installation | 'new' | null>(null);
+  const [adding, setAdding] = React.useState(false);
+  const [trashOpen, setTrashOpen] = React.useState(false);
+  const [trashCount, setTrashCount] = React.useState(initialTrash);
   const [tab, setTab] = React.useState<Tab>('dashboard');
   React.useEffect(() => {
     try { const t = localStorage.getItem(TAB_KEY) as Tab | null; if (t && TABS.some(x => x.key === t)) setTab(t); } catch { /* storage blocked */ }
@@ -239,11 +246,13 @@ export function InstallationClient({ initialRows, initialTeams, teamsSetupNeeded
   };
 
   const remove = async (row: Installation) => {
-    if (!window.confirm(`Delete ${row.project_no || 'this row'} ${row.project_name ?? ''} from the installation plan?`)) return;
+    if (!window.confirm(`Move ${row.project_no || 'this row'} ${row.project_name ?? ''} to the trash?\n\nIt can be restored from Trash.`)) return;
     setRows(rs => rs.filter(r => r.id !== row.id));
     try {
       const res = await fetch(`/api/installations/${row.id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? 'Could not delete');
+      setTrashCount(n => n + 1);
+      toast.success(`${row.project_no ?? 'Row'} moved to the trash`);
     } catch (e) {
       setRows(rs => [...rs, row].sort((a, b) => a.sort_order - b.sort_order));
       toast.error(e instanceof Error ? e.message : 'Could not delete');
@@ -316,10 +325,20 @@ export function InstallationClient({ initialRows, initialTeams, teamsSetupNeeded
               className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border border-[var(--color-secondary-700)] bg-ui-page-bg pl-3 pr-3.5 text-[13px] font-semibold leading-[1.4] text-[var(--color-secondary-700)] hover:bg-ui-hover-bg dark:border-ui-heading dark:text-ui-heading">
               <FileSpreadsheet size={16} aria-hidden /> Export Excel
             </button>
+            <button type="button" onClick={() => setTrashOpen(true)}
+              className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border border-[var(--ui-input-border)] bg-ui-page-bg pl-3 pr-3.5 text-[13px] font-medium leading-[1.4] text-ui-body hover:bg-ui-hover-bg">
+              <Trash2 size={15} aria-hidden /> Trash{trashCount > 0 ? ` (${trashCount})` : ''}
+            </button>
             {canEdit && (
               <button type="button" onClick={() => setEditing('new')}
+                className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border border-[var(--color-secondary-700)] bg-ui-page-bg pl-3 pr-3.5 text-[13px] font-semibold leading-[1.4] text-[var(--color-secondary-700)] hover:bg-ui-hover-bg dark:border-ui-heading dark:text-ui-heading">
+                <Plus size={16} aria-hidden /> Add manually
+              </button>
+            )}
+            {canEdit && (
+              <button type="button" onClick={() => setAdding(true)}
                 className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border-0 bg-ui-btn-accent pl-3 pr-3.5 text-[13px] font-semibold leading-[1.4] text-ui-btn-accent-fg hover:brightness-95">
-                <Plus size={16} aria-hidden /> Add project
+                <FolderInput size={16} aria-hidden /> Add from projects
               </button>
             )}
           </div>
@@ -408,6 +427,10 @@ export function InstallationClient({ initialRows, initialTeams, teamsSetupNeeded
         </>
       )}
 
+      <AddFromProjects open={adding} today={today} onClose={() => setAdding(false)}
+        onAdded={row => setRows(rs => (rs.some(r => r.id === row.id) ? rs.map(r => (r.id === row.id ? row : r)) : [...rs, row]))} />
+      <TrashModal open={trashOpen} canEdit={canEdit} onClose={() => setTrashOpen(false)}
+        onRestored={row => { setRows(rs => [...rs.filter(r => r.id !== row.id), row].sort((a, b) => a.sort_order - b.sort_order)); setTrashCount(n => Math.max(0, n - 1)); }} />
       <RowEditModal
         open={editing !== null}
         row={editing === 'new' || editing === null ? null : rawRows.find(r => r.id === editing.id) ?? editing}
