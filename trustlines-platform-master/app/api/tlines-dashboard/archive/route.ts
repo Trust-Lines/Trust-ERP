@@ -115,7 +115,7 @@ async function collectSnapshot(admin: Any, no: string | null, cards: Any[]) {
     stageOverride: stage[0] ?? null,
     assignees,
     tasks,
-    installations: installs.filter(i => sameNo(i.project_no)),
+    installations: installs.filter(i => sameNo(i.project_no) && !i.deleted_at),
     projects: projects.filter(p => sameNo(p.code)),
     deals: [...deals.values()],
   };

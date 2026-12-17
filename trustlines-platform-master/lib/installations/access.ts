@@ -39,3 +39,10 @@ export function failed(error: { code?: string; message: string }) {
   console.error('[installations]', error.message);
   return NextResponse.json({ error: 'Could not save the installation plan' }, { status: 500 });
 }
+
+/** The trash / types columns aren't there yet (migration 179 not run). */
+export const needs179 = (e: { code?: string; message?: string } | null | undefined) =>
+  !!e && (e.code === '42703' || /deleted_at|deleted_by|\btypes\b/.test(e.message ?? '')) && /column|schema cache/i.test(e.message ?? '');
+
+export const run179 = () =>
+  NextResponse.json({ error: 'Run migration 179_installations_types_trash.sql first.' }, { status: 503 });

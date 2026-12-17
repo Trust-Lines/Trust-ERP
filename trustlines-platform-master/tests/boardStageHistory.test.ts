@@ -24,10 +24,12 @@ describe('wasInStage', () => {
 
 describe('isInstalling', () => {
   const today = '2026-11-20';
-  it('follows the plan status, else the planned start', () => {
-    expect(isInstalling({ status: 'Delayed', planned_start: null }, today)).toBe(true);
-    expect(isInstalling({ status: 'Planned', planned_start: '2026-11-20' }, today)).toBe(true);
-    expect(isInstalling({ status: 'Planned', planned_start: '2026-12-01' }, today)).toBe(false);
-    expect(isInstalling({ status: 'Completed', planned_start: '2026-11-01' }, today)).toBe(false);
+  it('only once someone marks it started — a planned date passing is not enough', () => {
+    expect(isInstalling({ status: 'Delayed' }, today)).toBe(true);
+    expect(isInstalling({ status: 'In Progress' }, today)).toBe(true);
+    expect(isInstalling({ status: 'Not Started' }, today)).toBe(false);
+    expect(isInstalling({ status: null }, today)).toBe(false);
+    expect(isInstalling({ status: 'Completed' }, today)).toBe(false);
+    expect(isInstalling({ status: 'In Progress', deleted_at: '2026-11-01T00:00:00Z' }, today)).toBe(false);
   });
 });

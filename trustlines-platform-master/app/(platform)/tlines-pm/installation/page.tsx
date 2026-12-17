@@ -34,7 +34,8 @@ export default async function InstallationPage() {
 
   return (
     <InstallationClient
-      initialRows={(rows ?? []) as Installation[]}
+      initialRows={((rows ?? []) as Installation[]).filter(r => !r.deleted_at)}
+      initialTrash={((rows ?? []) as Installation[]).filter(r => !!r.deleted_at).length}
       initialTeams={(teams ?? []) as InstallTeam[]}
       teamsSetupNeeded={!!teamsError}
       setupNeeded={tableMissing(error)}

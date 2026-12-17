@@ -32,6 +32,10 @@ export interface Installation {
   notes: string | null;
   sort_order: number;
   updated_at: string;
+  /** Trust types this installation covers (migration 179); null = the whole project. */
+  types?: string[] | null;
+  /** In the page's trash since (migration 179). */
+  deleted_at?: string | null;
 }
 
 /** Fields a person edits in the register (everything else is the app's). */

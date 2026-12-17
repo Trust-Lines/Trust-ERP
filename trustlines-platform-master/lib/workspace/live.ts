@@ -94,7 +94,7 @@ export async function loadLiveContext(admin: any): Promise<LiveContext> {
 
   const installsByNo = new Map<string, Installation[]>();
   const installPmByNo = new Map<string, Set<string>>();
-  for (const r of ((installsRes?.error ? [] : installsRes?.data) ?? []) as Installation[]) {
+  for (const r of (((installsRes?.error ? [] : installsRes?.data) ?? []) as Installation[]).filter(r => !r.deleted_at)) {
     const no = projectNumber(r.project_no);
     if (!no) continue;
     installsByNo.set(no, [...(installsByNo.get(no) ?? []), r]);

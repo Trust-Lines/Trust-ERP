@@ -4,13 +4,17 @@ import { cleanPatch } from '@/lib/installations/validate';
 
 const COLS = '*';  // every column (team_id arrives with migration 143)
 
-// T-Lines PM → Installation: the register (public.installations, migration 142).
-export async function GET() {
+// T-Lines PM → Installation: the register (public.installations, migration 142). ?trash=1 → the
+// rows in the page's trash (migration 179), newest first.
+export async function GET(req: Request) {
   const { admin, deny } = await requireInstallations();
   if (deny) return deny;
+  const trash = new URL(req.url).searchParams.get('trash') === '1';
   const { data, error } = await admin.from('installations').select(COLS).order('sort_order', { ascending: true });
   if (error) return failed(error);
-  return NextResponse.json({ rows: data ?? [] });
+  const rows = ((data ?? []) as { deleted_at?: string | null }[]).filter(r => (trash ? !!r.deleted_at : !r.deleted_at));
+  if (trash) rows.sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at)));
+  return NextResponse.json({ rows });
 }
 
 /** New register row. Body: any editable cells (blank row when empty). */
