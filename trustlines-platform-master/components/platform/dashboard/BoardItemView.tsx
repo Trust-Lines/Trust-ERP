@@ -140,6 +140,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
     ?? tabs.filter(t => t.phase === 'opportunity').at(-1)
     ?? tabs.filter(t => t.phase === 'potential').at(-1)
     ?? tabs.at(-1) ?? null;
+  // On a project stage (often set by hand from PROJECTS PROGRESS) with no project rows anywhere yet.
+  const noProjectData = !!data && stageTab !== undefined && projectTabs.length === 0;
   // Before Closed until the project has started, then After Closed — unless a step was picked.
   const shownStep: ContactStep = step ?? (opening?.phase === 'project' ? 'after' : 'before');
   const stepTabs = tabs.filter(t => (shownStep === 'after' ? t.phase === 'project' : t.phase !== 'project'));
@@ -305,7 +307,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
               )}
               {item.override ? (
                 <span className="rounded-[4px] px-2 py-0.5 text-[12px] font-medium" style={{ background: 'var(--status-t7-bg)', color: 'var(--status-t7-fg)' }}>
-                  Set by {item.override.setByName ?? 'a PM'} · {fmtDate(item.override.setAt.slice(0, 10))} · automatic would be {autoStageLabel}
+                  Set by {item.override.setByName ?? 'a PM'} · {fmtDate(item.override.setAt.slice(0, 10))} · {autoStageKey === 'none' ? 'without it the card would not be on the board' : <>automatic would be {autoStageLabel}</>}
                 </span>
               ) : item.source ? (
                 <span className="text-[12px] text-ui-text-secondary">from {item.source}</span>
@@ -407,7 +409,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
             {!data && !error && <p className="m-0 flex items-center gap-2 p-3 text-[13px] text-ui-text-secondary"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading…</p>}
             {data && stepTabs.length === 0 && (
               <p className="m-0 p-3 text-[13px] text-ui-text-secondary">
-                {tabs.length === 0 ? 'Nothing recorded for this project yet.' : shownStep === 'after' ? 'Not closed yet — the project stages show up here once it is won.' : 'No Potential or Opportunity on this project.'}
+                {shownStep === 'after' && noProjectData ? 'No project rows yet — see the note on the right.' : tabs.length === 0 ? 'Nothing recorded for this project yet.' : shownStep === 'after' ? 'Not closed yet — the project stages show up here once it is won.' : 'No Potential or Opportunity on this project.'}
               </p>
             )}
             {stepTabs.map(t => {
@@ -429,6 +431,9 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
           <div role="tabpanel" className="min-w-0 flex-1 overflow-y-auto rounded-[8px] border border-solid border-ui-divider bg-ui-surface p-6">
             {error ? <p className="m-0 text-[13px] font-medium" style={{ color: 'var(--status-t10-fg)' }}>{error}</p>
               : active ? <Detail tab={active} project={data?.project ?? null} details={details} today={today} onOpenDeal={setOpenDeal} focus={focus} onOpenRow={openRow} />
+              : data && shownStep === 'after' && noProjectData
+                ? <EmptyState size="sm" icon={<CircleDashed />} title={`No project data for ${headBadge} yet`}
+                    description={`The card is on ${section.label}${item.override ? ` because it was set by hand${item.override.note ? ` (${item.override.note})` : ''}` : ''}, but the Trust System and the ERP have no PO, PF, production, shipping or installation rows for this project yet. They show up here by themselves once the project is opened in the Trust System.`} />
               : data && <EmptyState size="sm" icon={<CircleDashed />} title="No stages yet" description="Its Potential, Opportunity and project stages show up here as it moves along." />}
           </div>
         </div>
