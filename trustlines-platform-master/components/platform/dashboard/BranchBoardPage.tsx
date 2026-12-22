@@ -761,11 +761,19 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     const no = projectNumber(String(i.project_no ?? '').replace(/^#+\s*/, ''));
     if (no && !installDateByNo.has(no)) installDateByNo.set(no, i.planned_start);
   }
+  // When each number went to Trust Lines: the day it was opened in the Trust System (its earliest
+  // project there, by digits — "417-STG2" counts as 417).
+  const trustSinceByNo = new Map<string, string>();
+  for (const tp of trustProjects) {
+    const no = projectNumber(tp.projectNo);
+    const day = tp.createdAt?.slice(0, 10);
+    if (no && day && (!trustSinceByNo.has(no) || day < trustSinceByNo.get(no)!)) trustSinceByNo.set(no, day);
+  }
   // Archived projects (board_archive, 175) leave the board: every card of the number.
   const archived = await loadArchivedKeys(admin);
   const placedColumns = placed.map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, items: s.items.filter(it => !archived.has(archiveKey(it))).map(it => ({
     ...it,
-    ...(it.projectNo ? { installDate: installDateByNo.get(it.projectNo) ?? null, regionCode: c.regionCode } : {}),
+    ...(it.projectNo ? { installDate: installDateByNo.get(it.projectNo) ?? null, regionCode: c.regionCode, trustSince: trustSinceByNo.get(projectNumber(it.projectNo) ?? it.projectNo) ?? null } : {}),
     // Its branch on the card, in the branch's board colour (stays when the columns are by PM).
     region: { short: c.logoCode ?? c.regionCode, color: c.headerColor },
   })) })) }));
