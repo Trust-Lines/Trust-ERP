@@ -30,7 +30,7 @@ export function KpiRow({
         sub={`${inProductionCount} in production`} badge={newInRange ? `+${newInRange} New` : undefined} href="/projects" />
       {showOpportunities && opportunities !== 'denied' && (
         <Kpi label="Total Clients Opportunity" value={typeof opportunities === 'number' ? opportunities : opportunities === null ? '…' : '—'} icon={<UserRound strokeWidth={1.5} />}
-          color="var(--status-t4-fg)" onColor="var(--status-t4-bg)" sub="Key clients’ open deals" href="/tlines-pm" />
+          color="var(--status-t4-fg)" onColor="var(--status-t4-bg)" sub="Key clients’ open deals" href="/dashboard" />
       )}
       <Kpi label="Deals Closed" value={closedCount} icon={<CircleCheck strokeWidth={1.5} />} color="var(--status-t6-fg)" onColor="var(--status-t6-bg)"
         sub={`${PRESETS.find(p => p.value === preset)?.label ?? `${fmtDay(from)} – ${fmtDay(to)}`}`} href="/projects" />

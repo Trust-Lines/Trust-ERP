@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   House,
   FolderKanban,
-  Columns3,
   CheckSquare,
   Factory,
   ClipboardCheck,
@@ -114,8 +113,8 @@ export const ROLE_LABELS: Record<string, string> = {
 // 2026-11-09: the top group is "T-Lines PM" — everything a T-Lines PM works from in one place:
 // the branch board (was "Dashboard" at /dashboard), the PM workspace (was Supply → PM) and
 // meetings. "Dashboard" will come back as separate per-section dashboards.
+// 2026-12-22: "Board" left the group — the main Dashboard is the board (/tlines-pm redirects there).
 const TLINES_PM_NAV: NavItem[] = [
-  { label: 'Board',        href: '/tlines-pm', icon: Columns3,        perm: 'page.dashboard' },
   { label: 'PM Workspace', href: '/pm',        icon: ClipboardList,   perm: 'page.pm' },
   // The installation plan (was the "Installation_Planning" workbook).
   { label: 'Installation', href: '/tlines-pm/installation', icon: CalendarRange, perm: 'page.installation' },
