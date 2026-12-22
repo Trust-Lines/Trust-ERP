@@ -717,6 +717,9 @@ const FILTER_CLS = 'inline-flex h-9 w-auto shrink-0 cursor-pointer items-center 
 // Columns picked in the Branches dropdown (none = every column), remembered per browser.
 const SHOWN_COLS_KEY = 'dashboard.shownColumns.v1';
 const AUDIENCE_KEY = 'dashboard.audience.v1';
+// Stage filters, remembered per browser: "Hide stages" drops the picked stages, "Show only stages"
+// keeps just the picked ones (both picked: the "show only" stages minus the hidden ones).
+const STAGE_FILTERS_KEY = 'dashboard.stageFilters.v1';
 // Company / Trust PM / T-Lines PM filters, remembered per browser: the board opens the way it was left.
 const FILTERS_KEY = 'dashboard.filters.v1';
 type Audience = 'clients' | 'leads' | 'both';
@@ -954,6 +957,26 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
     [columns],
   );
 
+  const [hiddenStages, setHiddenStages] = React.useState<Set<string>>(new Set());
+  const [onlyStages, setOnlyStages] = React.useState<Set<string>>(new Set());
+  React.useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(STAGE_FILTERS_KEY) ?? 'null') as { hide?: string[]; only?: string[] } | null;
+      if (v) { setHiddenStages(new Set(v.hide ?? [])); setOnlyStages(new Set(v.only ?? [])); }
+    } catch { /* storage blocked — show every stage */ }
+  }, []);
+  const saveStageFilters = (hide: Set<string>, only: Set<string>) => {
+    try { localStorage.setItem(STAGE_FILTERS_KEY, JSON.stringify({ hide: [...hide], only: [...only] })); } catch { /* ignore */ }
+  };
+  const changeHidden = (next: Set<string>) => { setHiddenStages(next); saveStageFilters(next, onlyStages); };
+  const changeOnly = (next: Set<string>) => { setOnlyStages(next); saveStageFilters(hiddenStages, next); };
+  // Every stage of the board, in board order (columns share their stages).
+  const stageOptions = React.useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const c of columns) for (const sec of c.sections) if (!seen.has(sec.key)) seen.set(sec.key, sec.label);
+    return [...seen].map(([value, label]) => ({ value, label }));
+  }, [columns]);
+
   // Stage bars: every stage starts open. Each bar folds / opens only its own stage in its own
   // column — keyed by column + stage.
   const [toggled, setToggled] = React.useState<Record<string, boolean>>({});
@@ -989,18 +1012,19 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
     const forAudience = (sec: BoardSection) => (aud === 'leads' ? sec.key === 'leads' : aud === 'both' || sec.key !== 'leads');
     // "Leads" alone: only the Leads rows, by their own date (the step picker is for client steps).
     const stage = aud === 'leads' ? '' : pickedStage;
+    const stageShown = (sec: BoardSection) => !hiddenStages.has(sec.key) && (!onlyStages.size || onlyStages.has(sec.key));
     return (shown.length ? shown : columns).map(column => ({
       ...column,
-      sections: stage === DEAL_CLOSED
+      sections: (stage === DEAL_CLOSED
         // Every card whose deal closed in the range, under the step it's in today.
         ? column.sections.filter(forAudience).map(s => ({ ...s, items: s.items.filter(i => !!i.closedISO && inRange(i.closedISO) && keepPeople(i)) }))
         : stage
           ? column.sections.filter(s => s.key === stage).map(s => ({ ...s, items: stageItems(column, s).filter(keepPeople) }))
-          : column.sections.filter(forAudience).map(s => ({ ...s, items: s.items.filter(keep) })),
+          : column.sections.filter(forAudience).map(s => ({ ...s, items: s.items.filter(keep) }))).filter(stageShown),
     }))
       // The by-PM "Unassigned" column only shows while the filters leave it a card.
       .filter(c => c.regionCode !== `pm:${NOBODY}` || c.sections.some(s => s.items.length > 0));
-  }, [columns, picked, dateFrom, dateTo, pickedStage, stageSpells, company, audience, leadCount]);
+  }, [columns, picked, dateFrom, dateTo, pickedStage, stageSpells, company, audience, leadCount, hiddenStages, onlyStages]);
 
   // Stages / Accounts, remembered per browser. Every account starts open; a click folds it.
   const [view, setView] = React.useState<BoardView>('stages');
@@ -1049,6 +1073,8 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
               {accounts && <ViewToggle view={view} onView={changeView} />}
               <FilterSelect aria-label="Companies" value={company} options={COMPANY_OPTIONS} onValueChange={v => setCompany(v ?? '')} className={FILTER_CLS} />
               {leadCount > 0 && <FilterSelect aria-label="Clients or leads" value={audience} options={audienceOptions} onValueChange={v => changeAudience((v || 'clients') as Audience)} className={FILTER_CLS} />}
+              <MultiFilter label="Hide stages" options={stageOptions} selected={hiddenStages} onChange={changeHidden} searchPlaceholder="Search stages..." />
+              <MultiFilter label="Show only stages" options={stageOptions} selected={onlyStages} onChange={changeOnly} searchPlaceholder="Search stages..." />
             </>
           )}
           <MultiFilter label={!byPmNow ? 'Branches' : columnsBy === 'trust_pms' ? 'Trust Lines PM columns' : 'T-Lines PM columns'} options={columnOptions} selected={picked} onChange={changePicked} />
