@@ -103,6 +103,8 @@ export interface BoardCardItem {
   timeline?: CardTimeline;
   /** yyyy-mm-dd the card came into the step it is in now (board_stage_spells, 157). */
   stageSince?: string | null;
+  /** yyyy-mm-dd the project went to Trust Lines: the day it was opened in the Trust System. */
+  trustSince?: string | null;
 }
 
 /** Who a card is assigned to: its Trust PM, or its T-Lines PM. */
@@ -235,6 +237,12 @@ export interface BoardColumn {
 }
 
 /** "2026-05-26" → ["MAY", "26", "2026"] for the card's date tile (no time-zone shift). */
+/** "Nov 21, 2026" from yyyy-mm-dd. */
+function fmtShort(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
 function dateParts(iso: string | null): [string, string, string] | null {
   const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return null;
@@ -319,12 +327,19 @@ function Card({ item, section, onOpen }: {
           )}
         </span>
         {/* Put here by a PM (board_stage_overrides), not worked out by the board. */}
-        {(item.override || item.timeline) && (
+        {(item.override || item.timeline || item.trustSince) && (
         <span className="flex h-4 min-w-0 shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap">
         {item.override && (
           <span className="inline-flex h-4 w-fit shrink-0 items-center rounded-full border border-current px-1.5 text-[10px] font-semibold leading-none"
             title={`Set by ${item.override.setByName ?? "a PM"}${item.override.note ? ` — ${item.override.note}` : ""}`}>
             PM set
+          </span>
+        )}
+        {item.trustSince && (
+          <span className="inline-flex h-4 w-fit shrink-0 items-center rounded-full px-1.5 text-[10px] font-semibold leading-none"
+            style={{ background: fg, color: tint }}
+            title={`Went to Trust Lines on ${item.trustSince} (opened in the Trust System)`}>
+            To Trust · {fmtShort(item.trustSince)}
           </span>
         )}
         <DeadlineChips timeline={item.timeline} />
