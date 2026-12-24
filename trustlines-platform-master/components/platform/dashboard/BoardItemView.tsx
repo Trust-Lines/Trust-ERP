@@ -6,7 +6,8 @@ import type { CardFocus } from './BranchBoard';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
-  Archive, BriefcaseBusiness, CircleCheck, CircleDashed, CircleDotDashed, CircleX, Clock, CloudSync, ExternalLink, Gem, Loader2, Pause, Trash, X,
+  Archive, BriefcaseBusiness, CircleCheck, CircleDashed, CircleDotDashed, CircleX, Clock, CloudSync, Cog, DraftingCompass, ExternalLink, Gem, Hammer,
+  Handshake, Landmark, Loader, Loader2, PanelLeftClose, PanelLeftOpen, Pause, Ship, Target, Trash, X,
   type LucideIcon,
 } from 'lucide-react';
 import { Select as FilterSelect } from '@/components/ui/select';
@@ -123,6 +124,15 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
     () => (data?.details ? { ...data.details, items: rowsForCard(data.details.items, item.partial, item.trustItems) } : null),
     [data, item.partial, item.trustItems],
   );
+  // Stage menu (Figma 1228:10121): an icon rail by default; the toggle opens it to full rows. Remembered per browser.
+  const [railOpen, setRailOpen] = React.useState(false);
+  React.useEffect(() => {
+    try { if (localStorage.getItem(RAIL_KEY) === 'open') setRailOpen(true); } catch { /* storage blocked */ }
+  }, []);
+  const toggleRail = () => setRailOpen(o => {
+    try { localStorage.setItem(RAIL_KEY, o ? 'closed' : 'open'); } catch { /* storage blocked */ }
+    return !o;
+  });
   const tabs = React.useMemo(
     () => (data ? buildCardTabs({ deals: data.deals, project: data.project, trustItems: item.trustItems ?? null, details, today, allowed: data.allowed }) : []),
     [data, details, item.trustItems, today],
@@ -405,7 +415,18 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
 
         {/* ── Body: stage tabs on the left, the selected stage's details ─── */}
         <div className="flex min-h-[min(560px,75vh)] flex-1 gap-4">
-          <div role="tablist" aria-orientation="vertical" className="flex w-[262px] shrink-0 flex-col gap-2 overflow-y-auto rounded-[10px] bg-ui-surface p-2">
+          {(() => {
+            // Icons only unless opened — or when there is no tab and only a message to show.
+            const narrow = !railOpen && !!data && stepTabs.length > 0;
+            return (
+          <div role="tablist" aria-orientation="vertical" className={`flex shrink-0 flex-col gap-2 overflow-y-auto rounded-[10px] bg-ui-surface p-2 transition-[width] ${narrow ? 'w-[59px]' : 'w-[262px]'}`}>
+            {data && stepTabs.length > 0 && (
+              <button type="button" onClick={toggleRail} aria-expanded={!narrow}
+                aria-label={narrow ? 'Show the stage names' : 'Show icons only'} title={narrow ? 'Show the stage names' : 'Show icons only'}
+                className={`flex h-8 shrink-0 cursor-pointer items-center rounded-[6px] border-0 bg-transparent text-ui-text-secondary hover:bg-ui-hover-bg hover:text-ui-body focus-visible:outline-2 focus-visible:outline-ui-focus-ring ${narrow ? 'justify-center' : 'justify-end px-2'}`}>
+                {narrow ? <PanelLeftOpen size={18} aria-hidden /> : <PanelLeftClose size={18} aria-hidden />}
+              </button>
+            )}
             {!data && !error && <p className="m-0 flex items-center gap-2 p-3 text-[13px] text-ui-text-secondary"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading…</p>}
             {data && stepTabs.length === 0 && (
               <p className="m-0 p-3 text-[13px] text-ui-text-secondary">
@@ -414,6 +435,20 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
             )}
             {stepTabs.map(t => {
               const on = t.key === active?.key;
+              if (narrow) {
+                const Icon = tabIcon(t);
+                const tone = t.chip.tone;
+                return (
+                  <button
+                    key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setSelected(t.key)}
+                    aria-label={`${t.title}${t.sub ? ` · ${t.sub}` : ''} — ${t.chip.label}`} title={`${t.title}${t.sub ? ` · ${t.sub}` : ''} — ${t.chip.label}`}
+                    className={`flex h-[90px] w-full shrink-0 cursor-pointer items-center justify-center rounded-[6px] border-2 border-solid hover:brightness-95 focus-visible:outline-2 focus-visible:outline-ui-focus-ring ${on ? '' : 'border-transparent'}`}
+                    style={{ background: `var(--status-${tone}-bg)`, color: `var(--status-${tone}-fg)`, ...(on ? { borderColor: `var(--status-${tone}-fg)` } : {}) }}
+                  >
+                    <Icon size={30} strokeWidth={1.5} aria-hidden />
+                  </button>
+                );
+              }
               return (
                 <button
                   key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setSelected(t.key)}
@@ -428,6 +463,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
               );
             })}
           </div>
+            );
+          })()}
           <div role="tabpanel" className="min-w-0 flex-1 overflow-y-auto rounded-[8px] border border-solid border-ui-divider bg-ui-surface p-6">
             {error ? <p className="m-0 text-[13px] font-medium" style={{ color: 'var(--status-t10-fg)' }}>{error}</p>
               : active ? <Detail tab={active} project={data?.project ?? null} details={details} today={today} onOpenDeal={setOpenDeal} focus={focus} onOpenRow={openRow} />
@@ -448,6 +485,16 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
       )}
     </ModalPanel>
   );
+}
+
+const RAIL_KEY = 'boardItem.stageRail.v1';
+/** The stage menu's icon for a tab (Figma 1228:10121). */
+const TAB_ICON: Record<string, LucideIcon> = {
+  finalization: DraftingCompass, po_pf: Cog, production: Loader, shipping: Ship, installation: Hammer, finance: Landmark,
+};
+function tabIcon(t: CardTab): LucideIcon {
+  if (t.view === 'deal') return t.phase === 'potential' ? Target : Handshake;
+  return TAB_ICON[t.key] ?? CircleDashed;
 }
 
 /** Figma Status Chip: tone + icon + label (colour is never the only signal). */
