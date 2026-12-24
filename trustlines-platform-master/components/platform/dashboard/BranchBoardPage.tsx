@@ -882,13 +882,13 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   const trustKpi = (key: KpiItem['key'], label: string, stages: TrustStage[]): KpiItem => {
     const rows = trustCards.filter(c => stages.includes(c.stage));
     const fresh = rows.filter(c => c.createdAt >= weekAgo).length;
-    return { key, label, value: rows.length, href: '/tlines-pm', badge: fresh > 0 ? `+${fresh} New` : undefined };
+    return { key, label, value: rows.length, href: '/dashboard', badge: fresh > 0 ? `+${fresh} New` : undefined };
   };
   const useTrust = trustCards.length > 0;
   const trustNew = trustCards.filter(c => c.createdAt >= weekAgo).length;
   const kpis: KpiItem[] = [
     useTrust
-      ? { key: 'active', label: 'Active Projects', value: trustCards.length, href: '/tlines-pm', badge: trustNew > 0 ? `+${trustNew} New` : undefined }
+      ? { key: 'active', label: 'Active Projects', value: trustCards.length, href: '/dashboard', badge: trustNew > 0 ? `+${trustNew} New` : undefined }
       : {
           key: 'active', label: 'Active Projects', value: activeCount, href: '/projects',
           // Overdue is the more urgent signal; fall back to "new this week" when nothing is late.
