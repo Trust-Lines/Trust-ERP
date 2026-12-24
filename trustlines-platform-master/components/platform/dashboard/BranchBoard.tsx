@@ -434,7 +434,8 @@ function Card({ item, section, onOpen }: {
             ) : since ? <DateStack parts={since} /> : <span className="text-[13px] font-bold leading-tight">—</span>}
           </span>
         </span>
-        <InstallTile item={item} />
+        {/* The Trust Lines PMs view has no installation date: T-Lines plans the installation. */}
+        {!trustView && <InstallTile item={item} />}
       </span>
     </div>
   );
