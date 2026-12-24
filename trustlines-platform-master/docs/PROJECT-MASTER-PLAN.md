@@ -2239,6 +2239,17 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-24 (Supabase Security Advisor follow-up) — migration 186 (NOT applied yet)
+- search_path pinned (public, extensions, pg_temp) on the 14 flagged functions.
+- anon can no longer call the RLS helper functions (auth_role, auth_sees_all_projects, has_lead_task_assigned_to_me,
+  is_internal, is_internal_role, marketing_pr_can_see_prospect); signed-in users keep them. web_can_edit stays
+  callable by anon on purpose (public web_* read policies call it). Trigger-only handle_new_user / rls_auto_enable
+  are not callable through the API.
+- audit_log insert and project_steps all-access policies were "to public"; now signed-in users only.
+- Left as is on purpose: tables with RLS on and no policy (service role only, by design); client / company
+  write policies for signed-in users (the Clients page writes from the browser).
+- To do in the Supabase dashboard: Auth → enable leaked password protection.
+- Files: supabase/migrations/186_advisor_hardening.sql.
 2026-12-24 (Settings → Task owners) — migration 185 (NOT applied yet)
 - task_owners: who handles what, one row per duty — type:<TYPE> (from the Trust System's types), sign:t, hold:t,
   hold:pm, payment — each with groups (roles: every active member) and / or single people. RLS on, no browser
