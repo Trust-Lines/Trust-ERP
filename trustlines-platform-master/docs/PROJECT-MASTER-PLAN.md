@@ -2239,6 +2239,14 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-24 (Project page cockpit follows the Trust System)
+- The project page cockpit (phase rail, warnings, Next actions, Types) now reads projects the Trust System / installation
+  plan know the same way the PM workspace does: phase from the Trust stage + installation plan, Types from the Trust
+  items (status, PO / PF signatures), warnings only the live ones (approvals, change requests, site, customer
+  acceptance, holds, installation alerts). No more "No handover record yet" / "Start the project handover" on
+  imported projects. Projects the Trust System doesn't know keep the engine's own reading.
+- lib/workspace/live.ts: the overlay is now liveOverlay(), shared by withLiveStatus() and the cockpit.
+- Files: lib/lifecycle/cockpitData.ts, lib/workspace/live.ts, tests/cockpitTrustItems.test.ts.
 2026-12-24 (PM Workspace — status shows the problem)
 - Project status chip shows the problem itself (e.g. "Site readiness not started", "Installation #480: overdue")
   instead of a bare "Blocked" / "On hold"; "+N" when there are more, all listed on hover.
