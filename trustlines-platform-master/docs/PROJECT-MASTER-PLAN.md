@@ -2239,6 +2239,10 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-24 (PM Workspace — status shows the problem)
+- Project status chip shows the problem itself (e.g. "Site readiness not started", "Installation #480: overdue")
+  instead of a bare "Blocked" / "On hold"; "+N" when there are more, all listed on hover.
+- Files: components/platform/workspace/PmWorkspaceClient.tsx.
 2026-12-24 (Supabase Security Advisor follow-up) — migration 186 (NOT applied yet)
 - search_path pinned (public, extensions, pg_temp) on the 14 flagged functions.
 - anon can no longer call the RLS helper functions (auth_role, auth_sees_all_projects, has_lead_task_assigned_to_me,
