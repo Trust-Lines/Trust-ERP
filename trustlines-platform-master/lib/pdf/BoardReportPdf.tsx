@@ -52,13 +52,13 @@ const s = StyleSheet.create({
   kpiNum: { fontSize: 16, fontFamily: 'Helvetica-Bold' },
   kpiLabel: { fontSize: 5.5 },
   date: { fontSize: 12, fontFamily: 'Helvetica-Bold', backgroundColor: '#e4e7ee', paddingVertical: 4, paddingHorizontal: 10, borderRadius: 3 },
-  band: { flexDirection: 'row', gap: 8, alignItems: 'stretch' },
-  cell: { flexGrow: 1, flexBasis: 0 },
+  band: { flexDirection: 'row', alignItems: 'stretch', marginHorizontal: -4 },
+  cell: { paddingHorizontal: 4 },
   colHead: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5, paddingHorizontal: 6, borderRadius: 3, color: '#ffffff', marginBottom: 5 },
   colName: { fontSize: 11, fontFamily: 'Helvetica-Bold' },
   colSub: { fontSize: 6, marginTop: 1 },
   colCount: { marginLeft: 'auto', fontSize: 13, fontFamily: 'Helvetica-Bold', backgroundColor: '#ffffff', paddingVertical: 1, paddingHorizontal: 5, borderRadius: 2 },
-  stage: { flexGrow: 1, marginBottom: 5, borderWidth: 0.6, borderStyle: 'dashed', backgroundColor: '#ffffff' },
+  stage: { marginBottom: 5, borderWidth: 0.6, borderStyle: 'dashed', backgroundColor: '#ffffff' },
   stageBar: { flexDirection: 'row', paddingVertical: 2.5, paddingHorizontal: 4 },
   stageLabel: { fontSize: 7.5, fontFamily: 'Helvetica-Bold', textTransform: 'uppercase' },
   stageCount: { marginLeft: 'auto', fontSize: 7.5, fontFamily: 'Helvetica-Bold' },
@@ -75,6 +75,8 @@ export function BoardReportPdf({ title, subtitle, printedAt, fields, stages, col
   const cols = REPORT_FIELDS.filter(f => fields.includes(f.key));
   const count = (c: ReportColumn) => stages.reduce((n, st) => n + (c.sections[st.key]?.length ?? 0), 0);
   const total = columns.reduce((n, c) => n + count(c), 0);
+  // A fixed width per column: a band that breaks across pages keeps its columns where they were.
+  const cell = [s.cell, { width: `${100 / Math.max(1, columns.length)}%` }];
   const [size, orientation] = paper === 'A3-portrait' ? ['A3', 'portrait'] as const : paper === 'A4-landscape' ? ['A4', 'landscape'] as const : ['A3', 'landscape'] as const;
   return (
     <Document title={`${title} — ${printedAt}`} author="Trust Lines ERP">
@@ -95,50 +97,59 @@ export function BoardReportPdf({ title, subtitle, printedAt, fields, stages, col
           </View>
           <Text style={s.date}>{printedAt}</Text>
         </View>
-        {/* Column heads, then one band per stage so a stage lines up across the columns (like the sheet). */}
-        <View style={s.band} wrap={false}>
+        {/* Column heads on every page, then one band per stage so a stage starts on the same line in every
+            column (like the sheet). Stages with no project are left out. A band may break across pages:
+            rows never split, and what doesn't fit goes on, with its table, on the next page. */}
+        <View style={s.band} fixed>
           {columns.map((c, ci) => (
-            <View key={ci} style={[s.cell, s.colHead, { backgroundColor: c.color }]}>
-              <View>
-                <Text style={s.colName}>{c.name}</Text>
-                {c.sub ? <Text style={s.colSub}>{c.sub}</Text> : null}
+            <View key={ci} style={cell}>
+              <View style={[s.colHead, { backgroundColor: c.color }]}>
+                <View>
+                  <Text style={s.colName}>{c.name}</Text>
+                  {c.sub ? <Text style={s.colSub}>{c.sub}</Text> : null}
+                </View>
+                <Text style={[s.colCount, { color: c.color }]}>{count(c)}</Text>
               </View>
-              <Text style={[s.colCount, { color: c.color }]}>{count(c)}</Text>
             </View>
           ))}
         </View>
-        {stages.map(st => (
-          <View key={st.key} style={s.band} wrap={false}>
-            {columns.map((c, ci) => {
-              const rows = c.sections[st.key] ?? [];
-              return (
-                <View key={ci} style={[s.cell, s.stage, { borderColor: st.fg }]}>
-                  <View style={[s.stageBar, { backgroundColor: st.bg, color: st.fg }]}>
-                    <Text style={s.stageLabel}>{st.label}</Text>
-                    <Text style={s.stageCount}>{rows.length}</Text>
-                  </View>
-                  {rows.length > 0 && (
+        {stages.flatMap(st => {
+          const max = Math.max(0, ...columns.map(c => c.sections[st.key]?.length ?? 0));
+          if (!max) return [];
+          return [
+            <View key={st.key} style={s.band}>
+              {columns.map((c, ci) => {
+                const rows = c.sections[st.key] ?? [];
+                if (!rows.length) return <View key={ci} style={cell} />;
+                return (
+                  <View key={ci} style={cell}>
+                  <View style={[s.stage, { borderColor: st.fg }]}>
+                    <View style={[s.stageBar, { backgroundColor: st.bg, color: st.fg }]} minPresenceAhead={40}>
+                      <Text style={s.stageLabel}>{st.label}</Text>
+                      <Text style={s.stageCount}>{rows.length}</Text>
+                    </View>
                     <View style={s.th}>
                       {cols.map(f => <Text key={f.key} style={[s.thCell, { flex: f.weight }]}>{f.label}</Text>)}
                     </View>
-                  )}
-                  {rows.map((r, ri) => (
-                    <View key={ri} style={s.tr}>
-                      {cols.map(f => (
-                        <View key={f.key} style={[s.td, { flex: f.weight }]}>
-                          <Text style={f.key === 'no' ? [s.bold, { color: r.late ? '#b42318' : st.fg }] : f.key === 'title' ? s.bold : undefined}>{r[f.key] || ''}</Text>
-                          {f.key === 'title' && (r.hold || r.late) && (
-                            <Text style={[s.tag, { color: r.late ? '#b42318' : '#8a5a00' }]}>{[r.late && 'LATE', r.hold && 'ON HOLD'].filter(Boolean).join(' · ')}</Text>
-                          )}
-                        </View>
-                      ))}
-                    </View>
-                  ))}
-                </View>
-              );
-            })}
-          </View>
-        ))}
+                    {rows.map((r, ri) => (
+                      <View key={ri} style={s.tr} wrap={false}>
+                        {cols.map(f => (
+                          <View key={f.key} style={[s.td, { flex: f.weight }]}>
+                            <Text style={f.key === 'no' ? [s.bold, { color: r.late ? '#b42318' : st.fg }] : f.key === 'title' ? s.bold : undefined}>{r[f.key] || ''}</Text>
+                            {f.key === 'title' && (r.hold || r.late) && (
+                              <Text style={[s.tag, { color: r.late ? '#b42318' : '#8a5a00' }]}>{[r.late && 'LATE', r.hold && 'ON HOLD'].filter(Boolean).join(' · ')}</Text>
+                            )}
+                          </View>
+                        ))}
+                      </View>
+                    ))}
+                  </View>
+                  </View>
+                );
+              })}
+            </View>
+          ];
+        })}
         <View style={s.foot} fixed>
           <Text>Trust Lines ERP · Dashboard · {subtitle}</Text>
           <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} / ${totalPages}`} />
