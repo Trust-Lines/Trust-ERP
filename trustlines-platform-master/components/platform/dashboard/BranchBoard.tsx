@@ -120,6 +120,10 @@ const assignKey = (item: BoardCardItem, role: AssignRole) =>
 /** Dragging a card onto another stage (board_stage_overrides, 166). Off when the viewer can't set stages. */
 /** Opens a card by its id — a partial shipment's twin. */
 const TwinContext = React.createContext<(id: string) => void>(() => {});
+/** Columns by Trust Lines PMs: Trust's own view — the card carries a fixed "To Trust" date tile. */
+const TrustViewContext = React.createContext(false);
+/** Steps T-Lines does before a project reaches Trust Lines: never shown in the Trust Lines PMs view. */
+const PRE_TRUST_STAGES = new Set(['opportunity', 'leads']);
 
 const MoveContext = React.createContext<{
   canMove: boolean;
@@ -278,6 +282,8 @@ function Card({ item, section, onOpen }: {
   const tint = section.bg;
   const openTwin = React.useContext(TwinContext);
   const since = dateParts(item.stageSince ?? null);
+  const trustView = React.useContext(TrustViewContext);
+  const toTrust = dateParts(item.trustSince ?? null);
   const fit = React.useContext(CardFitContext);
   const { canMove, dragging, setDragging } = React.useContext(MoveContext);
   // A shipped part has no stage of its own to move: it follows its shipment.
@@ -327,7 +333,7 @@ function Card({ item, section, onOpen }: {
           )}
         </span>
         {/* Put here by a PM (board_stage_overrides), not worked out by the board. */}
-        {(item.override || item.timeline || item.trustSince) && (
+        {(item.override || item.timeline || (item.trustSince && !trustView)) && (
         <span className="flex h-4 min-w-0 shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap">
         {item.override && (
           <span className="inline-flex h-4 w-fit shrink-0 items-center rounded-full border border-current px-1.5 text-[10px] font-semibold leading-none"
@@ -335,7 +341,7 @@ function Card({ item, section, onOpen }: {
             PM set
           </span>
         )}
-        {item.trustSince && (
+        {item.trustSince && !trustView && (
           <span className="inline-flex h-4 w-fit shrink-0 items-center rounded-full px-1.5 text-[10px] font-semibold leading-none"
             style={{ background: fg, color: tint }}
             title={`Went to Trust Lines on ${item.trustSince} (opened in the Trust System)`}>
@@ -407,6 +413,16 @@ function Card({ item, section, onOpen }: {
       {/* One column of tiles, one under the other: since when it is in this step, then installation. */}
       {/* Late: the dates are written in alarm red too. */}
       <span className="flex w-16 shrink-0 flex-col gap-1.5" style={late ? { color: 'var(--status-t10-fg)' } : undefined}>
+        {trustView && (
+          // Fixed: the day the project went to Trust Lines (opened in the Trust System) — it doesn't move with the stage.
+          <span className="flex flex-1 flex-col overflow-hidden rounded-[4px] bg-ui-surface-elevated"
+            title={item.trustSince ? `Went to Trust Lines on ${item.trustSince} (opened in the Trust System)` : 'Not opened in the Trust System yet'}>
+            <TileHead>To Trust</TileHead>
+            <span className="flex flex-1 items-center justify-center px-1 py-1.5">
+              {toTrust ? <DateStack parts={toTrust} /> : <span className="text-[13px] font-bold leading-tight">—</span>}
+            </span>
+          </span>
+        )}
         <span className="flex flex-1 flex-col overflow-hidden rounded-[4px] bg-ui-surface-elevated"
           title={item.onHold ? item.holdReason ?? undefined : since ? `In ${section.label} since ${item.stageSince}` : 'Since when it is in this step is not known yet'}>
           <TileHead>Step since</TileHead>
@@ -988,9 +1004,10 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   // Every stage of the board, in board order (columns share their stages).
   const stageOptions = React.useMemo(() => {
     const seen = new Map<string, string>();
-    for (const c of columns) for (const sec of c.sections) if (!seen.has(sec.key)) seen.set(sec.key, sec.label);
+    const trustOnly = byPmNow && columnsBy === 'trust_pms';
+    for (const c of columns) for (const sec of c.sections) if (!seen.has(sec.key) && !(trustOnly && PRE_TRUST_STAGES.has(sec.key))) seen.set(sec.key, sec.label);
     return [...seen].map(([value, label]) => ({ value, label }));
-  }, [columns]);
+  }, [columns, byPmNow, columnsBy]);
 
   // Stage bars: every stage starts open. Each bar folds / opens only its own stage in its own
   // column — keyed by column + stage.
@@ -1027,7 +1044,8 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
     const forAudience = (sec: BoardSection) => (aud === 'leads' ? sec.key === 'leads' : aud === 'both' || sec.key !== 'leads');
     // "Leads" alone: only the Leads rows, by their own date (the step picker is for client steps).
     const stage = aud === 'leads' ? '' : pickedStage;
-    const stageShown = (sec: BoardSection) => !hiddenStages.has(sec.key) && (!onlyStages.size || onlyStages.has(sec.key));
+    const trustOnly = byPmNow && columnsBy === 'trust_pms';
+    const stageShown = (sec: BoardSection) => !(trustOnly && PRE_TRUST_STAGES.has(sec.key)) && !hiddenStages.has(sec.key) && (!onlyStages.size || onlyStages.has(sec.key));
     return (shown.length ? shown : columns).map(column => ({
       ...column,
       sections: (stage === DEAL_CLOSED
@@ -1039,7 +1057,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
     }))
       // The by-PM "Unassigned" column only shows while the filters leave it a card.
       .filter(c => c.regionCode !== `pm:${NOBODY}` || c.sections.some(s => s.items.length > 0));
-  }, [columns, picked, dateFrom, dateTo, pickedStage, stageSpells, company, audience, leadCount, hiddenStages, onlyStages]);
+  }, [columns, picked, dateFrom, dateTo, pickedStage, stageSpells, company, audience, leadCount, hiddenStages, onlyStages, byPmNow, columnsBy]);
 
   // Stages / Accounts, remembered per browser. Every account starts open; a click folds it.
   const [view, setView] = React.useState<BoardView>('stages');
@@ -1130,6 +1148,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
           Every column keeps one fixed width (BOARD_COL_MIN) on every screen: a wide screen spreads
           them out, a smaller one scrolls sideways (scrollbar / Shift + wheel) instead of squeezing the
           cards. Phones stack the columns. */}
+      <TrustViewContext.Provider value={byPmNow && columnsBy === 'trust_pms'}>
       <CardFitContext.Provider value={fit}>
       <div
         ref={gridRef}
@@ -1146,6 +1165,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
         ))}
       </div>
       </CardFitContext.Provider>
+      </TrustViewContext.Provider>
       </>)}
     </div>
   );
