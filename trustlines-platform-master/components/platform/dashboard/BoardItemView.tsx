@@ -18,6 +18,8 @@ import { OpportunityQuickView } from '@/components/platform/marketing/Opportunit
 import { ProspectQuickView } from '@/components/platform/marketing/ProspectQuickView';
 import { StepStrip, type ContactStep } from '@/components/platform/marketing/prospect-detail/StepStrip';
 import { BoardTaskPanel } from './BoardTaskPanel';
+import { BoardNotesButton } from './BoardNotes';
+import { archiveKey } from '@/lib/board/archive';
 import { BoardTimelinePanel } from './BoardTimelinePanel';
 import { PartialShipBar } from './PartialShip';
 import { rowsForCard } from '@/lib/board/partialShip';
@@ -370,6 +372,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
               </div>
               <span className="h-9 w-px bg-ui-divider" aria-hidden />
               <div className="flex items-center gap-2">
+                {/* Open notes on the project (board_notes, 182) — every card of the number shares them. */}
+                <BoardNotesButton noteKey={archiveKey(item)} title={`${item.projectNo ? `#${item.projectNo} ` : ''}${item.title}`} />
                 <button type="button" onClick={notYet} className="flex h-10 items-center gap-2 rounded-[6px] border border-solid pl-5 pr-6 text-[13px] font-medium hover:brightness-95" style={{ background: 'var(--status-t10-bg)', borderColor: 'var(--status-t10-fg)', color: 'var(--status-t10-fg)' }}>
                   <Trash size={16} aria-hidden /> Delete
                 </button>
