@@ -2239,6 +2239,22 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-24 (Security lockdown + faster pages) — migration 184 (NOT applied yet)
+- Probed the live API with only the public anon key: profiles was readable by anyone (names, emails, roles, 3
+  signature images) and RLS was never enabled on it; set_global_next_number / reserve_global_number (SECURITY
+  DEFINER) were callable by anyone (functions are EXECUTE for PUBLIC). 184_security_lockdown.sql: RLS on profiles,
+  read for signed-in users only, no browser writes; number counter / rate limit / create_document_approval
+  service-role only; anon access removed from every other table still without RLS (web_* left as they are).
+- /auth/callback: "next" must be a path on this site (was an open redirect: next=@evil.com).
+- middleware: public paths match whole segments ('/quote' no longer opens a future '/quotes').
+- next.config: nosniff, Referrer-Policy, and no framing by other sites except the public link / QR pages.
+- Speed: (platform)/layout reads in 2 parallel rounds instead of 6 serial ones; the Dashboard starts its
+  independent reads together (was ~10 serial round trips); the Trust System list (~640 KB, ~0.8 s) is kept 30 s per
+  server instance and shared by simultaneous requests — creating a project, picking a number and partial shipping
+  read it fresh.
+- Files: supabase/migrations/184_security_lockdown.sql, app/auth/callback/route.ts, middleware.ts, next.config.ts,
+  app/(platform)/layout.tsx, components/platform/dashboard/BranchBoardPage.tsx, lib/trust/board.ts,
+  lib/trust/createProject.ts, lib/projects/number.ts, app/api/tlines-dashboard/partial-ship/route.ts.
 2026-11-18 (Approvals: fake sample rows removed) — no migration, no API change
 - /approvals showed 6 hard-coded fake requests (SAMPLE_REQUESTS: Maya Chen, "Figma Enterprise renewal" …) whenever the
   user had no real approvals, and they went into the CSV export too (AGENTS.md §8: no mock production data). Removed.

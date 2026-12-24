@@ -159,10 +159,43 @@ export function trustConnection(): { base: string; key: string; where: string } 
   return { base, key, where: `${host}, ${keyName}` };
 }
 
-export async function loadTrustProjects({ includeDone = false }: { includeDone?: boolean } = {}): Promise<{ projects: TrustProject[]; error: string | null }> {
+// The whole Trust System list is one ~640 KB answer that takes most of a second, and the dashboard
+// asked for it on every page load. Kept here for a short while (per server instance) and shared by
+// requests that ask at the same time; a failed read is never kept. Callers that must see a project
+// created a moment ago (creating one, picking a free number, writing to one) pass { fresh: true }.
+const TRUST_LIST_TTL_MS = 30_000;
+let trustList: { at: number; key: string; all: TrustProject[] } | null = null;
+let trustListLoading: { key: string; promise: Promise<{ all: TrustProject[] } | { error: string }> } | null = null;
+
+/** Forget the kept list (after creating a Trust project). */
+export function forgetTrustProjects(): void {
+  trustList = null;
+}
+
+export async function loadTrustProjects({ includeDone = false, fresh = false }: { includeDone?: boolean; fresh?: boolean } = {}): Promise<{ projects: TrustProject[]; error: string | null }> {
   const conn = trustConnection();
   if ('error' in conn) return { projects: [], error: conn.error };
-  const { base, key, where } = conn;
+  const cacheKey = `${conn.base}|${conn.key.length}`;
+  let got: { all: TrustProject[] } | { error: string };
+  if (!fresh && trustList && trustList.key === cacheKey && Date.now() - trustList.at < TRUST_LIST_TTL_MS) {
+    got = { all: trustList.all };
+  } else if (!fresh && trustListLoading && trustListLoading.key === cacheKey) {
+    got = await trustListLoading.promise;
+  } else {
+    const promise = fetchTrustList(conn);
+    if (!fresh) trustListLoading = { key: cacheKey, promise };
+    try { got = await promise; } finally { if (trustListLoading?.promise === promise) trustListLoading = null; }
+    if ('all' in got) trustList = { at: Date.now(), key: cacheKey, all: got.all };
+  }
+  if ('error' in got) return { projects: [], error: got.error };
+  const { all } = got;
+  // Finished (DONE) projects only when asked — e.g. a supplier's work history.
+  const live = all.filter(p => !p.deletedAt && (includeDone || p.status !== 'DONE'));
+  if (!live.length) return { projects: [], error: `no projects returned (${all.length} in total) — ${conn.where}` };
+  return { projects: live, error: null };
+}
+
+async function fetchTrustList({ base, key, where }: { base: string; key: string; where: string }): Promise<{ all: TrustProject[] } | { error: string }> {
   const all: TrustProject[] = [];
   try {
     for (let page = 1; page <= 50; page++) {
@@ -180,10 +213,7 @@ export async function loadTrustProjects({ includeDone = false }: { includeDone?:
   } catch (e) {
     const msg = e instanceof Error ? (e.name === 'TimeoutError' ? 'timed out' : e.message) : String(e);
     console.error('[trust board] projects unavailable:', msg);
-    return { projects: [], error: `${msg} — ${where}` };
+    return { error: `${msg} — ${where}` };
   }
-  // Finished (DONE) projects only when asked — e.g. a supplier's work history.
-  const live = all.filter(p => !p.deletedAt && (includeDone || p.status !== 'DONE'));
-  if (!live.length) return { projects: [], error: `no projects returned (${all.length} in total) — ${where}` };
-  return { projects: live, error: null };
+  return { all };
 }

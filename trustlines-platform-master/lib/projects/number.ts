@@ -27,7 +27,7 @@ export async function usedProjectNumbers(admin: any): Promise<Set<number>> {
     readAll(admin, 'projects', 'code'),
     readAll(admin, 'opportunities', 'external_project_code'),
     readAll(admin, 'prospect_potentials', 'external_project_code'),
-    loadTrustProjects({ includeDone: true }),
+    loadTrustProjects({ includeDone: true, fresh: true }),
   ]);
   if (trust.error) throw new ProjectNumberError(`The Trust System couldn't be read to check the project number (${trust.error}) — try again in a moment.`);
   const used = new Set<number>();

@@ -47,7 +47,7 @@ export async function POST(req: Request) {
   if (shippedOn > today()) return NextResponse.json({ error: 'The ship date can’t be in the future' }, { status: 400 });
 
   // The rows must be this project's, and not all of them (that is a normal shipment).
-  const trust = await loadTrustProjects();
+  const trust = await loadTrustProjects({ fresh: true });
   const project = trust.projects.find(p => p.projectNo.toUpperCase() === projectNo);
   if (!project) return NextResponse.json({ error: trust.error ? `The Trust System couldn’t be read: ${trust.error}` : 'This project isn’t in the Trust System' }, { status: 400 });
   const keys = new Set(withItemKeys(project.items).map(i => i.key));
