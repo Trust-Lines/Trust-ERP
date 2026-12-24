@@ -3,7 +3,28 @@
 import { MultiFilter } from '@/components/platform/production/MultiFilter';
 import { StatusPill, statusText } from './StatusPill';
 import { BoardPrintButton, type ReportData } from './BoardPrint';
-import type { ReportGroup, ReportRow } from '@/lib/pdf/BoardReportPdf';
+import type { ReportColumn, ReportRow, ReportStage } from '@/lib/pdf/BoardReportPdf';
+
+/** A board colour (often "var(--board-…)") as a plain colour for the PDF, read from the light theme. */
+function printColors(): (c: string | undefined, fallback: string) => string {
+  const root = document.documentElement;
+  const dark = root.classList.contains('dark');
+  if (dark) root.classList.remove('dark');
+  const css = getComputedStyle(root);
+  const cache = new Map<string, string>();
+  const resolve = (c: string | undefined, fallback: string): string => {
+    if (!c) return fallback;
+    const m = /^var\((--[\w-]+)(?:,\s*([^)]+))?\)$/.exec(c.trim());
+    if (!m) return c;
+    if (!cache.has(m[1]!)) cache.set(m[1]!, css.getPropertyValue(m[1]!).trim());
+    const v = cache.get(m[1]!) || m[2] || '';
+    return v ? resolve(v, fallback) : fallback;
+  };
+  // Read every value now, then put the theme back.
+  const done = (c: string | undefined, fallback: string) => resolve(c, fallback);
+  queueMicrotask(() => { if (dark) root.classList.add('dark'); });
+  return done;
+}
 import { BOARD_STAGE_LABEL, type StageOverride } from '@/lib/board/stageOverride';
 import { opensInTrust, trustOpenWarning } from '@/lib/board/handoverRule';
 import * as React from 'react';
@@ -1097,14 +1118,14 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   const getReport = React.useCallback((): ReportData => {
     const names = new Map(people.map(p => [p.value, p.label]));
     const who = (i: BoardCardItem, role: AssignRole) => { const id = personOf(i, role); return id ? names.get(id) ?? '' : ''; };
-    const d = (iso: string | null | undefined) => (iso ? fmtShort(iso) : '');
-    const rowOf = (i: BoardCardItem, sec: BoardSection): ReportRow => ({
+    // Short dates (11/21/2026) so they fit the sheet's narrow columns.
+    const d = (iso: string | null | undefined) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? ''); return m ? `${Number(m[2])}/${Number(m[3])}/${m[1]}` : ''; };
+    const rowOf = (i: BoardCardItem): ReportRow => ({
       no: [i.badgeTop, i.badgeBottom].filter(Boolean).join(' '),
       title: i.title,
       address: i.subtitle ? siteLine(i.subtitle) : '',
       types: i.category ?? '',
       branch: i.region?.short ?? '',
-      stage: sec.label,
       since: d(i.stageSince),
       install: d(i.installDate),
       toTrust: d(i.trustSince),
@@ -1115,19 +1136,18 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
       note: [i.onHold ? i.holdReason : null, i.note].filter(Boolean).join(' — '),
       hold: i.onHold, late: i.timeline?.status === 'late',
     });
-    const colName = (c: BoardColumn) => c.name ?? c.title ?? c.regionCode;
-    const groups: ReportGroup[] = visible.map(c => ({
-      title: colName(c),
-      sub: `${c.sections.reduce((n, sec) => n + sec.items.length, 0)} projects`,
-      parts: c.sections.filter(sec => sec.items.length > 0).map(sec => ({ title: sec.label, rows: sec.items.map(i => rowOf(i, sec)) })),
-    })).filter(g => g.parts.length > 0);
-    const stageOrder = new Map<string, string>();
-    for (const c of visible) for (const sec of c.sections) if (!stageOrder.has(sec.key)) stageOrder.set(sec.key, sec.label);
-    const byStage: ReportGroup[] = [...stageOrder].map(([key, label]) => ({
-      title: label,
-      parts: visible.map(c => ({ title: colName(c), rows: (c.sections.find(sec => sec.key === key)?.items ?? []).map(i => rowOf(i, c.sections.find(sec => sec.key === key)!)) }))
-        .filter(p => p.rows.length > 0),
-    })).filter(g => g.parts.length > 0);
+    const colName = (c: BoardColumn) => c.person ? (c.title ?? c.name ?? c.regionCode) : (c.name ?? c.title ?? c.regionCode);
+    const color = printColors();
+    const stageMap = new Map<string, ReportStage>();
+    for (const c of visible) for (const sec of c.sections) {
+      if (!stageMap.has(sec.key)) stageMap.set(sec.key, { key: sec.key, label: sec.label, bg: color(sec.bg, '#eef1f6'), fg: color(sec.labelColor ?? sec.accent, '#1f2a3d') });
+    }
+    const reportColumns: ReportColumn[] = visible.map(c => ({
+      name: colName(c),
+      sub: c.person?.subtitle ?? '',
+      color: color(c.headerColor, '#1f2a3d'),
+      sections: Object.fromEntries(c.sections.map(sec => [sec.key, sec.items.map(i => rowOf(i))])),
+    }));
     const shownCols = visible.length === columns.length ? `all ${viewLabel === 'Regions' ? 'branches' : 'PMs'}` : visible.map(colName).join(', ');
     const subtitle = [
       shownCols,
@@ -1136,7 +1156,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
       hiddenStages.size ? `hidden: ${stageOptions.filter(o => hiddenStages.has(o.value)).map(o => o.label).join(', ')}` : null,
       dateFrom || dateTo ? `dates ${dateFrom || '…'} – ${dateTo || '…'}` : null,
     ].filter(Boolean).join(' · ');
-    return { groups, byStage, subtitle };
+    return { columns: reportColumns, stages: [...stageMap.values()], subtitle };
   }, [visible, columns, people, personOf, company, onlyStages, hiddenStages, stageOptions, dateFrom, dateTo, viewLabel]);
   const collapseAll = groupsByColumn && allKeys.length > 0
     ? { label: allOpen ? 'Collapse all' : 'Expand all', run: () => setExpanded(allOpen ? new Set() : new Set(allKeys)) }
