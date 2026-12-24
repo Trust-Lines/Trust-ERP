@@ -248,8 +248,16 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
       containerClassName="px-4 py-[3vh]"
     >
       <div
-        className="flex h-[94vh] w-[96vw] max-w-[1616px] flex-col gap-6 overflow-hidden rounded-[11px] bg-ui-page-bg p-8 shadow-04"
+        className="relative flex h-[94vh] w-[96vw] max-w-[1616px] flex-col gap-6 overflow-hidden rounded-[11px] bg-ui-page-bg p-8 shadow-04"
       >
+        {/* Close: fixed in the top-right corner like the step strip — it stays in view while the body scrolls.
+            Client Info has its own (the Contact's header). */}
+        {!(shownStep === 'client' && data?.prospectId) && (
+          <button type="button" aria-label="Close" onClick={onClose}
+            className={`absolute right-6 top-6 z-10 flex size-10 items-center justify-center rounded-[6px] bg-ui-page-bg hover:bg-ui-hover-bg ${HEADING}`}>
+            <X size={32} strokeWidth={1.5} aria-hidden />
+          </button>
+        )}
         <StepStrip
           flush step={shownStep} disabled={data?.prospectId ? [] : ['client']}
           onStep={s => { setStep(s); setSelected(null); }}
@@ -349,9 +357,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
           </div>
 
           <div className="flex shrink-0 flex-col items-end justify-between gap-6 self-stretch">
-            <button type="button" aria-label="Close" onClick={onClose} className={`-m-1 flex size-10 items-center justify-center rounded-[6px] hover:bg-ui-hover-bg ${HEADING}`}>
-              <X size={32} strokeWidth={1.5} aria-hidden />
-            </button>
+            {/* The close button sits fixed in the panel's top-right corner (below); this keeps its room. */}
+            <span className="size-10" aria-hidden />
             <div className="flex flex-wrap items-center justify-end gap-4">
               <div className="flex items-center gap-2">
                 {/* Open notes on the project (board_notes, 182) — every card of the number shares them. */}
