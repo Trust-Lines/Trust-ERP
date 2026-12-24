@@ -2239,6 +2239,16 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-24 (Settings → Task owners) — migration 185 (NOT applied yet)
+- task_owners: who handles what, one row per duty — type:<TYPE> (from the Trust System's types), sign:t, hold:t,
+  hold:pm, payment — each with groups (roles: every active member) and / or single people. RLS on, no browser
+  access; edited through /api/settings/task-owners (GET / PUT, audit task_owners.updated).
+- Settings → Task owners tab (TaskOwnersCard): every type with its Trust row count, pick groups / people, saved at
+  once, "Goes to: …" shows who it reaches. Roles page switch "Choose task owners" (edit.task_owners, GM only until set).
+- Next: My Tasks reads these owners and the live Trust System to list each person's real work.
+- Files: supabase/migrations/185_task_owners.sql, lib/tasks/owners.ts, app/api/settings/task-owners/route.ts,
+  components/platform/settings/TaskOwnersCard.tsx, components/platform/settings/SettingsClient.tsx,
+  app/(platform)/settings/page.tsx, lib/permissions/catalog.ts.
 2026-12-24 (Security lockdown + faster pages) — migration 184 (NOT applied yet)
 - Probed the live API with only the public anon key: profiles was readable by anyone (names, emails, roles, 3
   signature images) and RLS was never enabled on it; set_global_next_number / reserve_global_number (SECURITY
