@@ -261,26 +261,28 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // The installation plan (installations, 142 / 179), rows in its trash left out. Read for every
   // viewer: the types taken into installation leave their project's card (lib/installations/split).
   // Only people allowed to open the plan get its Installation / Completed cards (below).
+  // A Supabase query is a "thenable", not a Promise: it only runs once something calls .then, and it
+  // has no .catch. start() runs it now and keeps a failure from being reported as unhandled while it
+  // waits — the error still surfaces where the value is awaited.
+  const start = <T,>(q: PromiseLike<T>): Promise<T> => { const p = Promise.resolve(q); p.catch(() => {}); return p; };
   const planRowsP: Promise<InstallRow[]> = regionCodes.length === 0 ? Promise.resolve([]) : admin.from('installations').select('*')
     .order('sort_order', { ascending: true }).limit(2000)
     .then((r: { data: InstallRow[] | null; error: { message: string } | null }) => {
       if (r.error) console.error('[dashboard] installation plan unavailable (migration 142?):', r.error.message);
       return (r.data ?? []).filter(i => !i.deleted_at);
     });
-  const partialsP = regionCodes.length === 0 ? Promise.resolve(new Map()) : loadPartialShipments(admin);
+  start(planRowsP);
+  const partialsP = start(regionCodes.length === 0 ? Promise.resolve(new Map()) : loadPartialShipments(admin));
   const later = view === 'tlines' ? {
-    overrides: loadStageOverrides(admin),
-    archived: loadArchivedKeys(admin),
-    spells: loadStageSpells(admin),
-    timeline: loadTimelineSettings(admin),
-    marketing: admin.from('profiles')
+    overrides: start(loadStageOverrides(admin)),
+    archived: start(loadArchivedKeys(admin)),
+    spells: start(loadStageSpells(admin)),
+    timeline: start(loadTimelineSettings(admin)),
+    marketing: start<{ data: { id: string; full_name: string }[] | null }>(admin.from('profiles')
       .select('id, full_name')
       .in('role', ['marketing_pr', 'marketing_manager', 'sales_rep', 'sales_marketing_manager', 'ops_manager', 'general_manager'])
-      .eq('is_active', true).order('full_name', { ascending: true }) as Promise<{ data: { id: string; full_name: string }[] | null }>,
+      .eq('is_active', true).order('full_name', { ascending: true })),
   } : null;
-  // A failure still surfaces where the value is awaited; this only stops an "unhandled rejection"
-  // while it waits.
-  for (const p of [planRowsP, partialsP, ...Object.values(later ?? {})]) (p as Promise<unknown>).catch(() => {});
 
   const [{ data: projectRows }, opportunities, trust, accountMatcher, dealRows] = regionCodes.length === 0 && view === 'tlines'
     ? [{ data: [] }, [] as ClientOpportunityRow[], { projects: [], error: null }, buildMatcher([]), [] as DealName[]]
