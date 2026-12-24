@@ -2,6 +2,8 @@
 
 import { MultiFilter } from '@/components/platform/production/MultiFilter';
 import { StatusPill, statusText } from './StatusPill';
+import { BoardPrintButton, type ReportData } from './BoardPrint';
+import type { ReportGroup, ReportRow } from '@/lib/pdf/BoardReportPdf';
 import { BOARD_STAGE_LABEL, type StageOverride } from '@/lib/board/stageOverride';
 import { opensInTrust, trustOpenWarning } from '@/lib/board/handoverRule';
 import * as React from 'react';
@@ -1090,6 +1092,52 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   const gridRef = React.useRef<HTMLDivElement>(null);
   const fit = useCardFit(gridRef, visible);
   const cardHeight = React.useMemo(() => boardCardHeight(visible, fit), [visible, fit]);
+  // Print: the cards on the board now, as report rows (lib/pdf/BoardReportPdf).
+  const viewLabel = !byPmNow ? 'Regions' : columnsBy === 'trust_pms' ? 'Trust Lines PMs' : 'T-Lines PMs';
+  const getReport = React.useCallback((): ReportData => {
+    const names = new Map(people.map(p => [p.value, p.label]));
+    const who = (i: BoardCardItem, role: AssignRole) => { const id = personOf(i, role); return id ? names.get(id) ?? '' : ''; };
+    const d = (iso: string | null | undefined) => (iso ? fmtShort(iso) : '');
+    const rowOf = (i: BoardCardItem, sec: BoardSection): ReportRow => ({
+      no: [i.badgeTop, i.badgeBottom].filter(Boolean).join(' '),
+      title: i.title,
+      address: i.subtitle ? siteLine(i.subtitle) : '',
+      types: i.category ?? '',
+      branch: i.region?.short ?? '',
+      stage: sec.label,
+      since: d(i.stageSince),
+      install: d(i.installDate),
+      toTrust: d(i.trustSince),
+      trustPm: who(i, 'trust_pm'),
+      tlinesPm: who(i, 'tlines_pm'),
+      statuses: i.statusChips?.length ? i.statusChips.map(c => `${c.type}: ${c.statuses.map(statusText).join(', ')}`).join(' · ') : (i.statuses ?? []).join(', '),
+      deadline: timelineChip(i.timeline) ?? '',
+      note: [i.onHold ? i.holdReason : null, i.note].filter(Boolean).join(' — '),
+      hold: i.onHold, late: i.timeline?.status === 'late',
+    });
+    const colName = (c: BoardColumn) => c.name ?? c.title ?? c.regionCode;
+    const groups: ReportGroup[] = visible.map(c => ({
+      title: colName(c),
+      sub: `${c.sections.reduce((n, sec) => n + sec.items.length, 0)} projects`,
+      parts: c.sections.filter(sec => sec.items.length > 0).map(sec => ({ title: sec.label, rows: sec.items.map(i => rowOf(i, sec)) })),
+    })).filter(g => g.parts.length > 0);
+    const stageOrder = new Map<string, string>();
+    for (const c of visible) for (const sec of c.sections) if (!stageOrder.has(sec.key)) stageOrder.set(sec.key, sec.label);
+    const byStage: ReportGroup[] = [...stageOrder].map(([key, label]) => ({
+      title: label,
+      parts: visible.map(c => ({ title: colName(c), rows: (c.sections.find(sec => sec.key === key)?.items ?? []).map(i => rowOf(i, c.sections.find(sec => sec.key === key)!)) }))
+        .filter(p => p.rows.length > 0),
+    })).filter(g => g.parts.length > 0);
+    const shownCols = visible.length === columns.length ? `all ${viewLabel === 'Regions' ? 'branches' : 'PMs'}` : visible.map(colName).join(', ');
+    const subtitle = [
+      shownCols,
+      company ? COMPANY_OPTIONS.find(o => o.value === company)?.label : null,
+      onlyStages.size ? `only: ${stageOptions.filter(o => onlyStages.has(o.value)).map(o => o.label).join(', ')}` : null,
+      hiddenStages.size ? `hidden: ${stageOptions.filter(o => hiddenStages.has(o.value)).map(o => o.label).join(', ')}` : null,
+      dateFrom || dateTo ? `dates ${dateFrom || '…'} – ${dateTo || '…'}` : null,
+    ].filter(Boolean).join(' · ');
+    return { groups, byStage, subtitle };
+  }, [visible, columns, people, personOf, company, onlyStages, hiddenStages, stageOptions, dateFrom, dateTo, viewLabel]);
   const collapseAll = groupsByColumn && allKeys.length > 0
     ? { label: allOpen ? 'Collapse all' : 'Expand all', run: () => setExpanded(allOpen ? new Set() : new Set(allKeys)) }
     : null;
@@ -1115,6 +1163,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           {datesInBar && <DateFilters {...dates} />}
+          {!showGantt && <BoardPrintButton getData={getReport} viewLabel={viewLabel} />}
           {archive && !showGantt && <BoardArchiveButton />}
           {collapseAll && !showGantt && (
             <button type="button" onClick={collapseAll.run}
