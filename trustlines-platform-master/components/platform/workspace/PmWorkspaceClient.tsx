@@ -64,6 +64,15 @@ const STATUS_CHIP: Record<StatusKey, { tone: Tone; icon: typeof Check; label: st
   on_track: { tone: 't6', icon: Check, label: 'On track' },
 };
 
+/** The chip text: the problem itself rather than a bare "Blocked" / "On hold". */
+function statusText(r: PortfolioRow, key: StatusKey): { text: string; more: number } {
+  const list = key === 'blocked' ? r.blockers.filter(b => b.code !== 'items_on_hold')
+    : key === 'on_hold' ? r.blockers
+    : [];
+  if (!list.length) return { text: STATUS_CHIP[key].label, more: 0 };
+  return { text: list[0].message, more: list.length - 1 };
+}
+
 const PRODUCTION_PHASES = new Set(['PRODUCTION_LOGISTICS', 'DELIVERY_BUILD']);
 const FINALIZING_PHASES = new Set(['CLOSED_DEAL', 'PM_FINALIZATION', 'APPROVALS']);
 
@@ -268,7 +277,9 @@ export function PmWorkspaceClient({ rows, seesAll }: { rows: PortfolioRow[]; see
                 <tr><td colSpan={7} className="px-4 py-12 text-center text-[13px] text-ui-text-secondary">No projects match.</td></tr>
               )}
               {pageRows.map(r => {
-                const st = STATUS_CHIP[statusOf(r)];
+                const stKey = statusOf(r);
+                const st = STATUS_CHIP[stKey];
+                const why = statusText(r, stKey);
                 const next = r.deadlines[0];
                 const nextDays = next ? Math.round((asDate(next.targetDate).getTime() - today) / DAY_MS) : null;
                 return (
@@ -280,7 +291,10 @@ export function PmWorkspaceClient({ rows, seesAll }: { rows: PortfolioRow[]; see
                     <td className={TD_CLS}>{r.phaseLabel}</td>
                     <td className={TD_CLS}>
                       <span title={r.blockers.map(b => b.message).join(' · ') || undefined}>
-                        <ToneChip tone={st.tone} icon={st.icon}>{st.label}</ToneChip>
+                        <ToneChip tone={st.tone} icon={st.icon} className="max-w-[260px]">
+                          <span className="truncate">{why.text}</span>
+                          {why.more > 0 && <span className="shrink-0 opacity-80">+{why.more}</span>}
+                        </ToneChip>
                       </span>
                     </td>
                     <td className={cn(TD_CLS, 'max-w-[240px] truncate')}>
