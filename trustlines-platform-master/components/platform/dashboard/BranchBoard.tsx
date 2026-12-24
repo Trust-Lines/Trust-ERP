@@ -1222,7 +1222,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   assignees: { id: string; full_name: string }[];
   canEdit: boolean;
 }) {
-  const [open, setOpen] = React.useState<{ item: BoardCardItem; section: BoardSection; focus?: CardFocus; dealFocus?: { id: string; kind: 'opportunity' | 'potential' } | null } | null>(null);
+  const [open, setOpen] = React.useState<{ item: BoardCardItem; section: BoardSection; focus?: CardFocus; dealFocus?: { id: string; kind: 'opportunity' | 'potential' } | null; notes?: boolean } | null>(null);
   const [assigned, setAssigned] = React.useState<Record<string, string | null>>({});
   const assignOptions = React.useMemo(() => users.map(u => ({ value: u.id, label: u.full_name })), [users]);
   const pmOptions = React.useMemo(() => users.filter(u => u.role === 'tlines_pm').map(u => ({ value: u.id, label: u.full_name })), [users]);
@@ -1308,6 +1308,18 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   const searchParams = useSearchParams();
   const alertId = searchParams.get('alert');
   const alertStart = Math.max(0, Number(searchParams.get('i')) || 0);
+  // A Notes mention's link (?note=<card key>): open that card on its Notes chat, once.
+  const noteParam = searchParams.get('note');
+  const noteDone = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!noteParam || noteDone.current === noteParam || !columns.length) return;
+    noteDone.current = noteParam;
+    const all = columns.flatMap(c => c.sections.flatMap(s => s.items.map(item => ({ item, section: s }))));
+    const same = all.filter(c => archiveKey(c.item) === noteParam);
+    const hit = same.find(c => c.item.kind !== 'opportunity') ?? same[0];
+    if (hit) setOpen({ item: hit.item, section: hit.section, notes: true });
+    else toast.info('That project isn’t on your board (another branch, or archived).');
+  }, [noteParam, columns]);
   // The deal's own card, else the project's card (same number) — a project card shows every deal
   // of its number, so both deals of a duplicate open in the one project screen.
   const findCard = React.useCallback((id: string | null, no: string | null) => {
@@ -1361,7 +1373,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
       )}
       {open && <BoardItemView key={open.item.id} item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
         staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage} canEditTimeline={canEditTimeline}
-        canPartialShip={canPartialShip} onOpenTwin={openById}
+        canPartialShip={canPartialShip} openNotes={!!open.notes} onOpenTwin={openById}
         onSetInstall={canSetInstallDate && open.item.projectNo ? date => saveInstall(open.item, date) : undefined}
         onArchive={canArchive ? reason => archiveCard(open.item, reason) : undefined} onClose={() => setOpen(null)} />}
       {alertId && /^[0-9a-f-]{36}$/i.test(alertId) && (
