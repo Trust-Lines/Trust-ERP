@@ -58,7 +58,7 @@ const AFTER_CLOSED_TAB: Record<string, string> = {
 
 interface CardData { project: CardProject | null; deals: CardDeal[]; details: CardDetails | null; allowed: string[]; prospectId?: string | null }
 
-export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, canEditTimeline = false, canPartialShip = false, onOpenTwin, focus = null, dealFocus = null, onArchive, onSetInstall, onClose }: {
+export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, canEditTimeline = false, canPartialShip = false, openNotes = false, onOpenTwin, focus = null, dealFocus = null, onArchive, onSetInstall, onClose }: {
   /** Change the card's installation date (the deadline's proposal uses it). */
   onSetInstall?: (date: string) => Promise<boolean>;
   item: BoardCardItem;
@@ -71,6 +71,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   staff?: { id: string; full_name: string }[];
   /** Who a T Lines task can be assigned to. */
   everyone?: { id: string; full_name: string }[];
+  /** Open the Notes chat right away (a notification's link, ?note=…). */
+  openNotes?: boolean;
   /** The viewer (an assignee may tick their own task done). */
   meId?: string | null;
   /** Add / change the meeting tasks (the API checks it too). */
@@ -227,6 +229,13 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
     if (t) { setStep(t.phase === 'project' ? 'after' : 'before'); setSelected(t.key); }
   }, [dealKey, tabs]);
 
+  // Who can be @-mentioned in Notes: the T-Lines and Trust Lines staff lists, once each.
+  const notePeople = React.useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const p of [...everyone, ...staff]) if (p.id && p.full_name && !seen.has(p.id)) seen.set(p.id, p.full_name);
+    return [...seen].map(([id, name]) => ({ id, name }));
+  }, [everyone, staff]);
+
   // The card's own stage tone: its tint, with the accent darkened for the text.
   const stageInk = `color-mix(in srgb, ${section.accent} 60%, black)`;
 
@@ -346,7 +355,9 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
             <div className="flex flex-wrap items-center justify-end gap-4">
               <div className="flex items-center gap-2">
                 {/* Open notes on the project (board_notes, 182) — every card of the number shares them. */}
-                <BoardNotesButton noteKey={archiveKey(item)} title={`${item.projectNo ? `#${item.projectNo} ` : ''}${item.title}`} />
+                <BoardNotesButton noteKey={archiveKey(item)} title={`${item.projectNo ? `#${item.projectNo} ` : ''}${item.title}`}
+                  region={item.regionCode ?? null} people={notePeople} startOpen={openNotes}
+                  projectPeople={[item.assign?.userId, item.assign?.tlinesUserId, item.tlinesPmId].filter((x): x is string => !!x)} />
                 <button type="button" onClick={notYet} className="flex h-10 items-center gap-2 rounded-[6px] border border-solid pl-5 pr-6 text-[13px] font-medium hover:brightness-95" style={{ background: 'var(--status-t10-bg)', borderColor: 'var(--status-t10-fg)', color: 'var(--status-t10-fg)' }}>
                   <Trash size={16} aria-hidden /> Delete
                 </button>
