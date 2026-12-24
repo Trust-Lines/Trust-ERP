@@ -150,7 +150,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = createAdminClient() as any;
 
-  const { data: profileData } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  const { data: profileData } = await supabase.from('profiles').select('role, full_name, company_side, dashboard_only').eq('id', user.id).single();
   const profile = profileData as { role: string | null; full_name: string | null; company_side?: string | null } | null;
   const userRole = profile?.role ?? 'ops_manager';
   // What the data checks found (lib/dataAlerts), live — the General Manager / Ops Manager only.
@@ -170,10 +170,17 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   }
 
   // A Coordinator (profiles.sees_all_projects) sees every region too, not only their assigned ones.
-  const coordinator = await seesAllProjects(user.id);
-  const assignedRegions = coordinator ? [] : await getAssignedRegions(admin, user.id);
+  // These four don't depend on each other: read together, not one after the other.
+  const [coordinator, ownRegions, rolePermsRaw, ownOnly] = await Promise.all([
+    seesAllProjects(user.id),
+    getAssignedRegions(admin, user.id),
+    getRolePermissions(admin, userRole),
+    // "Sees every T-Lines project" (profiles.sees_all_projects, 156) lifts the own-only rule.
+    ownProjectsOnly(userRole, user.id),
+  ]);
+  const assignedRegions = coordinator ? [] : ownRegions;
   // Trust PM / T-Lines PM pickers on the cards: Roles → "Assign dashboard cards", or a Coordinator.
-  const myPerms = withDashboardOnly(await getRolePermissions(admin, userRole), (profileData as { dashboard_only?: boolean } | null)?.dashboard_only === true);
+  const myPerms = withDashboardOnly(rolePermsRaw, (profileData as { dashboard_only?: boolean } | null)?.dashboard_only === true);
   const mayAssign = boardAssignAllowed(userRole, myPerms, coordinator);
   // Company on any card without one: Roles → "Set the company of any dashboard card", or a Coordinator.
   const mayCompanyAny = boardRightAllowed(BOARD_COMPANY_KEY, userRole, myPerms, coordinator);
@@ -190,8 +197,6 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     .is('deleted_at', null)
     .neq('is_archived', true)
     .eq('is_draft', false);
-  // "Sees every T-Lines project" (profiles.sees_all_projects, 156) lifts the own-only rule.
-  const ownOnly = await ownProjectsOnly(userRole, user.id);
   if (ownOnly) projectQuery = projectQuery.eq('tlines_pm_id', user.id);
 
   // "Clients Opportunity" is not every deal: only the open Opportunities/Potentials of our key
@@ -245,6 +250,38 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   const loadAccountMatcher = async () => {
     try { return buildMatcher((await loadKeyClients(admin)).clients); } catch { return buildMatcher([]); }
   };
+  // Reads further down that need nothing from the ones below: started now, awaited where used, so
+  // they run alongside the big round instead of one after another at the end (each is a round
+  // trip to the database). The ones only the T-Lines board uses start only for that view.
+  type InstallRow = {
+    id: string; project_no: string | null; project_name: string | null; branch: string | null; city_state: string | null;
+    planned_start: string | null; planned_finish: string | null; team: string | null; scope: string | null;
+    pm_name: string | null; status: string | null; blockers: string | null; types?: string[] | null; deleted_at?: string | null;
+  };
+  // The installation plan (installations, 142 / 179), rows in its trash left out. Read for every
+  // viewer: the types taken into installation leave their project's card (lib/installations/split).
+  // Only people allowed to open the plan get its Installation / Completed cards (below).
+  const planRowsP: Promise<InstallRow[]> = regionCodes.length === 0 ? Promise.resolve([]) : admin.from('installations').select('*')
+    .order('sort_order', { ascending: true }).limit(2000)
+    .then((r: { data: InstallRow[] | null; error: { message: string } | null }) => {
+      if (r.error) console.error('[dashboard] installation plan unavailable (migration 142?):', r.error.message);
+      return (r.data ?? []).filter(i => !i.deleted_at);
+    });
+  const partialsP = regionCodes.length === 0 ? Promise.resolve(new Map()) : loadPartialShipments(admin);
+  const later = view === 'tlines' ? {
+    overrides: loadStageOverrides(admin),
+    archived: loadArchivedKeys(admin),
+    spells: loadStageSpells(admin),
+    timeline: loadTimelineSettings(admin),
+    marketing: admin.from('profiles')
+      .select('id, full_name')
+      .in('role', ['marketing_pr', 'marketing_manager', 'sales_rep', 'sales_marketing_manager', 'ops_manager', 'general_manager'])
+      .eq('is_active', true).order('full_name', { ascending: true }) as Promise<{ data: { id: string; full_name: string }[] | null }>,
+  } : null;
+  // A failure still surfaces where the value is awaited; this only stops an "unhandled rejection"
+  // while it waits.
+  for (const p of [planRowsP, partialsP, ...Object.values(later ?? {})]) (p as Promise<unknown>).catch(() => {});
+
   const [{ data: projectRows }, opportunities, trust, accountMatcher, dealRows] = regionCodes.length === 0 && view === 'tlines'
     ? [{ data: [] }, [] as ClientOpportunityRow[], { projects: [], error: null }, buildMatcher([]), [] as DealName[]]
     : await Promise.all([projectQuery, loadClientOpps(), loadTrustProjects(), loadAccountMatcher(), loadDealNames()]);
@@ -339,24 +376,12 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     if (no && pr.closed_deal_date && !closedByNo.has(no)) closedByNo.set(no, pr.closed_deal_date.slice(0, 10));
   }
   const trustToday = new Date().toISOString().slice(0, 10);
-  // The installation plan (installations, 142 / 179), rows in its trash left out. Read for every
-  // viewer: the types taken into installation leave their project's card (lib/installations/split).
-  // Only people allowed to open the plan get its Installation / Completed cards (below).
-  type InstallRow = {
-    id: string; project_no: string | null; project_name: string | null; branch: string | null; city_state: string | null;
-    planned_start: string | null; planned_finish: string | null; team: string | null; scope: string | null;
-    pm_name: string | null; status: string | null; blockers: string | null; types?: string[] | null; deleted_at?: string | null;
-  };
-  const planRows: InstallRow[] = regionCodes.length === 0 ? [] : await admin.from('installations').select('*')
-    .order('sort_order', { ascending: true }).limit(2000)
-    .then((r: { data: InstallRow[] | null; error: { message: string } | null }) => {
-      if (r.error) console.error('[dashboard] installation plan unavailable (migration 142?):', r.error.message);
-      return (r.data ?? []).filter(i => !i.deleted_at);
-    });
+  // The installation plan (read above, with the first round).
+  const planRows = await planRowsP;
   const onSite = typesOnSite(planRows, trustProjects.map(p => p.projectNo));
   // Part of a project shipped before the rest (181): those rows get their own card, put on the
   // board after the PM stage moves (below) so a move never drops it.
-  const partials = regionCodes.length === 0 ? new Map() : await loadPartialShipments(admin);
+  const partials = await partialsP;
   // whole = the project as one card again (every row), used once the rest has shipped too.
   const partCards: { region: string; stage: 'partial_shipped' | 'ready'; item: BoardCardItem; restId: string; whole: BoardCardItem }[] = [];
   const withRows = <T extends TrustProject>(p: T, rows: TrustItem[]): T =>
@@ -490,7 +515,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // tlines_pm additionally sees only the installs of their own projects. Missing table → empty.
   let installRows: InstallRow[] = [];
   // "Dashboard only" people (migration 168) get no link out to the Installations page.
-  const rolePerms = withDashboardOnly(await getRolePermissions(admin, userRole), (profileData as { dashboard_only?: boolean } | null)?.dashboard_only === true);
+  const rolePerms = myPerms;
   const mayOpenInstallations = pageAllowed(userRole, rolePerms, 'page.installation');
   const maySetInstallDate = mayOpenInstallations && canEditInstallations(userRole, rolePerms);
   if (regionCodes.length > 0 && mayOpenInstallations) {
@@ -685,7 +710,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // A PM's own stage for a project (board_stage_overrides, 166) wins over the worked-out one. A
   // placed project with no card at all (a won deal the Trust System doesn't know — older jobs, CVW)
   // gets one from its deal, so it shows where the PM put it.
-  const overrides = await loadStageOverrides(admin);
+  const overrides = await later!.overrides;
   const onBoardNos = new Set(allColumns.flatMap(c => c.sections.flatMap(s => s.items.map(i => i.projectNo).filter(Boolean))) as string[]);
   const unplaced = [...overrides.keys()].filter(no => !onBoardNos.has(no));
   const extra = new Map<string, { col: number; item: BoardCardItem }>();
@@ -770,7 +795,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     if (no && day && (!trustSinceByNo.has(no) || day < trustSinceByNo.get(no)!)) trustSinceByNo.set(no, day);
   }
   // Archived projects (board_archive, 175) leave the board: every card of the number.
-  const archived = await loadArchivedKeys(admin);
+  const archived = await later!.archived;
   const placedColumns = placed.map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, items: s.items.filter(it => !archived.has(archiveKey(it))).map(it => ({
     ...it,
     ...(it.projectNo ? { installDate: installDateByNo.get(it.projectNo) ?? null, regionCode: c.regionCode, trustSince: trustSinceByNo.get(projectNumber(it.projectNo) ?? it.projectNo) ?? null } : {}),
@@ -784,7 +809,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
 
   // Which step each card was in on past days (board_stage_spells, 157) — for the step + From / To
   // filter. Only the cards on this viewer's board go to the browser.
-  const allSpells = await loadStageSpells(admin);
+  const allSpells = await later!.spells;
   const stageSpells: Record<string, StageSpell[]> = {};
   for (const c of columns) for (const sec of c.sections) for (const i of sec.items) {
     const k = `${i.kind}:${i.id}`;
@@ -793,7 +818,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
 
   // Stage deadlines (board_timelines, 176): every card past Clients Opportunity gets its plan —
   // back from the installation date, or the standard times from Finalization when it is Priority.
-  const timelineSettings = await loadTimelineSettings(admin);
+  const timelineSettings = await later!.timeline;
   const planDay = utcToday();
   // The day the card entered Finalization; else the first day we saw it past Opportunity.
   const plannedFrom = (k: string): string | null => {
@@ -826,10 +851,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     })),
   }));
 
-  const { data: marketingAssignees } = await admin.from('profiles')
-    .select('id, full_name')
-    .in('role', ['marketing_pr', 'marketing_manager', 'sales_rep', 'sales_marketing_manager', 'ops_manager', 'general_manager'])
-    .eq('is_active', true).order('full_name', { ascending: true });
+  const { data: marketingAssignees } = await later!.marketing;
 
   const canEditOpportunities = OPPORTUNITY_EDIT_ROLES.includes(userRole);
 
