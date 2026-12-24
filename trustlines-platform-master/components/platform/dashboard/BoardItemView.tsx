@@ -6,7 +6,7 @@ import type { CardFocus } from './BranchBoard';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
-  Archive, BriefcaseBusiness, CircleCheck, CircleDashed, CircleDotDashed, CircleX, Clock, CloudSync, Cog, DraftingCompass, ExternalLink, Gem, Hammer,
+  Archive, CircleCheck, CircleDashed, CircleDotDashed, CircleX, CloudSync, Cog, DraftingCompass, ExternalLink, Hammer,
   Handshake, Landmark, Loader, Loader2, PanelLeftClose, PanelLeftOpen, Pause, Ship, Target, Trash, X,
   type LucideIcon,
 } from 'lucide-react';
@@ -25,7 +25,7 @@ import { PartialShipBar } from './PartialShip';
 import { rowsForCard } from '@/lib/board/partialShip';
 import { projectNumber } from '@/lib/keyClients/match';
 import {
-  buildCardTabs, isShipped, type CardDeal, type CardDetails, type CardInstall, type CardItemDetail, type CardMoney, type CardPhase,
+  buildCardTabs, isShipped, type CardDeal, type CardDetails, type CardInstall, type CardItemDetail, type CardMoney,
   type CardProject, type CardProjectExtra, type CardTab, type ChipTone, type MoneyLevel,
 } from '@/lib/dashboard/cardTabs';
 import { typeLabel, FULL_SOLUTION, type TrustItem } from '@/lib/trust/board';
@@ -42,15 +42,8 @@ import { isoDateToUS as fmtDate } from '@/lib/formatters';
 // Design: Figma "TRUST-LINES ERP" → "Page content" (node 359:25337, new version 908:25017) — the
 // popup a dashboard card opens. Under the heading: T Lines Tasks and Trust Lines Tasks. Left: one tab
 // per stage the project has reached (lib/dashboard/cardTabs); middle: that stage's details.
-// Potential / Opportunity / Project jump to that part of the list.
 // On top, the Contact pop-up's three steps: Before Closed = the Potential / Opportunity stages, After
 // Closed = the project's (Finalization, PO + PF, Production…); Client Info opens the Contact itself.
-
-const PHASES: { value: CardPhase; label: string; icon: LucideIcon }[] = [
-  { value: 'potential', label: 'Potential', icon: Clock },
-  { value: 'opportunity', label: 'Opportunity', icon: Gem },
-  { value: 'project', label: 'Project', icon: BriefcaseBusiness },
-];
 
 // Status Chip icons by tone (Figma Status Language): idle, in progress, waiting, done, lost.
 const TONE_ICON: Record<ChipTone, LucideIcon | 'in-review'> = { t0: CircleDashed, t2: CircleDotDashed, t7: 'in-review', t9: CircleCheck, t10: CircleX };
@@ -234,11 +227,6 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
     if (t) { setStep(t.phase === 'project' ? 'after' : 'before'); setSelected(t.key); }
   }, [dealKey, tabs]);
 
-  const pick = (phase: CardPhase) => {
-    const t = phase === 'project' ? tabs.find(x => x.phase === 'project') : tabs.filter(x => x.phase === phase).at(-1);
-    if (t) { setStep(phase === 'project' ? 'after' : 'before'); setSelected(t.key); }
-  };
-
   // The card's own stage tone: its tint, with the accent darkened for the text.
   const stageInk = `color-mix(in srgb, ${section.accent} 60%, black)`;
 
@@ -356,21 +344,6 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
               <X size={32} strokeWidth={1.5} aria-hidden />
             </button>
             <div className="flex flex-wrap items-center justify-end gap-4">
-              <div className="flex items-center gap-2">
-                {PHASES.map(p => {
-                  const has = tabs.some(t => t.phase === p.value);
-                  return (
-                    <button
-                      key={p.value} type="button" disabled={!has} aria-pressed={active?.phase === p.value} onClick={() => pick(p.value)}
-                      className={`flex h-9 items-center gap-2 rounded-[6px] border border-solid pl-4 pr-[22px] text-[13px] font-semibold leading-[1.4] text-ui-body disabled:cursor-default disabled:opacity-50 ${active?.phase === p.value ? 'border-ui-input-border bg-ui-selected-bg' : 'border-ui-divider bg-ui-surface-elevated enabled:hover:bg-ui-hover-bg'}`}
-                    >
-                      <p.icon size={16} aria-hidden /> {p.label}
-                    </button>
-                  );
-                })}
-                {/* No stage dropdown: the stage list on the left picks the stage. */}
-              </div>
-              <span className="h-9 w-px bg-ui-divider" aria-hidden />
               <div className="flex items-center gap-2">
                 {/* Open notes on the project (board_notes, 182) — every card of the number shares them. */}
                 <BoardNotesButton noteKey={archiveKey(item)} title={`${item.projectNo ? `#${item.projectNo} ` : ''}${item.title}`} />
