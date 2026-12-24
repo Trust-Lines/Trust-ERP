@@ -111,59 +111,83 @@ export async function loadLiveContext(admin: any): Promise<LiveContext> {
   return { trustByNo, installsByNo, peopleByNo, installPmByNo, trustError: trust.error };
 }
 
+/** A project's live reading: phase, blockers and installation dates from the Trust System and the
+ *  installation plan. null when neither source knows the project (keep the engine's own reading). */
+export interface LiveOverlay {
+  phase: LifecyclePhase;
+  phaseLabel: string;
+  blockers: { code: string; message: string }[];
+  deadlines: { type: string; stage: string; targetDate: string; isOverdue: boolean }[];
+  trust: TrustProject | null;
+  installs: Installation[];
+}
+export function liveOverlay(
+  base: { code: string | null; phase: LifecyclePhase; phaseLabel: string; blockers: { code: string; message: string }[] },
+  ctx: LiveContext,
+  today = new Date().toISOString().slice(0, 10),
+): LiveOverlay | null {
+  const no = projectNumber(base.code);
+  const tk = trustKeyFor(base.code, ctx.trustByNo);
+  const trust = tk ? ctx.trustByNo.get(tk) ?? null : null;
+  const installs = no ? ctx.installsByNo.get(no) ?? [] : [];
+  if (!trust && !installs.length) return null;
+
+  // Phase: Trust first, then the installation plan moves it on.
+  let phase = base.phase;
+  let phaseLabel = base.phaseLabel;
+  let onHold: string[] = [];
+  if (trust) {
+    const entry = classifyTrustProject(trust, today);
+    phase = trust.status === 'DONE' ? 'COMPLETED' : TRUST_TO_PHASE[entry.stage];
+    phaseLabel = trust.status === 'DONE' ? PHASE_LABELS.COMPLETED : TRUST_LABEL[entry.stage];
+    // Who paused it: HOLD_T = T-Lines (customer side), HOLD_PM = the PM.
+    const held = (code: string) => [...new Set((trust.items ?? []).filter(i => i.status === code).map(i => typeLabel(i.type) ?? 'A type'))];
+    onHold = [['HOLD_T', 'T-Lines'], ['HOLD_PM', 'the PM']]
+      .map(([code, by]) => ({ types: held(code), by }))
+      .filter(h => h.types.length)
+      .map(h => `${h.types.join(', ')} on hold by ${h.by}`);
+  }
+  if (installs.length) {
+    if (installs.every(isClosed)) { phase = 'COMPLETED'; phaseLabel = PHASE_LABELS.COMPLETED; }
+    else if (installs.some(i => i.status === 'In Progress' || (i.planned_start && i.planned_start <= today))) {
+      phase = 'DELIVERY_BUILD'; phaseLabel = 'Installation';
+    }
+  }
+
+  // Blockers: only what's live.
+  const blockers = base.blockers.filter(b => LIVE_HERE.has(b.code));
+  if (onHold.length) blockers.push({ code: 'items_on_hold', message: onHold.join(' · ') });
+  for (const i of installs) {
+    const a = alertOf(i, today);
+    if (a && a.tone !== 'blue') blockers.push({ code: 'installation', message: `Installation ${i.project_no ?? ''}: ${a.text}`.replace(/\s+/g, ' ') });
+  }
+
+  // Dates: the installation plan's start / finish.
+  const deadlines = installs
+    .filter(i => !isClosed(i))
+    .flatMap(i => [
+      i.planned_start ? { type: 'Installation', stage: `${i.project_no ?? ''} starts`.trim(), targetDate: i.planned_start, isOverdue: false } : null,
+      i.planned_finish ? { type: 'Installation', stage: `${i.project_no ?? ''} finish`.trim(), targetDate: i.planned_finish, isOverdue: i.planned_finish < today } : null,
+    ])
+    .filter((d): d is NonNullable<typeof d> => !!d && (d.targetDate >= today || d.isOverdue))
+    .sort((a, b) => a.targetDate.localeCompare(b.targetDate));
+
+  return { phase, phaseLabel, blockers, deadlines, trust, installs };
+}
+
+/** Is this code still part of the live flow (kept by the overlay)? */
+export function isLiveBlocker(code: string): boolean {
+  return LIVE_HERE.has(code);
+}
+
 /** Rows with their live phase, blockers and dates. */
 export function withLiveStatus(rows: PortfolioRow[], ctx: LiveContext, today = new Date().toISOString().slice(0, 10)): PortfolioRow[] {
   return rows.map(r => {
-    const no = projectNumber(r.code);
-    const tk = trustKeyFor(r.code, ctx.trustByNo);
-    const trust = tk ? ctx.trustByNo.get(tk) : undefined;
-    const installs = no ? ctx.installsByNo.get(no) ?? [] : [];
-    if (!trust && !installs.length) return r;
-
-    // Phase: Trust first, then the installation plan moves it on.
-    let phase = r.phase as LifecyclePhase;
-    let phaseLabel = r.phaseLabel;
-    let onHold: string[] = [];
-    if (trust) {
-      const entry = classifyTrustProject(trust, today);
-      phase = trust.status === 'DONE' ? 'COMPLETED' : TRUST_TO_PHASE[entry.stage];
-      phaseLabel = trust.status === 'DONE' ? PHASE_LABELS.COMPLETED : TRUST_LABEL[entry.stage];
-      // Who paused it: HOLD_T = T-Lines (customer side), HOLD_PM = the PM.
-      const held = (code: string) => [...new Set((trust.items ?? []).filter(i => i.status === code).map(i => typeLabel(i.type) ?? 'A type'))];
-      onHold = [['HOLD_T', 'T-Lines'], ['HOLD_PM', 'the PM']]
-        .map(([code, by]) => ({ types: held(code), by }))
-        .filter(h => h.types.length)
-        .map(h => `${h.types.join(', ')} on hold by ${h.by}`);
-    }
-    if (installs.length) {
-      if (installs.every(isClosed)) { phase = 'COMPLETED'; phaseLabel = PHASE_LABELS.COMPLETED; }
-      else if (installs.some(i => i.status === 'In Progress' || (i.planned_start && i.planned_start <= today))) {
-        phase = 'DELIVERY_BUILD'; phaseLabel = 'Installation';
-      }
-    }
-
-    // Blockers: only what's live.
-    const keep = (code: string) => LIVE_HERE.has(code);
-    const blockers = r.blockers.filter(b => keep(b.code));
-    if (onHold.length) blockers.push({ code: 'items_on_hold', message: onHold.join(' · ') });
-    for (const i of installs) {
-      const a = alertOf(i, today);
-      if (a && a.tone !== 'blue') blockers.push({ code: 'installation', message: `Installation ${i.project_no ?? ''}: ${a.text}`.replace(/\s+/g, ' ') });
-    }
-    const myActions = r.myActions.filter(a => keep(a.code));
-
-    // Dates: the installation plan's start / finish.
-    const deadlines = installs
-      .filter(i => !isClosed(i))
-      .flatMap(i => [
-        i.planned_start ? { type: 'Installation', stage: `${i.project_no ?? ''} starts`.trim(), targetDate: i.planned_start, isOverdue: false } : null,
-        i.planned_finish ? { type: 'Installation', stage: `${i.project_no ?? ''} finish`.trim(), targetDate: i.planned_finish, isOverdue: i.planned_finish < today } : null,
-      ])
-      .filter((d): d is NonNullable<typeof d> => !!d && (d.targetDate >= today || d.isOverdue))
-      .sort((a, b) => a.targetDate.localeCompare(b.targetDate));
-
+    const live = liveOverlay({ code: r.code, phase: r.phase as LifecyclePhase, phaseLabel: r.phaseLabel, blockers: r.blockers }, ctx, today);
+    if (!live) return r;
+    const myActions = r.myActions.filter(a => LIVE_HERE.has(a.code));
     // The engine's own deadlines come from the never-updated production_items, so they're replaced.
-    return { ...r, phase, phaseLabel, blockers, myActions, deadlines };
+    return { ...r, phase: live.phase, phaseLabel: live.phaseLabel, blockers: live.blockers, myActions, deadlines: live.deadlines };
   });
 }
 

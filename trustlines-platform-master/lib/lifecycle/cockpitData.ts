@@ -9,8 +9,12 @@ import {
   type LifecycleInput,
   type LifecycleResult,
   type LifecyclePhase,
+  type LifecycleBlocker,
+  type LifecycleItem,
 } from './projectLifecycle';
 import { nextActions, type NextAction } from './nextActions';
+import { liveOverlay, loadLiveContext, trustKeyFor, type LiveContext } from '@/lib/workspace/live';
+import { typeLabel, type TrustProject } from '@/lib/trust/board';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -69,6 +73,29 @@ export function assembleCockpit(input: CockpitInput, projectId: string, role: st
   };
 }
 
+// Trust System item → the lifecycle engine's item. The Trust System is where production is run, so
+// for a project it knows, its items (not the never-updated production_items) drive the Types card.
+const TRUST_STATUS: Record<string, string> = { TO_ORDER: 'NOT_ORDERED', BOOKS_IN_PROGRESS: 'ORDERED', HOLD_BOOKS: 'ORDERED' };
+const trustSign = (v: string | null | undefined): string =>
+  v === 'SIGNED' || v === 'SIGNED_WITH_EST_PRICE' ? 'SIGNED'
+  : v === 'WAITING_T_TO_SIGN' || v === 'WAITING_TLINES_TO_SIGN' ? 'READY_TO_SIGN'
+  : v ?? 'NOT_SIGNED';
+export function trustItemsForLifecycle(trust: TrustProject): LifecycleItem[] {
+  return (trust.items ?? []).map((it, i) => {
+    const status = TRUST_STATUS[it.status ?? ''] ?? it.status ?? 'NOT_ORDERED';
+    return {
+      id: `trust:${trust.id}:${i}`,
+      type: typeLabel(it.type) ?? 'Item',
+      status,
+      // The Trust System doesn't list the vendor; a PF code or anything past "not ordered" means one is chosen.
+      hasVendor: !!it.pfCode || status !== 'NOT_ORDERED',
+      poSignStatus: trustSign(it.poSignStatus),
+      pfSignStatus: trustSign(it.pfSignStatus),
+      targetDate: null,
+    };
+  });
+}
+
 const PROJECT_COLS =
   'id, code, name, is_draft, delivered_to_trust_at, current_stage, customer_id, tlines_pm_id, trustlines_pm_id';
 
@@ -82,6 +109,8 @@ export async function loadCockpit(admin: any, projectId: string, role: string | 
   if (!project) return null;
 
   const today = todayIso();
+  // Live sources (Trust System + installation plan). Never throws; a failed read just means no overlay.
+  const liveP: Promise<LiveContext | null> = loadLiveContext(admin).catch(() => null);
 
   const { data: lead } = await admin.from('lead_intake').select('id').eq('project_id', projectId).maybeSingle();
   const leadId = (lead as { id: string } | null)?.id ?? null;
@@ -108,13 +137,18 @@ export async function loadCockpit(admin: any, projectId: string, role: string | 
   const rows = <T,>(r: { data: T[] | null; error?: unknown } | { data: T | null }): T[] =>
     Array.isArray((r as { data: unknown }).data) ? ((r as { data: T[] }).data ?? []) : [];
 
-  const items = rows<{ id: string; type: string; status: string; vendor_id: string | null; po_sign_status: string; pf_sign_status: string; target_date: string | null }>(itemsRes)
+  const live = await liveP;
+  const trustKey = live ? trustKeyFor(project.code, live.trustByNo) : null;
+  const trust = trustKey && live ? live.trustByNo.get(trustKey) ?? null : null;
+
+  const dbItems = rows<{ id: string; type: string; status: string; vendor_id: string | null; po_sign_status: string; pf_sign_status: string; target_date: string | null }>(itemsRes)
     .map(i => ({
       id: i.id, type: i.type, status: i.status,
       hasVendor: !!i.vendor_id,
       poSignStatus: i.po_sign_status, pfSignStatus: i.pf_sign_status,
       targetDate: i.target_date,
     }));
+  const items = trust ? trustItemsForLifecycle(trust) : dbItems;
 
   const changeRequests = rows<{ status: string }>(crRes);
   const pendingApprovals = rows<{ doc_type: string | null }>(apprRes);
@@ -130,7 +164,7 @@ export async function loadCockpit(admin: any, projectId: string, role: string | 
   const site     = (siteRes as { data: { overall_status: string } | null }).data ?? null;
   const plan     = (planRes as { data: { status: string; customer_accepted?: boolean } | null }).data ?? null;
 
-  return assembleCockpit({
+  const cockpit = assembleCockpit({
     project,
     lifecycle: {
       designJobs:      rows<{ status: string }>(designJobsRes),
@@ -144,4 +178,11 @@ export async function loadCockpit(admin: any, projectId: string, role: string | 
     },
     pending,
   }, projectId, role);
+
+  // Projects run in the Trust System / installation plan: phase, warnings and next actions follow
+  // those (same reading as the PM workspace), not this app's unused hand-off records.
+  const over = live ? liveOverlay({ code: project.code, phase: cockpit.lifecycle.phase, phaseLabel: '', blockers: cockpit.lifecycle.blockers }, live, today) : null;
+  if (!over) return cockpit;
+  const lifecycle = { ...cockpit.lifecycle, phase: over.phase, blockers: over.blockers as LifecycleBlocker[] };
+  return { ...cockpit, lifecycle, rail: buildRail(over.phase), nextActions: nextActions(lifecycle, projectId) };
 }
