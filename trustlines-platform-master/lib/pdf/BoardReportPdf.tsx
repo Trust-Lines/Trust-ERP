@@ -75,7 +75,7 @@ export function BoardReportPdf({ title, subtitle, printedAt, fields, stages, col
   const cols = REPORT_FIELDS.filter(f => fields.includes(f.key));
   const count = (c: ReportColumn) => stages.reduce((n, st) => n + (c.sections[st.key]?.length ?? 0), 0);
   const total = columns.reduce((n, c) => n + count(c), 0);
-  // A fixed width per column: a band that breaks across pages keeps its columns where they were.
+  // A fixed width per column, so a column that runs on to the next page stays in its place.
   const cell = [s.cell, { width: `${100 / Math.max(1, columns.length)}%` }];
   const [size, orientation] = paper === 'A3-portrait' ? ['A3', 'portrait'] as const : paper === 'A4-landscape' ? ['A4', 'landscape'] as const : ['A3', 'landscape'] as const;
   return (
@@ -97,9 +97,9 @@ export function BoardReportPdf({ title, subtitle, printedAt, fields, stages, col
           </View>
           <Text style={s.date}>{printedAt}</Text>
         </View>
-        {/* Column heads on every page, then one band per stage so a stage starts on the same line in every
-            column (like the sheet). Stages with no project are left out. A band may break across pages:
-            rows never split, and what doesn't fit goes on, with its table, on the next page. */}
+        {/* Column heads on every page; under each head its stages, stacked one after the other with no
+            gaps (a stage need not line up with the other columns). Stages with no project are left out.
+            A column runs on to the next page in its own place; rows never split. */}
         <View style={s.band} fixed>
           {columns.map((c, ci) => (
             <View key={ci} style={cell}>
@@ -113,17 +113,14 @@ export function BoardReportPdf({ title, subtitle, printedAt, fields, stages, col
             </View>
           ))}
         </View>
-        {stages.flatMap(st => {
-          const max = Math.max(0, ...columns.map(c => c.sections[st.key]?.length ?? 0));
-          if (!max) return [];
-          return [
-            <View key={st.key} style={s.band}>
-              {columns.map((c, ci) => {
+        <View style={s.band}>
+          {columns.map((c, ci) => (
+            <View key={ci} style={cell}>
+              {stages.map(st => {
                 const rows = c.sections[st.key] ?? [];
-                if (!rows.length) return <View key={ci} style={cell} />;
+                if (!rows.length) return null;
                 return (
-                  <View key={ci} style={cell}>
-                  <View style={[s.stage, { borderColor: st.fg }]}>
+                  <View key={st.key} style={[s.stage, { borderColor: st.fg }]}>
                     <View style={[s.stageBar, { backgroundColor: st.bg, color: st.fg }]} minPresenceAhead={40}>
                       <Text style={s.stageLabel}>{st.label}</Text>
                       <Text style={s.stageCount}>{rows.length}</Text>
@@ -144,12 +141,11 @@ export function BoardReportPdf({ title, subtitle, printedAt, fields, stages, col
                       </View>
                     ))}
                   </View>
-                  </View>
                 );
               })}
             </View>
-          ];
-        })}
+          ))}
+        </View>
         <View style={s.foot} fixed>
           <Text>Trust Lines ERP · Dashboard · {subtitle}</Text>
           <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} / ${totalPages}`} />
