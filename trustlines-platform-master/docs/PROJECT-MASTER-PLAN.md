@@ -2239,6 +2239,9 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-25 — Quick project open + Send to Trust. Projects → New project (/projects/open) is a short form for T-Lines PMs, the Sales manager, GM and ops: region, service line, customer, city/street/state, types with a sale amount each, estimated delivery date, T-Lines PM and Trust Lines PM. It reserves the next number, opens the project and its Dropbox folders (customer = Dropbox client folder); it is NOT sent to the Trust System. The project page shows "Not in the Trust System yet" with a Send to Trust button (lists what is still missing; confirms; idempotent; sets delivered_to_trust_at; audit project.opened_in_trust via project_page; notifies the Trust Lines PM). Roles page switches: edit.project_open and edit.project_to_trust (default GM, ops, tlines_pm, sales_marketing_manager). The full form stays at /projects/new for GM/ops. No migration.
+Files: lib/projects/quickOpen.ts, lib/projects/quickOpenShared.ts, app/api/projects/open/route.ts, app/api/projects/[id]/send-to-trust/route.ts, app/(platform)/projects/open/page.tsx, components/platform/projects/QuickProjectForm.tsx, components/platform/projects/SendToTrustCard.tsx, app/(platform)/projects/[id]/page.tsx, app/(platform)/projects/page.tsx, lib/lifecycle/cockpitData.ts, lib/permissions/catalog.ts, tests/quickOpen.test.ts
+
 2026-12-25 — Installations matched to the right project stage. They were grouped by digits only, so #12PR / #12PW / #12PG / #12PSTG2 all landed on both 12P projects (and #408EX / #408M on both 408 projects). installFits() also compares what follows the number (prefix either way; a bare number fits every stage). Data: project STSE P-12R renamed to STSE P12P-R (typo, confirmed by GM; backup taken, audit_log project.code_corrected).
 Files: lib/workspace/live.ts, tests/installFits.test.ts
 

@@ -4,6 +4,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { ProjectDetailClient } from '@/components/platform/projects/ProjectDetailClient';
 import { ProjectCockpit } from '@/components/platform/projects/ProjectCockpit';
 import { loadCockpit } from '@/lib/lifecycle/cockpitData';
+import { SendToTrustCard } from '@/components/platform/projects/SendToTrustCard';
+import { pageAllowed } from '@/lib/permissions/catalog';
+import { PROJECT_TO_TRUST_KEY, TRUST_READY_COLS, trustMissing, type TrustReadyProject } from '@/lib/projects/quickOpen';
 import { typesForCategories } from '@/lib/production/board';
 import { deriveTeam, type TeamCandidate } from '@/lib/team/derive';
 import { getNextStage, STAGE_PHASE } from '@/lib/workflow/machine';
@@ -414,6 +417,14 @@ export default async function ProjectDetailPage({
     console.error('[project/[id]] cockpit load failed:', e instanceof Error ? e.message : e);
   }
 
+  // Not in the Trust System yet and this person may send it: the Send to Trust card.
+  let sendToTrust: { missing: string[] } | null = null;
+  if (cockpit && !cockpit.inTrust && pageAllowed(userRole, userPerms, PROJECT_TO_TRUST_KEY)) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: tp } = await (createAdminClient() as any).from('projects').select(TRUST_READY_COLS).eq('id', id).maybeSingle();
+    if (tp) sendToTrust = { missing: trustMissing(tp as TrustReadyProject) };
+  }
+
   const projectTypes = typesForCategories(project.categories);
   const teamCandidates = (candidatesRes.error ? [] : (candidatesRes.data ?? [])) as TeamCandidate[];
   const isExternalRole = userRole === 'tlines_pm' || userRole === 'sales_rep' || userRole === 'sales_marketing_manager';
@@ -435,6 +446,7 @@ export default async function ProjectDetailPage({
   // otherwise trips React's "unique key" dev warning.
   const topSlot = cockpit ? (
     <div key="project-cockpit" style={{ marginBottom: 18 }}>
+      {sendToTrust && <SendToTrustCard projectId={id} code={project.code ?? 'This project'} missing={sendToTrust.missing} />}
       <ProjectCockpit
         projectId={cockpit.projectId}
         phase={cockpit.lifecycle.phase}

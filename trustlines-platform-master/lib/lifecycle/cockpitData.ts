@@ -104,7 +104,7 @@ function todayIso(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export async function loadCockpit(admin: any, projectId: string, role: string | null | undefined): Promise<CockpitData | null> {
+export async function loadCockpit(admin: any, projectId: string, role: string | null | undefined): Promise<(CockpitData & { inTrust: boolean }) | null> {
   const { data: project } = await admin.from('projects').select(PROJECT_COLS).eq('id', projectId).maybeSingle();
   if (!project) return null;
 
@@ -182,7 +182,7 @@ export async function loadCockpit(admin: any, projectId: string, role: string | 
   // Projects run in the Trust System / installation plan: phase, warnings and next actions follow
   // those (same reading as the PM workspace), not this app's unused hand-off records.
   const over = live ? liveOverlay({ code: project.code, phase: cockpit.lifecycle.phase, phaseLabel: '', blockers: cockpit.lifecycle.blockers }, live, today) : null;
-  if (!over) return cockpit;
+  if (!over) return { ...cockpit, inTrust: !!trust };
   const lifecycle = { ...cockpit.lifecycle, phase: over.phase, blockers: over.blockers as LifecycleBlocker[] };
-  return { ...cockpit, lifecycle, rail: buildRail(over.phase), nextActions: nextActions(lifecycle, projectId) };
+  return { ...cockpit, lifecycle, rail: buildRail(over.phase), nextActions: nextActions(lifecycle, projectId), inTrust: !!trust };
 }
