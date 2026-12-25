@@ -2239,6 +2239,11 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-25 — Deleted projects give their number back
+- A soft-deleted project that never reached the Trust System no longer counts as a used project number.
+- When such a number is reserved again, the old deleted row's code gets a "[deleted <id8>]" suffix (audit project.code_released) so the unique code is free.
+- Files: lib/projects/number.ts, tests/projectNumber.test.ts
+
 2026-12-25 — Dashboard heading: From / To / All stages filters removed from the Dashboard heading (GM request: not needed); + New project moved up into the heading next to Create task, on the Dashboard and the T-Lines PM board.
 Files: components/platform/dashboard/BranchBoard.tsx, components/platform/dashboard/BranchBoardPage.tsx
 
