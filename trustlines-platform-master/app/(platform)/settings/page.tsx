@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getRolePermissions } from '@/lib/permissions/server';
 import { pageAllowed } from '@/lib/permissions/catalog';
 import { TASK_OWNERS_KEY } from '@/lib/tasks/owners';
+import { PROJECT_REQUIRED_KEY } from '@/lib/settings/projectRequired';
 
 export default async function SettingsPage() {
   const supabase = await createClient();
@@ -20,6 +21,7 @@ export default async function SettingsPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const perms = role ? await getRolePermissions(createAdminClient() as any, role) : null;
   const canEditTaskOwners = !!role && pageAllowed(role, perms, TASK_OWNERS_KEY);
+  const canEditProjectFields = !!role && pageAllowed(role, perms, PROJECT_REQUIRED_KEY);
 
   return (
     <div style={{ padding: 28 }}>
@@ -27,6 +29,7 @@ export default async function SettingsPage() {
         isGeneralManager={role === 'general_manager'}
         canBackUpContacts={MARKETING_MANAGE_ROLES.includes(role)}
         canEditTaskOwners={canEditTaskOwners}
+        canEditProjectFields={canEditProjectFields}
         role={role}
         fullName={fullName}
         avatarUrl={avatarUrl}

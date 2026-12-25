@@ -7,6 +7,7 @@ import { loadCockpit } from '@/lib/lifecycle/cockpitData';
 import { SendToTrustCard } from '@/components/platform/projects/SendToTrustCard';
 import { pageAllowed } from '@/lib/permissions/catalog';
 import { PROJECT_TO_TRUST_KEY, TRUST_READY_COLS, trustMissing, type TrustReadyProject } from '@/lib/projects/quickOpen';
+import { loadRequiredFields } from '@/lib/settings/projectRequired';
 import { typesForCategories } from '@/lib/production/board';
 import { deriveTeam, type TeamCandidate } from '@/lib/team/derive';
 import { getNextStage, STAGE_PHASE } from '@/lib/workflow/machine';
@@ -421,8 +422,12 @@ export default async function ProjectDetailPage({
   let sendToTrust: { missing: string[] } | null = null;
   if (cockpit && !cockpit.inTrust && pageAllowed(userRole, userPerms, PROJECT_TO_TRUST_KEY)) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: tp } = await (createAdminClient() as any).from('projects').select(TRUST_READY_COLS).eq('id', id).maybeSingle();
-    if (tp) sendToTrust = { missing: trustMissing(tp as TrustReadyProject) };
+    const adminForTrust = createAdminClient() as any;
+    const [{ data: tp }, required] = await Promise.all([
+      adminForTrust.from('projects').select(TRUST_READY_COLS).eq('id', id).maybeSingle(),
+      loadRequiredFields(adminForTrust),
+    ]);
+    if (tp) sendToTrust = { missing: trustMissing(tp as TrustReadyProject, required) };
   }
 
   const projectTypes = typesForCategories(project.categories);
