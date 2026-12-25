@@ -4,7 +4,7 @@ import { cookies, headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import type { Database } from '@/types/database';
 import type { User } from '@supabase/supabase-js';
-import { withViewAs } from '@/lib/viewAs';
+import { getViewAsUser, withViewAs } from '@/lib/viewAs';
 
 /**
  * The mobile app (mobile-app/) has no cookies: it sends its Supabase access token as
@@ -83,7 +83,7 @@ async function createBaseClient() {
  * The User object then comes from the same, now-verified session; if the ids ever disagree we
  * fall back to a full `getUser()` round trip.
  */
-export const getVerifiedUser = cache(async (): Promise<User | null> => {
+export const getRealUser = cache(async (): Promise<User | null> => {
   const sb = await createBaseClient();
   const token = await bearerToken();
   if (token) {
@@ -102,6 +102,19 @@ export const getVerifiedUser = cache(async (): Promise<User | null> => {
   if (session?.user?.id === sub) return session.user;
   const { data: { user } } = await sb.auth.getUser();
   return user ?? null;
+});
+
+/**
+ * The user every page, guard and API acts for. Normally the signed-in user; while a General
+ * Manager uses "View as person" (lib/viewAs.ts) it is that person — same id, so their projects,
+ * tasks and permissions show exactly as they see them. That mode is read-only: middleware.ts
+ * refuses every non-GET API call and the browser client refuses writes.
+ */
+export const getVerifiedUser = cache(async (): Promise<User | null> => {
+  const real = await getRealUser();
+  if (!real) return null;
+  const target = await getViewAsUser(real.id);
+  return target ? ({ ...real, id: target.id, email: target.email ?? undefined } as User) : real;
 });
 
 export async function createClient() {

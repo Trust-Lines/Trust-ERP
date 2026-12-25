@@ -64,6 +64,13 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(itemUrl);
   }
 
+  // "View as person" (lib/viewAs.ts) is read-only: no API call may change anything while it is
+  // on, so nothing is saved in the viewed person's name. Only switching it off is let through.
+  if (user && request.cookies.get('tl_view_as_user')?.value && pathname.startsWith('/api/')
+    && !['GET', 'HEAD', 'OPTIONS'].includes(request.method) && pathname !== '/api/view-as' && pathname !== '/api/auth/signout') {
+    return NextResponse.json({ error: 'Read-only while viewing as someone else — exit View as person to make changes' }, { status: 403 });
+  }
+
   if (!user && !isPublic) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';

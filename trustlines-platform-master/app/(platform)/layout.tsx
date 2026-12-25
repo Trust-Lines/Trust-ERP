@@ -7,7 +7,8 @@ import { loadRoleAndFlag, withDashboardOnly } from '@/lib/permissions/dashboardO
 import { regionLogoByCode, shellLogo, MAIN_CREATIVITY_LOGO, DEFAULT_LOGO } from '@/lib/regionLogo';
 import { Toaster } from 'sonner';
 import type { UserRole } from '@/types/database';
-import { getViewAs, VIEW_AS_ALLOWED } from '@/lib/viewAs';
+import { getViewAs, getViewAsUser, VIEW_AS_ALLOWED } from '@/lib/viewAs';
+import { getRealUser } from '@/lib/supabase/server';
 
 export default async function PlatformLayout({
   children,
@@ -51,7 +52,14 @@ export default async function PlatformLayout({
   const userEmail = profile?.email ?? user.email ?? '';
   const userRole = profile?.role ?? 'ops_manager';
   const notificationCount = unreadRes.count ?? 0;
-  const viewAsState = { canViewAs: !!viewAs || VIEW_AS_ALLOWED.includes(userRole), viewAs: viewAs?.role ?? null };
+  // "View as person": everything above is already that person (lib/viewAs.ts).
+  const realUser = await getRealUser();
+  const viewAsUser = realUser ? await getViewAsUser(realUser.id) : null;
+  const viewAsState = {
+    canViewAs: !!viewAs || !!viewAsUser || VIEW_AS_ALLOWED.includes(userRole),
+    viewAs: viewAs?.role ?? null,
+    viewAsUser: viewAsUser ? { id: viewAsUser.id, name: viewAsUser.fullName ?? viewAsUser.email ?? 'Someone', role: viewAsUser.role } : null,
+  };
 
   const regionClientId = userRole === 'sales_marketing_manager' ? null : regionRes?.sales_region_id ?? regionRes?.pm_client_id ?? null;
   const [rolePerms, regionCode] = await Promise.all([
