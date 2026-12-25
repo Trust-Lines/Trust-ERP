@@ -49,7 +49,6 @@ import {
   Phone,
   PieChart,
   Wallet,
-  Share2,
   CalendarDays,
   MailOpen,
   Library,
@@ -183,6 +182,8 @@ const DESIGN_NAV: NavItem[] = [
 // still sees Projects and Approvals, now under Operations.
 const OPERATIONS_NAV: (NavItem & { internal?: boolean })[] = [
   { label: 'Projects',    href: '/projects',    icon: FolderKanban,   perm: 'page.projects' },
+  // Customers = the real end customer, after a project is won (addresses, meetings, handover).
+  CUSTOMERS_ITEM,
   { label: 'Approvals',   href: '/approvals',   icon: CheckSquare,    perm: 'page.approvals' },
   // Not "internal": a role sees it when the Roles page gives it the Production board (tlines_pm
   // too — the board then leaves out PF fields and money for them, lib/production/access.ts).
@@ -235,25 +236,22 @@ const SALES_MARKETING_NAV: NavItem[] = [
   { label: 'Inbox',               href: '/sales-inbox',        icon: Globe,       perm: 'page.sales_web_leads' },
   { label: 'Tasks',               href: '/sales-tasks',        icon: ListChecks,  perm: 'page.sales_tasks' },
   { label: 'CRM Board',           href: '/leads',              icon: Target,      perm: 'page.leads', exact: true, also: ['/leads/new'] },
-  { label: 'Handoffs',            href: '/sales-projects',     icon: Inbox,       perm: 'page.sales_handoffs' },
-  // Customers = the real end customer, after a project is won (addresses, meetings, handover).
-  CUSTOMERS_ITEM,
   { label: 'Contacts', href: '/marketing/contact-manager', icon: UserSearch, perm: 'page.marketing_contact_manager',
     alts: [{ href: '/marketing/prospects', perm: 'page.marketing_contacts' }, { href: '/sales-contacts', perm: 'page.sales_contacts' }],
     also: ['/marketing/import'] },
   { label: 'Events & Campaigns',  href: '/marketing/campaigns', icon: QrCode,     perm: 'page.marketing_campaigns' },
   { label: 'Email', href: '/marketing/email', icon: MailOpen, perm: 'page.marketing_email',
     alts: [{ href: '/marketing/mail-templates', perm: 'page.marketing_mail_templates' }] },
-  { label: 'Social Media',        href: '/marketing/social',   icon: Share2,      perm: 'page.marketing_social' },
-  { label: 'Calendar',            href: '/marketing/calendar', icon: CalendarDays, perm: 'page.marketing_calendar' },
   { label: 'Website',             href: '/marketing/website',  icon: Globe,       perm: 'page.marketing_website' },
   // Manager pages — each follows its own Roles & Permissions key.
   { label: 'Reports',             href: '/sales-dashboard',    icon: BarChart3,   perm: 'page.sales_dashboard' },
   { label: 'Sales Team',          href: '/sales-team',         icon: Users,       perm: 'page.sales_team' },
   { label: 'ClickUp Review',      href: '/clickup-review',     icon: ListRestart, perm: 'page.clickup_review' },
-  { label: 'Trash', href: '/leads/trash', icon: Trash2, perm: 'page.leads_trash',
-    alts: [{ href: '/marketing/prospects/trash', perm: 'page.marketing_trash' }] },
 ];
+// 2026-12-25 shelved (not deleted — the pages, routes and Roles switches stay; add the line back
+// to bring one back): Handoffs (/sales-projects, the same deals as the CRM Board), Social Media
+// and Calendar (never used), Trash (still opened from the CRM Board and Contacts buttons).
+// Customers moved to Operations, next to Projects.
 
 export function roleLabel(role: string) {
   return ROLE_LABELS[role] || role.replace(/_/g, ' ');
@@ -317,8 +315,7 @@ export function buildNavSections(userRole: UserRole, userPerms: Record<string, b
     return [{ ...i, href: pick.href, perm: pick.perm, also: [...(i.also ?? []), ...options.map(o => o.href).filter(h => h !== pick.href)] }];
   });
   const salesMarketingItems = resolve(SALES_MARKETING_NAV);
-  // Customers alone (which internal roles also have) doesn't make it a Sales & Marketing group.
-  const showSales = salesMarketingItems.some(i => i.href !== CUSTOMERS_ITEM.href);
+  const showSales = salesMarketingItems.length > 0;
   const sections: NavSection[] = [
     { key: 'dashboard', title: 'Dashboard', icon: LayoutDashboard, items: allowed(DASHBOARD_NAV) },
     { key: 'my-workspace', title: 'My Workspace', icon: UserRound, items: allowed(MY_WORKSPACE_NAV) },

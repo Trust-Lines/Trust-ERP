@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-25 — Sales menu tidy: Handoffs, Social Media, Calendar and the Trash link shelved from the Sales & Marketing menu (pages and Roles switches kept; Trash still opens from the CRM Board and Contacts). Customers moved to Operations next to Projects.
+
 2026-12-25 — Dashboard 'Step since' shows the day a card was put in its step
 - The step history is written by the nightly cron, so a card placed today showed '—'. Now, without history, the day its stage was set (New project start stage / board move) counts; a new project in Clients Opportunity counts from the day it was opened.
 - Files: components/platform/dashboard/BranchBoardPage.tsx
