@@ -978,7 +978,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   }
 
   // Projects start on the T-Lines side: "+ New project" in the heading (Roles page → "Open new projects").
-  const newProjectHref = pageAllowed(userRole, rolePerms, PROJECT_OPEN_KEY) ? '/projects/open' : null;
+  const newProjectHref = pageAllowed(userRole, rolePerms, PROJECT_OPEN_KEY) ? '/dashboard/new-project' : null;
 
   return (
     <BranchBoard
