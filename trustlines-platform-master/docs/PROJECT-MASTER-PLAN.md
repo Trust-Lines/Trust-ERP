@@ -2239,6 +2239,10 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-25 — Dashboard 'Step since' shows the day a card was put in its step
+- The step history is written by the nightly cron, so a card placed today showed '—'. Now, without history, the day its stage was set (New project start stage / board move) counts; a new project in Clients Opportunity counts from the day it was opened.
+- Files: components/platform/dashboard/BranchBoardPage.tsx
+
 2026-12-25 — Dashboard → New project stays on the dashboard, with a start stage
 - Dashboard 'New project' opens /dashboard/new-project (was /projects/open in Supply) and returns to the dashboard.
 - 'Starts in': Clients Opportunity (T-Lines only, default), Finalization (T-Lines only; board_stage_overrides), or Send to Trust now (opens in the Trust System, shows on the dashboard and in Supply; needs the 'Send projects to Trust' switch).
