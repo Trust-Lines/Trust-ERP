@@ -13,7 +13,7 @@ vi.mock('next/headers', () => ({
 vi.mock('@supabase/ssr', () => ({
   createServerClient: (...args: unknown[]) => { createServerClient(...args); return { auth: { getUser, getClaims: vi.fn(async () => ({ data: null, error: new Error('no cookie') })), getSession: vi.fn(async () => ({ data: { session: null } })) } }; },
 }));
-vi.mock('@/lib/viewAs', () => ({ withViewAs: (c: unknown) => c }));
+vi.mock('@/lib/viewAs', () => ({ withViewAs: (c: unknown) => c, getViewAsUser: async () => null }));
 
 beforeEach(() => {
   vi.resetModules();

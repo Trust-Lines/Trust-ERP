@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import { cookies } from 'next/headers';
-import { getVerifiedUser } from '@/lib/supabase/server';
+import { getRealUser } from '@/lib/supabase/server';
 import { createRawAdminClient } from '@/lib/supabase/admin';
 
 /**
@@ -17,6 +17,11 @@ import { createRawAdminClient } from '@/lib/supabase/admin';
  */
 
 export const VIEW_AS_COOKIE = 'tl_view_as';
+/** "View as person": the profile id being viewed as (httpOnly). */
+export const VIEW_AS_USER_COOKIE = 'tl_view_as_user';
+/** Readable flag for the browser client, so it refuses writes while viewing as a person. */
+export const VIEW_AS_RO_COOKIE = 'tl_view_as_ro';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const VIEW_AS_ALLOWED = ['general_manager'];
 
 export const VIEW_AS_ROLES = [
@@ -41,12 +46,41 @@ export const getViewAs = cache(async (): Promise<ViewAs | null> => {
   let wanted: string | undefined;
   try { wanted = (await cookies()).get(VIEW_AS_COOKIE)?.value; } catch { return null; }
   if (!wanted || !VIEW_AS_ROLES.includes(wanted)) return null;
-  const user = await getVerifiedUser();
+  const user = await getRealUser();
   if (!user) return null;
   const realRole = await realRoleOf(user.id);
   if (!realRole || !VIEW_AS_ALLOWED.includes(realRole) || realRole === wanted) return null;
   return { userId: user.id, realRole, role: wanted };
 });
+
+export interface ViewAsUser { id: string; email: string | null; fullName: string | null; role: string }
+
+/**
+ * "View as person" (2026-12-25): a General Manager sees the app as one person — their projects,
+ * tasks, assignments and permissions — because every page and API then acts for that person's
+ * id (getVerifiedUser in lib/supabase/server.ts). Read-only: middleware.ts refuses non-GET API
+ * calls and lib/supabase/client.ts refuses browser writes while it is on. Only a real GM can turn
+ * it on (checked here on every request, with the REAL signed-in id); never another GM.
+ * Same limit as View as role: RLS-only reads still run with the GM's own session.
+ */
+export const getViewAsUser = cache(async (realUserId: string): Promise<ViewAsUser | null> => {
+  let wanted: string | undefined;
+  try { wanted = (await cookies()).get(VIEW_AS_USER_COOKIE)?.value; } catch { return null; }
+  if (!wanted || !UUID_RE.test(wanted) || wanted === realUserId) return null;
+  const realRole = await realRoleOf(realUserId);
+  if (!realRole || !VIEW_AS_ALLOWED.includes(realRole)) return null;
+  return viewAsTarget(wanted);
+});
+
+/** A person a GM may view as: active, and not a General Manager. */
+export async function viewAsTarget(id: string): Promise<ViewAsUser | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data } = await (createRawAdminClient() as any).from('profiles')
+    .select('id, email, full_name, role, is_active').eq('id', id).maybeSingle();
+  const p = data as { id: string; email: string | null; full_name: string | null; role: string | null; is_active: boolean | null } | null;
+  if (!p || !p.role || p.is_active === false || VIEW_AS_ALLOWED.includes(p.role)) return null;
+  return { id: p.id, email: p.email, fullName: p.full_name, role: p.role };
+}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**

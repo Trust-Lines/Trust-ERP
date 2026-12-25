@@ -55,7 +55,7 @@ export function AppShell({
     // the sidebar and TopBar staying in view via `sticky`, not via clipping+internal scroll.
     // Page background token (--ui-page-bg: #FFFFFF light, primary-950 dark) on the shell, sidebar,
     // top bar and <main>, so the whole page is one colour.
-    <ViewAsProvider value={viewAs ?? { canViewAs: false, viewAs: null }}>
+    <ViewAsProvider value={viewAs ?? { canViewAs: false, viewAs: null, viewAsUser: null }}>
     <AvatarDirectoryProvider>
     <ViewAsBanner />
     <div className="flex w-full items-start bg-ui-page-bg text-neutral-900">
