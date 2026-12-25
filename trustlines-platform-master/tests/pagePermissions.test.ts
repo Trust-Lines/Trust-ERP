@@ -47,16 +47,23 @@ describe('page access', () => {
 
 describe('sidebar follows the same rule', () => {
   it('nobody loses a link on day one: marketing and sales roles keep their pages', () => {
-    // Pages that share one link (Contacts, Email, Trash) are tabs on it; Quick Deal is a CRM Board button.
+    // Pages that share one link (Contacts, Email) are tabs on it; Quick Deal and Trash are CRM Board buttons.
     const mk = links('marketing_pr', DEFAULT_PERMISSIONS.marketing_pr);
     for (const href of ['/marketing', '/marketing/contact-manager', '/marketing/email',
-      '/marketing/campaigns', '/marketing/social', '/marketing/calendar', '/marketing/website', '/marketing/prospects/trash']) {
+      '/marketing/campaigns', '/marketing/website']) {
       expect(mk, href).toContain(href);
     }
     const rep = links('sales_rep', DEFAULT_PERMISSIONS.sales_rep);
-    for (const href of ['/leads', '/sales-tasks', '/sales-projects', '/leads/trash']) expect(rep, href).toContain(href);
+    for (const href of ['/leads', '/sales-tasks', '/customers']) expect(rep, href).toContain(href);
     expect(rep).not.toContain('/sales-team');
     expect(links('sales_marketing_manager', DEFAULT_PERMISSIONS.sales_marketing_manager)).toContain('/sales-team');
+  });
+
+  it('keeps shelved sales pages out of the menu', () => {
+    const all = [...links('marketing_pr', DEFAULT_PERMISSIONS.marketing_pr), ...links('sales_rep', DEFAULT_PERMISSIONS.sales_rep)];
+    for (const href of ['/sales-projects', '/marketing/social', '/marketing/calendar', '/leads/trash', '/marketing/prospects/trash']) {
+      expect(all, href).not.toContain(href);
+    }
   });
 
   it('hides a page switched off for the role', () => {
