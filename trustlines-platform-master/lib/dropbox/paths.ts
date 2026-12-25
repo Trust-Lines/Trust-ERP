@@ -131,7 +131,8 @@ export function buildDropboxProjectPath(params: DropboxProjectParams): {
   } = params;
 
   const clientTypeFolder  = dropboxClientType === 'Individuals' ? 'Individiuals' : dropboxClientType;
-  const projectFolderName = `${projectNo} - ${address}`;
+  // No address yet (short New project form): the folder is just the number, not "STSE 512 - ".
+  const projectFolderName = address?.trim() ? `${projectNo} - ${address}` : projectNo;
 
   const parentParts = [
     '/D-Projects/T LINES',

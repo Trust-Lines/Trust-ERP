@@ -179,6 +179,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     perms: [
       { key: 'edit.projects',  label: 'Create / edit / delete projects', hint: 'Off → can open projects but not change them' },
       { key: 'edit.project_open', label: 'Open new projects (short form)', hint: 'Projects → New project: region, service line, customer, address, types with their amounts, delivery date, T-Lines PM and Trust Lines PM — the number and Dropbox folders are made for it. It is not sent to the Trust System until someone presses Send to Trust. GM, ops, T-Lines PMs and the sales & marketing manager until set separately.' },
+      { key: 'edit.project_required', label: 'Choose required project fields', hint: 'Settings → Project form: which fields the short New project form and Send to Trust insist on (nothing until chosen; region and service line always). GM only until set separately.' },
       { key: 'edit.project_to_trust', label: 'Send projects to the Trust System', hint: 'Project page → Send to Trust: opens the project in the Trust System for the Trust Lines team, once everything it needs is filled in. Only projects the person can open. GM, ops, T-Lines PMs and the sales & marketing manager until set separately.' },
       { key: 'edit.clients',   label: 'Manage clients & services' },
       { key: 'edit.customers', label: 'Manage customers & contacts' },
@@ -359,6 +360,7 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   // Projects → New project (short form) and Send to Trust: whoever opened projects in practice.
   'edit.project_open': ['general_manager', 'ops_manager', 'tlines_pm', 'sales_marketing_manager'],
   'edit.project_to_trust': ['general_manager', 'ops_manager', 'tlines_pm', 'sales_marketing_manager'],
+  'edit.project_required': ['general_manager'],
   // Settings → Task owners (migration 185): the GM decides who handles what.
   'edit.task_owners': ['general_manager'],
   // Partial Shipped (migration 181): the managers first.
