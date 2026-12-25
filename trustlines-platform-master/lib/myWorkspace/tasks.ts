@@ -31,7 +31,7 @@ const name = (...parts: (string | null | undefined)[]) => parts.map(p => p?.trim
 
 export async function loadMyTasks(admin: any, userId: string, role: string, perms: PermMap | null): Promise<MyTask[]> {
   const doneSince = new Date(Date.now() - DONE_DAYS * 86_400_000).toISOString();
-  const [leadRes, fuRes, boardRes] = await Promise.all([
+  const [leadRes, fuRes, boardRes, generalRes] = await Promise.all([
     admin.from('lead_tasks')
       .select('id, lead_intake_id, opportunity_id, potential_id, title, status, due_date, completed_at')
       .eq('assignee_id', userId)
@@ -49,6 +49,13 @@ export async function loadMyTasks(admin: any, userId: string, role: string, perm
       .eq('assignee_id', userId)
       .or(`status.neq.done,completed_at.gte."${doneSince}"`)
       .order('created_at', { ascending: true })
+      .limit(MAX_ROWS),
+    // General tasks (Tasks page, migration 188).
+    admin.from('tasks')
+      .select('id, title, status, due_date, completed_at, project_id')
+      .eq('assignee_id', userId).is('deleted_at', null)
+      .or(`status.neq.done,completed_at.gte."${doneSince}"`)
+      .order('due_date', { ascending: true, nullsFirst: false })
       .limit(MAX_ROWS),
   ]);
   if (leadRes.error) throw new Error(`lead_tasks: ${leadRes.error.message}`);
@@ -80,6 +87,26 @@ export async function loadMyTasks(admin: any, userId: string, role: string, perm
       statusApi: { kind: 'lead', url: `/api/tlines-dashboard/trust-tasks/${encodeURIComponent(t.anchor)}/tasks/${t.id}` },
     });
   }
+  // ── General tasks ── the assignee may always change the status (app/api/tasks/[id] POST).
+  // A missing table (188 not applied) just means none.
+  if (generalRes.error) console.error('[my-workspace/tasks] tasks:', generalRes.error.message);
+  const general = (generalRes.error ? [] : generalRes.data ?? []) as {
+    id: string; title: string; status: MyTaskStatus; due_date: string | null; completed_at: string | null; project_id: string | null;
+  }[];
+  const genProjIds = [...new Set(general.map(t => t.project_id).filter(Boolean))] as string[];
+  const genProjs = genProjIds.length ? await admin.from('projects').select('id, code').in('id', genProjIds) : { data: [] };
+  const genProjById = new Map(((genProjs.data ?? []) as { id: string; code: string }[]).map(p => [p.id, p]));
+  for (const t of general) {
+    const proj = t.project_id ? genProjById.get(t.project_id) : undefined;
+    tasks.push({
+      id: t.id, source: 'tasks', title: t.title, status: t.status,
+      dueDate: t.due_date, completedAt: t.completed_at,
+      record: { label: proj ? `Tasks · ${proj.code}` : 'Tasks', href: `/tasks?task=${t.id}` },
+      project: proj ? { id: proj.id, code: proj.code } : null,
+      statusApi: { kind: 'lead', url: `/api/tasks/${t.id}` },
+    });
+  }
+
   const isSales = SALES_HANDOFF_ROLES.includes(role);
   const oppRole = OPP_TASK_ROLES.includes(role);
 

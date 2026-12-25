@@ -137,6 +137,8 @@ const DASHBOARD_NAV: NavItem[] = [
 const MY_WORKSPACE_NAV: NavItem[] = [
   { label: 'Overview',             href: '/workspace',               icon: LayoutDashboard, perm: 'page.my_workspace', exact: true },
   { label: 'My Tasks',             href: '/workspace/tasks',         icon: ListChecks,      perm: 'page.my_workspace' },
+  // General task list (migration 188): tasks given to anyone, optionally on a project.
+  { label: 'Tasks',                href: '/tasks',                   icon: ClipboardList,   perm: 'page.tasks' },
   { label: 'My Approvals',         href: '/workspace/approvals',     icon: CheckSquare,     perm: 'page.my_workspace' },
   { label: 'Calendar & Meetings',  href: '/workspace/calendar',      icon: CalendarDays,    perm: 'page.my_workspace' },
   { label: 'Messages',             href: '/workspace/messages',      icon: MessagesSquare,  perm: 'page.my_workspace' },

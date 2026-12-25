@@ -600,7 +600,7 @@ function PageHead({ canCreateTask, heading = 'T-Lines PM Board', subheading = 'K
           </Link>
         )}
         {canCreateTask && (
-          <Link href="/sales-tasks" className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-ui-btn-accent px-3 text-[13px] font-medium text-ui-btn-accent-fg no-underline hover:brightness-95">
+          <Link href="/tasks?new=1" className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-ui-btn-accent px-3 text-[13px] font-medium text-ui-btn-accent-fg no-underline hover:brightness-95">
             <Plus size={16} aria-hidden /> Create task
           </Link>
         )}

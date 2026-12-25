@@ -1,7 +1,7 @@
 // My Tasks rows and the client-safe helpers around them (lib/myWorkspace/tasks.ts loads them).
 
 export type MyTaskStatus = 'todo' | 'in_progress' | 'done';
-export type MyTaskSource = 'sales' | 'marketing' | 'customers' | 'dashboard';
+export type MyTaskSource = 'sales' | 'marketing' | 'customers' | 'dashboard' | 'tasks';
 
 export interface MyTask {
   id: string;
@@ -22,7 +22,7 @@ export interface MyTask {
   statusApi: { kind: 'lead' | 'follow_up'; url: string } | null;
 }
 
-export const SOURCE_LABEL: Record<MyTaskSource, string> = { sales: 'Sales', marketing: 'Marketing', customers: 'Customers', dashboard: 'Dashboard' };
+export const SOURCE_LABEL: Record<MyTaskSource, string> = { sales: 'Sales', marketing: 'Marketing', customers: 'Customers', dashboard: 'Dashboard', tasks: 'Tasks' };
 
 /** Local day, YYYY-MM-DD. */
 export function todayKey(now = new Date()): string {

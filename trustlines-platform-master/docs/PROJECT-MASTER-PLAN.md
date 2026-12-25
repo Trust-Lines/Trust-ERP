@@ -2239,6 +2239,14 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-25 — General Tasks page (/tasks)
+- New table tasks (migration 188, NOT applied yet): title, details, optional project, assignee, mentioned people, due date, status. RLS on; people read only tasks they are part of.
+- /tasks page: tabs (everything I'm in / assigned to me / created by me / mentioning me / all tasks), status + project filters, search, create / edit / delete, status change.
+- API: GET/POST /api/tasks, POST(status)/PATCH/DELETE /api/tasks/[id]. Project must be one the person can open. Notifications to the assignee and mentioned people; creator hears when it's done. Audit task.created / task.updated / task.status_changed / task.deleted.
+- Roles page: 'Tasks' page switch (default GM, ops, PMs, sales manager) and 'See all tasks' (default GM, ops).
+- Dashboard 'Create task' now opens /tasks?new=1 (was Sales tasks). Tasks assigned to you also show in My Workspace → My Tasks.
+- Files: supabase/migrations/188_general_tasks.sql, lib/tasks/*, app/api/tasks/**, app/(platform)/tasks/page.tsx, components/platform/tasks/TasksClient.tsx, lib/myWorkspace/tasks.ts, lib/myWorkspace/taskTypes.ts, lib/permissions/catalog.ts, Sidebar, TopBar, BranchBoard, tests/generalTasks.test.ts
+
 2026-12-25 — Deleted projects give their number back
 - A soft-deleted project that never reached the Trust System no longer counts as a used project number.
 - When such a number is reserved again, the old deleted row's code gets a "[deleted <id8>]" suffix (audit project.code_released) so the unique code is free.
