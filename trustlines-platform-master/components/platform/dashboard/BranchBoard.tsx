@@ -578,10 +578,12 @@ const BOARD_CRUMBS: Crumb[] = [{ label: 'T-Lines PM', href: '/tlines-pm' }, { la
 // Figma "General Manager" page heading (node 767:13860).
 const DASHBOARD_CRUMBS: Crumb[] = [{ label: 'General', href: '/dashboard' }, { label: 'Dashboard', href: '/dashboard' }];
 
-function PageHead({ canCreateTask, heading = 'T-Lines PM Board', subheading = 'Keep handoffs moving. Clear the blockers before they affect delivery.', crumbs = BOARD_CRUMBS, dates }: {
+function PageHead({ canCreateTask, heading = 'T-Lines PM Board', subheading = 'Keep handoffs moving. Clear the blockers before they affect delivery.', crumbs = BOARD_CRUMBS, dates, newProjectHref = null }: {
   canCreateTask: boolean; heading?: string; subheading?: string; crumbs?: Crumb[];
-  /** Dashboard layout: the date range sits in the heading, left of Create task (Figma 767:13865). */
+  /** A date range in the heading, left of the buttons (not used on the dashboard any more). */
   dates?: React.ReactNode;
+  /** "+ New project" (Roles page → Open new projects): projects start on the T-Lines side. */
+  newProjectHref?: string | null;
 }) {
   return (
     <div className="mb-[30px] flex flex-wrap items-center justify-between gap-4">
@@ -592,6 +594,11 @@ function PageHead({ canCreateTask, heading = 'T-Lines PM Board', subheading = 'K
       </div>
       <div className="flex flex-wrap items-end gap-3">
         {dates}
+        {newProjectHref && (
+          <Link href={newProjectHref} className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-ui-btn-accent px-3 text-[13px] font-semibold text-ui-btn-accent-fg no-underline hover:brightness-95">
+            <Plus size={16} aria-hidden /> New project
+          </Link>
+        )}
         {canCreateTask && (
           <Link href="/sales-tasks" className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-ui-btn-accent px-3 text-[13px] font-medium text-ui-btn-accent-fg no-underline hover:brightness-95">
             <Plus size={16} aria-hidden /> Create task
@@ -1241,7 +1248,9 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   );
 }
 
-export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, canPartialShip = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null }: {
+export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, canPartialShip = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null, newProjectHref = null }: {
+  /** "+ New project" in the heading, when the person may open projects. */
+  newProjectHref?: string | null;
   /** /dashboard only: the "View as Gantt chart" toggle and, while it shows, its data. */
   gantt?: BoardGantt;
   /** 'dashboard' = Figma "General Manager" (767:13745) on /dashboard: General / Dashboard crumbs,
@@ -1418,7 +1427,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
       <PageHead
         heading={heading ?? (isDashboard ? 'Dashboard' : undefined)} subheading={subheading} canCreateTask={canCreateTask}
         crumbs={isDashboard ? DASHBOARD_CRUMBS : BOARD_CRUMBS}
-        dates={isDashboard && columns.length > 0 ? <DateFilters {...dates} stacked /> : undefined}
+        newProjectHref={newProjectHref}
       />
       {top}
       {columns.length > 0 && <DeadlineStrip columns={columns} onOpen={handleOpen} />}
