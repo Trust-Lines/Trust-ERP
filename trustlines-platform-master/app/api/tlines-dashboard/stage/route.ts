@@ -7,6 +7,9 @@ import { seesAllProjects } from '@/lib/permissions/ownProjects';
 import { runDataAlertsLogged } from '@/lib/dataAlerts/trigger';
 import { handOverToTrust, type HandoverResult } from '@/lib/board/handover';
 import { opensInTrust } from '@/lib/board/handoverRule';
+import { getRolePermissions } from '@/lib/permissions/server';
+import { pageAllowed } from '@/lib/permissions/catalog';
+import { PROJECT_TO_TRUST_KEY } from '@/lib/projects/quickOpenShared';
 
 // TLines dashboard → card → Stage: a PM puts a project in a board stage by hand
 // (board_stage_overrides, migration 166). Body: { projectNo, stage, note? } — stage null (or
@@ -67,7 +70,7 @@ export async function PUT(req: Request) {
     // Only when the person confirmed it on the board (a project opened there isn't removed by
     // moving the card back) — an unconfirmed move just moves the card.
     handover = body?.openInTrust === true
-      ? await handOverToTrust(admin, projectNo)
+      ? await handOverToTrust(admin, projectNo, user.id, pageAllowed(role, await getRolePermissions(admin, role), PROJECT_TO_TRUST_KEY))
       : { opened: false, skipped: 'not confirmed on the board' };
     if (handover.opened) await logAudit({ actorId: user.id, action: 'project.opened_in_trust', resource: `project_no:${projectNo}`, newValue: { via: 'dashboard' } });
   }
