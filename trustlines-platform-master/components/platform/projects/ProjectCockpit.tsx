@@ -133,8 +133,8 @@ export function ProjectCockpit({
 
         {(activeBlockers.length > 0 || mismatch) && (
           <div className="mt-2.5 flex flex-wrap gap-2 px-1 pb-1">
-            {activeBlockers.map(b => (
-              <span key={b.code} className="inline-flex items-center gap-1.5 text-[12px] text-ui-body">
+            {activeBlockers.map((b, i) => (
+              <span key={`${b.code}-${i}`} className="inline-flex items-center gap-1.5 text-[12px] text-ui-body">
                 <AlertCircle size={13} aria-hidden style={{ color: 'var(--status-t7-fg)' }} /> {b.message}
               </span>
             ))}
