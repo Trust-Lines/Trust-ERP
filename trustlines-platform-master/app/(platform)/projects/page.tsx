@@ -10,6 +10,9 @@ import { PHASE_LABELS } from '@/lib/lifecycle/projectLifecycle';
 import { toRows } from '@/lib/workspace/rows';
 import type { UserRole } from '@/types/database';
 import { loadTrustProjects } from '@/lib/trust/board';
+import { pageAllowed } from '@/lib/permissions/catalog';
+import { getRolePermissions } from '@/lib/permissions/server';
+import { PROJECT_OPEN_KEY } from '@/lib/projects/quickOpenShared';
 import { liveKey, trustKeyFor } from '@/lib/workspace/live';
 import { addressFromName, brandFromDropboxPath, trustRowInfo, type TrustRowInfo } from '@/lib/projects/listInfo';
 
@@ -122,6 +125,8 @@ export default async function ProjectsPage() {
   for (const r of blockedRows) viewNotes[r.projectId] = { view: 'blocked', hint: r.blockers[0]?.message ?? null };
 
   const canCreate = userRole === 'ops_manager' || userRole === 'general_manager';
+  // Projects → New project (short form): Roles page → "Open new projects".
+  const canOpen = pageAllowed(userRole, await getRolePermissions(admin, userRole), PROJECT_OPEN_KEY);
 
   return (
     <div className="main-inner">
@@ -139,14 +144,19 @@ export default async function ProjectsPage() {
             Track delivery, ownership and next steps across every project.
           </p>
         </div>
+        <div className="flex items-center gap-3">
         {canCreate && (
+          <Link href="/projects/new" className="text-[13px] font-medium text-ui-text-secondary hover:underline">Full form</Link>
+        )}
+        {canOpen && (
           <Link
-            href="/projects/new"
+            href="/projects/open"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-[6px] border border-ui-btn-accent bg-ui-btn-accent px-[14px] text-[13px] font-semibold text-ui-btn-accent-fg no-underline hover:brightness-95"
           >
             <Plus aria-hidden className="size-4" /> New project
           </Link>
         )}
+        </div>
       </div>
 
       <LiveRefresh name="projects" tables={['documents', 'document_approvals', 'projects']} />
