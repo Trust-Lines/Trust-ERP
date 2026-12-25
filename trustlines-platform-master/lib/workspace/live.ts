@@ -67,6 +67,24 @@ export function trustKeyFor(code: string | null | undefined, trustByNo: Map<stri
   return same.length === 1 ? same[0] : null;
 }
 
+/** What follows the number: "STSE P12P-R" → "PR", "#12PSTG2" → "PSTG2", "#408EX" → "EX", "#343" → "". */
+function numberSuffix(code: string | null | undefined): string {
+  const s = String(liveKey(code) ?? '').replace(/[^A-Z0-9]/g, '');
+  const m = s.match(/\d+(.*)$/);
+  return m ? m[1] : '';
+}
+
+/**
+ * Does an installation row belong to this project? Installations are grouped by number, but
+ * several projects share one ("STSE P12P-R" / "STSE 12P-W-ST2" with #12PR / #12PW / #12PG /
+ * #12PSTG2; "408 EXPRESS" / "408 MARKET" with #408EX / #408M). Within the number, what follows it
+ * must agree — one a prefix of the other ("PR" = "PR", "EXPRESS" ⊃ "EX", "" fits any).
+ */
+export function installFits(projectCode: string | null | undefined, installNo: string | null | undefined): boolean {
+  const a = numberSuffix(projectCode), b = numberSuffix(installNo);
+  return a.startsWith(b) || b.startsWith(a);
+}
+
 export interface LiveContext {
   /** Keyed by liveKey() of the Trust project number. */
   trustByNo: Map<string, TrustProject>;
@@ -129,7 +147,7 @@ export function liveOverlay(
   const no = projectNumber(base.code);
   const tk = trustKeyFor(base.code, ctx.trustByNo);
   const trust = tk ? ctx.trustByNo.get(tk) ?? null : null;
-  const installs = no ? ctx.installsByNo.get(no) ?? [] : [];
+  const installs = no ? (ctx.installsByNo.get(no) ?? []).filter(i => installFits(base.code, i.project_no)) : [];
   if (!trust && !installs.length) return null;
 
   // Phase: Trust first, then the installation plan moves it on.

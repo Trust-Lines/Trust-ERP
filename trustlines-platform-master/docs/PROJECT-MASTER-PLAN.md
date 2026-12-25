@@ -2239,6 +2239,9 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-25 — Installations matched to the right project stage. They were grouped by digits only, so #12PR / #12PW / #12PG / #12PSTG2 all landed on both 12P projects (and #408EX / #408M on both 408 projects). installFits() also compares what follows the number (prefix either way; a bare number fits every stage). Data: project STSE P-12R renamed to STSE P12P-R (typo, confirmed by GM; backup taken, audit_log project.code_corrected).
+Files: lib/workspace/live.ts, tests/installFits.test.ts
+
 2026-12-25 — Projects list: Trust matching fixed. The list matched only by 2+ digit numbers and skipped finished (DONE) Trust projects, so 22 projects showed "Not in Trust" (O-3, O-1, 13P, EX-5, 460, 501, 12P-W-ST2...). It now uses the same matcher as the workspace / project page (liveKey + trustKeyFor), includes DONE projects and shows them on a new "Completed" stage card. Left unmatched: STSE P-12R (Trust has P12P-R), STNW 408 EXPRESS / 408 MARKET, STW 1167, STW 1203 (not in the Trust System).
 Files: app/(platform)/projects/page.tsx, components/platform/projects/ProjectsTableClient.tsx, lib/projects/listInfo.ts
 
