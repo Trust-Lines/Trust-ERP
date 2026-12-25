@@ -10,7 +10,7 @@ import { PHASE_LABELS } from '@/lib/lifecycle/projectLifecycle';
 import { toRows } from '@/lib/workspace/rows';
 import type { UserRole } from '@/types/database';
 import { loadTrustProjects } from '@/lib/trust/board';
-import { projectNumber } from '@/lib/keyClients/match';
+import { liveKey, trustKeyFor } from '@/lib/workspace/live';
 import { addressFromName, brandFromDropboxPath, trustRowInfo, type TrustRowInfo } from '@/lib/projects/listInfo';
 
 // User feedback, 2026-08-28: a separate /supply page next to "All Projects" was one extra
@@ -67,9 +67,11 @@ export default async function ProjectsPage() {
   // The Trust System's view of each project, by its number (lib/projects/listInfo) — stage,
   // per-type status, ETD — and the dashboard's "Assign to" for that stage as the owner when the
   // project has no PM set. Read-only.
-  const trust = await loadTrustProjects();
-  const trustByNo = new Map(trust.projects.map(p => [p.projectNo, p]));
-  const trustOf = (code: string) => { const no = projectNumber(code); return no ? trustByNo.get(no) ?? null : null; };
+  // Matched like the workspace and project page (lib/workspace/live): "STSE O-3" = Trust "O-3",
+  // "STNW EX-5" = "EX-5"; finished (DONE) Trust projects included — they show as Completed.
+  const trust = await loadTrustProjects({ includeDone: true });
+  const trustByNo = new Map(trust.projects.map(p => [liveKey(p.projectNo) ?? p.projectNo, p]));
+  const trustOf = (code: string) => { const k = trustKeyFor(code, trustByNo); return k ? trustByNo.get(k) ?? null : null; };
   const trustInfo = new Map(projectList.map(p => { const t = trustOf(p.code); return [p.id, t ? { project: t, info: trustRowInfo(t, today) } : null]; }));
   const assignKeys = [...trustInfo.values()].filter(Boolean).map(t => t!.project.id);
   const { data: assignRows } = assignKeys.length

@@ -2239,6 +2239,9 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-25 — Projects list: Trust matching fixed. The list matched only by 2+ digit numbers and skipped finished (DONE) Trust projects, so 22 projects showed "Not in Trust" (O-3, O-1, 13P, EX-5, 460, 501, 12P-W-ST2...). It now uses the same matcher as the workspace / project page (liveKey + trustKeyFor), includes DONE projects and shows them on a new "Completed" stage card. Left unmatched: STSE P-12R (Trust has P12P-R), STNW 408 EXPRESS / 408 MARKET, STW 1167, STW 1203 (not in the Trust System).
+Files: app/(platform)/projects/page.tsx, components/platform/projects/ProjectsTableClient.tsx, lib/projects/listInfo.ts
+
 2026-12-25 — Fix: duplicate React key on project/portfolio blockers. A project with several installation alerts produced multiple blockers with code "installation"; list keys are now code+index.
 Files: components/platform/projects/ProjectCockpit.tsx, components/platform/workspace/PortfolioClient.tsx
 
