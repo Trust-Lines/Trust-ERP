@@ -3,6 +3,8 @@
 // Projects → New project (short form): everything the Trust Lines team needs, nothing more.
 // Saving opens the project (number + Dropbox folders); sending it to the Trust System is a
 // separate step on the project page ("Send to Trust").
+// From the dashboard (from="dashboard") the person also picks where it starts: Clients Opportunity
+// or Finalization keep it on the T-Lines side; "Send to Trust now" opens it in the Trust System too.
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -11,15 +13,21 @@ import { PageCrumbs } from '@/components/platform/shared/PageCrumbs';
 import { Select } from '@/components/platform/shared/Select';
 import { REGIONS, SERVICE_LINES } from '@/lib/regions';
 import { US_STATES } from '@/lib/usStates';
-import { QUICK_TYPES } from '@/lib/projects/quickOpenShared';
+import { QUICK_TYPES, START_STAGES, START_STAGE_LABEL, type StartStage } from '@/lib/projects/quickOpenShared';
 import type { RequiredField } from '@/lib/settings/projectRequired';
 
 type Person = { id: string; name: string };
 
-export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trustlinesPms }: {
+export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trustlinesPms, from = 'projects', canSendToTrust = false }: {
   /** What an admin made required (Settings → Project form). Region and service line always are. */
   required?: RequiredField[]; currentUserId: string; tlinesPms: Person[]; trustlinesPms: Person[];
+  /** Where the form was opened: the dashboard version asks where the project starts and goes back there. */
+  from?: 'projects' | 'dashboard'; canSendToTrust?: boolean;
 }) {
+  const onBoard = from === 'dashboard';
+  const backHref = onBoard ? '/dashboard' : '/projects';
+  const stages = START_STAGES.filter(s => s !== 'trust' || canSendToTrust);
+  const [startStage, setStartStage] = useState<StartStage>('opportunity');
   const need = new Set(required);
   const req = (k: RequiredField) => (need.has(k) ? ' required' : '');
   const router = useRouter();
@@ -68,6 +76,7 @@ export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trus
           region, serviceLine, customerName, city, street, state, categories: types,
           categoryValues: Object.fromEntries(types.filter(t => (amounts[t] ?? '') !== '').map(t => [t, Number(amounts[t])])),
           estDeliveryDate: estDelivery, tlinesPmId, trustlinesPmId,
+          ...(onBoard ? { startStage } : {}),
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -76,10 +85,25 @@ export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trus
         toast.error(body.error ?? 'Could not open the project');
         return;
       }
+      const folders = body.project.dropbox === 'pending' ? 'Dropbox folders could not be made yet — ops will see it.' : 'Dropbox folders are ready.';
+      if (onBoard) {
+        if (body.trust && !body.trust.ok) {
+          toast.warning(`${body.project.code} is open on the dashboard, but not in Trust yet`, {
+            description: `${body.trust.error}${body.trust.missing?.length ? ': ' + body.trust.missing.join(', ') : ''}. Use Send to Trust on the project page. ${folders}`,
+          });
+        } else if (body.stageError) {
+          toast.warning(body.stageError);
+        } else {
+          toast.success(`${body.project.code} is open`, {
+            description: `${body.trust?.ok ? 'Opened in the Trust System too — it shows on the dashboard and in Supply.' : 'On the dashboard, T-Lines side — not in Trust.'} ${folders}`,
+          });
+        }
+        router.push('/dashboard');
+        router.refresh();
+        return;
+      }
       toast.success(`${body.project.code} is open`, {
-        description: body.project.dropbox === 'pending'
-          ? 'Dropbox folders could not be made yet — ops will see it. Send it to Trust from the project page.'
-          : 'Dropbox folders are ready. Send it to Trust from the project page when you are ready.',
+        description: `${folders} Send it to Trust from the project page when you are ready.`,
       });
       router.push(`/projects/${body.project.id}`);
     } catch {
@@ -92,11 +116,12 @@ export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trus
   const label = 'form-label';
   return (
     <div style={{ maxWidth: 760 }}>
-      <PageCrumbs items={[{ label: 'Projects', href: '/projects' }, { label: 'New project' }]} />
+      <PageCrumbs items={[onBoard ? { label: 'Dashboard', href: '/dashboard' } : { label: 'Projects', href: '/projects' }, { label: 'New project' }]} />
       <h1 className="m-0 mt-2 text-[28px] font-semibold leading-[1.35] text-[var(--color-secondary-700)] dark:text-ui-heading">New project</h1>
       <p className="m-0 mb-5 text-[13px] text-ui-body">
-        Opens the project with the next free number and its Dropbox folders. It goes to the Trust System only when you press
-        <strong> Send to Trust</strong> on the project page.
+        {onBoard
+          ? <>Opens the project with the next free number and its Dropbox folders, on the dashboard. It goes to the Trust System only if you pick <strong>Send to Trust now</strong>.</>
+          : <>Opens the project with the next free number and its Dropbox folders. It goes to the Trust System only when you press <strong>Send to Trust</strong> on the project page.</>}
       </p>
 
       <form
@@ -173,6 +198,25 @@ export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trus
             </Select></div>
         </div>
 
+        {onBoard && (
+          <fieldset className="m-0 border-0 p-0">
+            <legend className={label}>Starts in</legend>
+            <div className="flex flex-col gap-1.5">
+              {stages.map(s => (
+                <label key={s} className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-ui-body">
+                  <input type="radio" name="qp-start" value={s} checked={startStage === s} onChange={() => setStartStage(s)} />
+                  {START_STAGE_LABEL[s]}
+                </label>
+              ))}
+            </div>
+            <p className="m-0 mt-1.5 text-[12px] text-ui-text-secondary">
+              {startStage === 'trust'
+                ? 'Trust Lines will see it and start working on it; it shows on the dashboard and in Supply. This can’t be undone from here.'
+                : 'Stays on the T-Lines side, on the dashboard only. Send it to Trust later by moving its card or from the project page.'}
+            </p>
+          </fieldset>
+        )}
+
         {(serverMissing.length > 0 || missing.length > 0) && (
           <p role="status" className="m-0 text-[12px] text-ui-body">
             Still needed: {(serverMissing.length ? serverMissing : missing).join(' · ')}
@@ -183,7 +227,7 @@ export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trus
           <button type="submit" className="btn btn-primary" disabled={missing.length > 0 || busy}>
             {busy ? 'Opening the project…' : 'Open project'}
           </button>
-          <button type="button" className="btn btn-ghost" onClick={() => router.push('/projects')} disabled={busy}>Cancel</button>
+          <button type="button" className="btn btn-ghost" onClick={() => router.push(backHref)} disabled={busy}>Cancel</button>
         </div>
       </form>
     </div>
