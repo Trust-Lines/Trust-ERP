@@ -59,6 +59,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/settings': 'Settings & Preferences',
   '/workspace': 'My Workspace',
   '/workspace/tasks': 'My Tasks',
+  '/tasks': 'Tasks',
   '/workspace/approvals': 'My Approvals',
   '/workspace/calendar': 'Calendar & Meetings',
   '/workspace/messages': 'Messages',

@@ -7,6 +7,7 @@ export type PermCategory = 'page' | 'edit' | 'sign' | 'view' | 'notify' | 'progr
 
 export const PAGE_ROUTES: { key: string; route: string }[] = [
   { key: 'page.my_workspace',    route: '/workspace' },
+  { key: 'page.tasks',           route: '/tasks' },
   { key: 'page.dashboard',       route: '/tlines-pm' },
   { key: 'page.projects',        route: '/projects' },
   { key: 'page.pm',              route: '/pm' },
@@ -73,6 +74,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     category: 'page', title: 'Pages · My Workspace', icon: '🧑‍💼',
     perms: [
       { key: 'page.my_workspace',   label: 'My Workspace', hint: 'Overview, My Tasks, My Approvals, Calendar & Meetings, Messages. On for every role until switched off.' },
+      { key: 'page.tasks',          label: 'Tasks', hint: 'The general task list: give a task to anyone, optionally on a project, and mention people. Shows the tasks you are part of.' },
     ],
   },
   {
@@ -238,6 +240,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
   {
     category: 'view', title: 'Visibility', icon: '👁️',
     perms: [
+      { key: 'view.all_tasks',           label: 'See all tasks', hint: 'Tasks page: see, edit and delete every task, not only the ones you are part of.' },
       { key: 'view.tab_overview',        label: 'Overview tab' },
       { key: 'view.tab_plan_layout',     label: 'Plan Layout tab' },
       { key: 'view.tab_design_proposal', label: 'Design Proposal tab' },
@@ -361,6 +364,9 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   'edit.project_open': ['general_manager', 'ops_manager', 'tlines_pm', 'sales_marketing_manager'],
   'edit.project_to_trust': ['general_manager', 'ops_manager', 'tlines_pm', 'sales_marketing_manager'],
   'edit.project_required': ['general_manager'],
+  // Tasks page (migration 188): the managers and the PMs first; every task: the managers.
+  'page.tasks': ['general_manager', 'ops_manager', 'tlines_pm', 'trustlines_pm', 'project_manager', 'pm_millwork', 'pm_ceiling', 'pm_image', 'sales_marketing_manager'],
+  'view.all_tasks': ['general_manager', 'ops_manager'],
   // Settings → Task owners (migration 185): the GM decides who handles what.
   'edit.task_owners': ['general_manager'],
   // Partial Shipped (migration 181): the managers first.
