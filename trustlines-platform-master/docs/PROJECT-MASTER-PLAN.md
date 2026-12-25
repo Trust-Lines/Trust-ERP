@@ -2239,6 +2239,9 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-25 — Dashboard heading: From / To / All stages filters removed from the Dashboard heading (GM request: not needed); + New project moved up into the heading next to Create task, on the Dashboard and the T-Lines PM board.
+Files: components/platform/dashboard/BranchBoard.tsx, components/platform/dashboard/BranchBoardPage.tsx
+
 2026-12-25 — New projects start on the dashboard. A project opened here (Projects → New project) that the Trust System does not know (finished jobs included) and that has no Sales deal now shows in its branch's Clients Opportunity column (it showed nowhere before — the board only listed our projects once delivered). Moving it to Finalization / Technical (confirmed) opens it in the Trust System via the project's own details (handOverToTrust falls back to sendProjectToTrust; needs the Send to Trust switch). + New project button on the Dashboard and the T-Lines PM board (Open new projects switch). No current project is affected (checked against live data).
 Files: components/platform/dashboard/BranchBoardPage.tsx, lib/board/handover.ts, app/api/tlines-dashboard/stage/route.ts
 
