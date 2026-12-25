@@ -3,14 +3,18 @@
 // per-type production status, ETD). Read-only; nothing here is written back. Browser-safe.
 import { classifyTrustProject, typeLabel, type TrustProject, type TrustStage } from '@/lib/trust/board';
 
-export const TRUST_STAGE_LABEL: Record<TrustStage, string> = {
+/** A Trust stage, plus "completed" for projects the Trust System has closed (status DONE). */
+export type ListStage = TrustStage | 'completed';
+
+export const TRUST_STAGE_LABEL: Record<ListStage, string> = {
   finalization: 'Finalization',
   technical: 'Technical / PO + PF',
   to_production: 'To Production',
   in_production: 'In Production',
   shipped: 'Shipped',
+  completed: 'Completed',
 };
-export const TRUST_STAGE_ORDER: TrustStage[] = ['finalization', 'technical', 'to_production', 'in_production', 'shipped'];
+export const TRUST_STAGE_ORDER: ListStage[] = ['finalization', 'technical', 'to_production', 'in_production', 'shipped', 'completed'];
 
 /** The brand folder a project's Dropbox folder sits in: ".../Clients/<Brand>/<code - address>". */
 export function brandFromDropboxPath(path: string | null | undefined): string | null {
@@ -26,7 +30,7 @@ export function addressFromName(name: string, code: string | null): string {
 }
 
 export interface TrustRowInfo {
-  stage: TrustStage;
+  stage: ListStage;
   /** One per type: "Millwork" + its production status ("Sent", "Ordered"). */
   types: { type: string; status: string | null }[];
   onHold: boolean;
@@ -48,5 +52,5 @@ export function trustRowInfo(p: TrustProject, today: string): TrustRowInfo {
   }
   const dates = (p.items ?? []).flatMap(i => [(i as ItemDates).etd, e.stage === 'shipped' ? i.containerDate : null])
     .map(d => (d && d.slice(0, 4) >= '2000' ? d.slice(0, 10) : null)).filter((d): d is string => !!d).sort();
-  return { stage: e.stage, types: [...byType].map(([type, status]) => ({ type, status })), onHold: e.onHold, etd: dates.at(-1) ?? null };
+  return { stage: p.status === 'DONE' ? 'completed' : e.stage, types: [...byType].map(([type, status]) => ({ type, status })), onHold: e.onHold, etd: dates.at(-1) ?? null };
 }

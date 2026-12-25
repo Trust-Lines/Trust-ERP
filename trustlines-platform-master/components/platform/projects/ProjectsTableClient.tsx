@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   Trash2, Loader2, FolderKanban, Plus, Search, UserRoundPen, SquareDashed, Eye,
   ChevronDown, ArrowDown, ArrowUp, Calendar, CalendarClock, MapPin, Pause,
-  DraftingCompass, Cog, ArrowUpFromDot, Loader, Ship, CircleSlash2, Award, type LucideIcon,
+  DraftingCompass, Cog, ArrowUpFromDot, Loader, Ship, CircleCheck, CircleSlash2, Award, type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -18,8 +18,7 @@ import Link from 'next/link';
 import { Select as FilterSelect } from '@/components/ui/select';
 import { Checkbox as UiCheckbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { TRUST_STAGE_LABEL, TRUST_STAGE_ORDER } from '@/lib/projects/listInfo';
-import type { TrustStage } from '@/lib/trust/board';
+import { TRUST_STAGE_LABEL, TRUST_STAGE_ORDER, type ListStage } from '@/lib/projects/listInfo';
 
 interface Props {
   projects: ProjectRow[];
@@ -46,19 +45,20 @@ const REGION_SHORT: Record<string, string> = { TLINES_NE: 'NE', TLINES_SE: 'SE',
 
 type Tone = { fg: string; bg: string };
 // Stage cards and row fills use the board's Process colours (fg = ink / chip, bg = fill).
-const STAGE_TONE: Record<TrustStage, Tone> = {
+const STAGE_TONE: Record<ListStage, Tone> = {
   finalization: { fg: 'var(--board-finalization-fg)', bg: 'var(--board-finalization-bg)' },
   technical: { fg: 'var(--board-technical-fg)', bg: 'var(--board-technical-bg)' },
   to_production: { fg: 'var(--board-to-production-fg)', bg: 'var(--board-to-production-bg)' },
   in_production: { fg: 'var(--board-production-fg)', bg: 'var(--board-production-bg)' },
   shipped: { fg: 'var(--board-shipped-fg)', bg: 'var(--board-shipped-bg)' },
+  completed: { fg: 'var(--board-completed-fg)', bg: 'var(--board-completed-bg)' },
 };
 const NOT_IN_TRUST_TONE: Tone = { fg: 'var(--process-a0-fg)', bg: 'var(--process-a0-bg)' };
 // Rows not (yet) in the Trust System: the design's green "Won" row.
 const WON_TONE: Tone = { fg: 'var(--process-a0w-fg)', bg: 'var(--process-a0w-bg)' };
-const STAGE_ICON: Record<TrustStage | 'none', LucideIcon> = {
+const STAGE_ICON: Record<ListStage | 'none', LucideIcon> = {
   finalization: DraftingCompass, technical: Cog, to_production: ArrowUpFromDot,
-  in_production: Loader, shipped: Ship, none: CircleSlash2,
+  in_production: Loader, shipped: Ship, completed: CircleCheck, none: CircleSlash2,
 };
 // A project counts as "new" on its stage card for this many days after it was created.
 const NEW_DAYS = 7;
@@ -101,7 +101,7 @@ export function ProjectsTableClient({ projects, userRole, today, viewNotes, canC
   const [query, setQuery]             = useState('');
   const [ownerFilter, setOwnerFilter] = useState('');
   const [stageFilter, setStageFilter] = useState('');
-  const [trustStage, setTrustStage]   = useState<TrustStage | 'none' | ''>('');
+  const [trustStage, setTrustStage]   = useState<ListStage | 'none' | ''>('');
   const [regionFilter, setRegionFilter] = useState('');
   const [sortDesc, setSortDesc]       = useState(true);
   const [pageSize, setPageSize]       = useState(PAGE_SIZES[0]);
@@ -238,8 +238,8 @@ export function ProjectsTableClient({ projects, userRole, today, viewNotes, canC
   return (
     <>
       {/* Stage cards: where every project is in the Trust System — click one to show only those. */}
-      <div className="mb-[18px] grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
-        {([...TRUST_STAGE_ORDER, 'none'] as (TrustStage | 'none')[]).map(k => {
+      <div className="mb-[18px] grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-7">
+        {([...TRUST_STAGE_ORDER, 'none'] as (ListStage | 'none')[]).map(k => {
           const tone = k === 'none' ? NOT_IN_TRUST_TONE : STAGE_TONE[k];
           const on = trustStage === k;
           const Icon = STAGE_ICON[k];
