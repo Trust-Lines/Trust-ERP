@@ -50,8 +50,8 @@ export function PortfolioList({ rows, emptyLabel }: { rows: PortfolioRow[]; empt
 
           {r.blockers.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              {r.blockers.map(b => (
-                <span key={b.code} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: 'var(--fg-subtle)' }}>
+              {r.blockers.map((b, i) => (
+                <span key={`${b.code}-${i}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: 'var(--fg-subtle)' }}>
                   <AlertCircle size={12} style={{ color: 'var(--status-warning-fg)' }} /> {b.message}
                 </span>
               ))}

@@ -2239,6 +2239,9 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-25 — Fix: duplicate React key on project/portfolio blockers. A project with several installation alerts produced multiple blockers with code "installation"; list keys are now code+index.
+Files: components/platform/projects/ProjectCockpit.tsx, components/platform/workspace/PortfolioClient.tsx
+
 2026-12-24 (Project page cockpit follows the Trust System)
 - The project page cockpit (phase rail, warnings, Next actions, Types) now reads projects the Trust System / installation
   plan know the same way the PM workspace does: phase from the Trust stage + installation plan, Types from the Trust
