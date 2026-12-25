@@ -849,9 +849,20 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     (allSpells[k] ?? []).filter(sp => sp.stage === stage).map(sp => sp.from).sort().at(-1) ?? null;
   // A shipped part has no history of its own: it left / arrived on the shipment's dates and
   // started with its project.
+// The history is written by the nightly cron, so a card put in a step today (stage picked on
+  // New project, or moved on the board) has none yet: then the day its stage was set counts, and a
+  // new project still in Clients Opportunity counts from the day it was opened.
+  const overrideSince = (i: BoardCardItem, stage: string): string | null => {
+    const no = i.projectNo ? projectNumber(i.projectNo) : null;
+    const o = no ? overrides.get(no) : undefined;
+    if (o && o.stage === stage) return o.setAt.slice(0, 10);
+    if (i.kind === 'project' && stage === 'opportunity' && i.dateISO) return i.dateISO.slice(0, 10);
+    return null;
+  };
+  const latest = (a: string | null, b: string | null) => (a && b ? (a > b ? a : b) : a ?? b);
   const sinceOf = (i: BoardCardItem, stage: string) => (i.partial?.role === 'part'
     ? (stage === 'ready' ? i.partial.arrivedOn : i.partial.shippedOn) ?? null
-    : inStepSince(`${i.kind}:${i.id}`, stage));
+    : latest(inStepSince(`${i.kind}:${i.id}`, stage), overrideSince(i, stage)));
   const historyKey = (i: BoardCardItem) => (i.partial?.role === 'part' ? `${i.kind}:${i.partial.twinId}` : `${i.kind}:${i.id}`);
   const timedColumns = columns.map(c => ({
     ...c,
