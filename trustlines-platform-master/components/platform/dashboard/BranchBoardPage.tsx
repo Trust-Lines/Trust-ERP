@@ -26,6 +26,8 @@ import { DailyOverview, TopSummaryRow, type ApprovalSummaryItem, type KpiItem } 
 import { StatTile } from '@/components/platform/dashboard/StatTile';
 import { getRolePermissions } from '@/lib/permissions/server';
 import { pageAllowed } from '@/lib/permissions/catalog';
+import Link from 'next/link';
+import { PROJECT_OPEN_KEY } from '@/lib/projects/quickOpenShared';
 import { BOARD_ARCHIVE_KEY, archiveKey, loadArchivedKeys } from '@/lib/board/archive';
 import { BOARD_TIMELINE_KEY, PLANNED_STAGES, cardTimeline, utcToday } from '@/lib/board/timeline';
 import { loadTimelineSettings } from '@/lib/board/timelineServer';
@@ -306,6 +308,11 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // A number the Trust System already has is a closed job: its Trust card stands for it, so its
   // still-open Sales deal (ClickUp not moved to DEAL CLOSED yet) gets no second card.
   const trustNos = new Set(trustProjects.map(p => projectNumber(p.projectNo)).filter((n): n is string => !!n));
+  // Every number the Trust System has, finished jobs too (same cached list): a project of ours
+  // with none of these is new — it starts on the T-Lines side, in Clients Opportunity.
+  const allTrustNos = trust.error ? null : new Set((await loadTrustProjects({ includeDone: true })).projects
+    .map(p => projectNumber(p.projectNo)).filter((n): n is string => !!n));
+  const dealNos = new Set(opportunities.map(o => projectNumber(o.projectNo)).filter((n): n is string => !!n));
   // A project number's Trust System name ("HUB"), for the account of cards named after their brand.
   const trustNameByNo = new Map<string, string>();
   for (const tp of trustProjects) { const n = projectNumber(tp.projectNo); if (n && tp.name && !trustNameByNo.has(n)) trustNameByNo.set(n, tp.name); }
@@ -668,6 +675,16 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       };
     };
 
+    // Opened here (Projects → New project) and not in the Trust System yet: it starts on the
+    // T-Lines side. Moving it to Finalization / Technical opens it in the Trust System
+    // (lib/board/handover). Not shown while the Trust System can't be read (could be a known job).
+    const newProjectItems = !allTrustNos ? [] : regionProjects
+      .filter(p => {
+        const no = projectNumber(p.code);
+        return p.current_stage !== 'delivered' && !!no && !allTrustNos.has(no) && !dealNos.has(no);
+      })
+      .map(p => ({ ...toCardItem(p), source: 'Our project — not in the Trust System yet (move it to Finalization to open it there)' }));
+
     // A delivered project whose install has started / finished sits in Installation / Completed.
     const readyItems        = regionProjects
       .filter(p => p.current_stage === 'delivered' && !installNos.has(projectNumber(p.code)))
@@ -678,7 +695,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       a.dateISO && b.dateISO ? b.dateISO.localeCompare(a.dateISO) : a.dateISO ? -1 : b.dateISO ? 1 : 0;
 
     const itemsByKey: Record<string, BoardCardItem[]> = {
-      opportunity:   opportunityItems,                     // already in client order
+      opportunity:   [...opportunityItems, ...newProjectItems.sort(byDate)],   // deals in client order, then new projects
       finalization:  trustItems(r.code, 'finalization').sort(byDate),
       technical:     trustItems(r.code, 'technical').sort(byDate),
       to_production: trustItems(r.code, 'to_production').sort(byDate),
@@ -961,6 +978,15 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     gantt = { active, href: active ? '/dashboard' : '/dashboard?gantt=1', data };
   }
 
+  // Projects start on the T-Lines side: open one from here (Roles page → "Open new projects").
+  const newProjectButton = pageAllowed(userRole, rolePerms, PROJECT_OPEN_KEY) ? (
+    <div className="mb-3 flex justify-end">
+      <Link href="/projects/open" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] border border-ui-btn-accent bg-ui-btn-accent px-3 text-[13px] font-semibold text-ui-btn-accent-fg no-underline hover:brightness-95">
+        + New project
+      </Link>
+    </div>
+  ) : null;
+
   return (
     <BranchBoard
       accounts
@@ -989,8 +1015,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       // A server element passed as a prop into a client component is checked like a list child in
       // dev (React 19 / Next 16) — the key only silences that false "unique key" warning.
       top={isDashboard
-        ? <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><DailyOverview fullName={profile?.full_name ?? ''} role={userRole} />{alertsStrip}</div>
-        : <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><TopSummaryRow fullName={profile?.full_name ?? ''} role={userRole} kpis={kpis} /></div>}
+        ? <div key="top-summary">{newProjectButton}<LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><DailyOverview fullName={profile?.full_name ?? ''} role={userRole} />{alertsStrip}</div>
+        : <div key="top-summary">{newProjectButton}<LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><TopSummaryRow fullName={profile?.full_name ?? ''} role={userRole} kpis={kpis} /></div>}
     />
   );
 }

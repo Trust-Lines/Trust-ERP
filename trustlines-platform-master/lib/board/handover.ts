@@ -10,6 +10,7 @@ import { createTrustProject } from '@/lib/trust/createProject';
 import { scopeToCategories } from '@/lib/sales/scope';
 import { projectNumber } from '@/lib/keyClients/match';
 import type { ScopeType } from '@/types/database';
+import { sendProjectToTrust } from '@/lib/projects/quickOpen';
 
 export { HANDOVER_STAGES } from '@/lib/board/handoverRule';
 
@@ -27,12 +28,32 @@ async function dealFor(admin: any, projectNo: string) {
   return ((pots ?? []) as any[]).find(p => projectNumber(p.external_project_code) === projectNo) ?? null;
 }
 
-export async function handOverToTrust(admin: any, projectNo: string): Promise<HandoverResult> {
+/** Our own project with this number (Projects → New project), when there is exactly one. */
+async function ownProjectFor(admin: any, projectNo: string): Promise<string | null> {
+  const { data } = await admin.from('projects').select('id, code').ilike('code', `%${projectNo}%`).is('deleted_at', null).limit(20);
+  const list = ((data ?? []) as { id: string; code: string }[]).filter(p => projectNumber(p.code) === projectNo);
+  return list.length === 1 ? list[0].id : null;
+}
+
+/**
+ * actorId / mayOpenOwn: who moved the card, and whether they may send our own projects to the
+ * Trust System (Roles page → "Send projects to the Trust System") — used when the number has no
+ * Sales deal but is a project opened here.
+ */
+export async function handOverToTrust(admin: any, projectNo: string, actorId: string | null = null, mayOpenOwn = false): Promise<HandoverResult> {
   try {
     // The Trust System numbers its projects with digits; a T-series job ("T1") isn't opened there.
     if (!/^\d+$/.test(projectNo)) return { opened: false, skipped: 'T-series number — the Trust System takes digits only' };
     const deal = await dealFor(admin, projectNo);
-    if (!deal) return { opened: false, skipped: 'no Sales deal with this number' };
+    if (!deal) {
+      // No deal: a project opened here (short New project form) goes over with its own details.
+      const own = await ownProjectFor(admin, projectNo);
+      if (!own) return { opened: false, skipped: 'no Sales deal or project with this number' };
+      if (!mayOpenOwn || !actorId) return { opened: false, skipped: 'you can’t send projects to the Trust System (Roles page)' };
+      const r = await sendProjectToTrust(admin, own, actorId);
+      if (!r.ok) return { opened: false, error: r.missing?.length ? `${r.error}: ${r.missing.join(', ')}` : r.error };
+      return { opened: !r.existed, existed: r.existed };
+    }
     if (!deal.region) return { opened: false, skipped: 'its deal has no region' };
     let customer: string | null = null;
     if (deal.prospect_id) {
