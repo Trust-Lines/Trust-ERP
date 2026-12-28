@@ -88,3 +88,21 @@ export async function requireDesignAccess(write: boolean): Promise<
   }
   return { user, admin, deny: null };
 }
+
+export const DESIGN_FOLDERS_KEY = 'page.design_folders';
+
+/** API guard for Design → Folder matching (Roles → "Design · Folder matching"; GM by default). */
+export async function requireDesignFolders(): Promise<
+  | { user: User; admin: any; deny: null }
+  | { user: null; admin: null; deny: NextResponse }
+> {
+  const { user, unauth } = await requireUser();
+  if (!user) return { user: null, admin: null, deny: unauth as NextResponse };
+  const admin = createAdminClient() as any;
+  const { data } = await admin.from('profiles').select('role').eq('id', user.id).single();
+  const role = (data as { role?: string } | null)?.role ?? null;
+  if (!role || !pageAllowed(role, await getRolePermissions(admin, role), DESIGN_FOLDERS_KEY)) {
+    return { user: null, admin: null, deny: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
+  }
+  return { user, admin, deny: null };
+}

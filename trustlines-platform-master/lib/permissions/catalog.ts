@@ -20,6 +20,7 @@ export const PAGE_ROUTES: { key: string; route: string }[] = [
   { key: 'page.design_materials', route: '/design/materials' },
   { key: 'page.design_reviews',  route: '/design/reviews' },
   { key: 'page.design_videos',   route: '/design/videos' },
+  { key: 'page.design_folders',  route: '/design/folders' },
   { key: 'page.approvals',       route: '/approvals' },
   { key: 'page.notifications',   route: '/workspace/notifications' },
   { key: 'page.clients',         route: '/clients' },
@@ -134,6 +135,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: 'page.design_brands',  label: 'Design · Brand Kits', hint: 'Customer logos, colours, fonts. Follows “Design workspace” until set separately.' },
       { key: 'page.design_materials', label: 'Design · Materials & Finishes', hint: 'Material catalogue with suppliers and prices. Follows “Design workspace” until set separately.' },
       { key: 'page.design_reviews', label: 'Design · Customer Reviews', hint: 'Proposal links sent to customers. Follows “Design workspace” until set separately.' },
+      { key: 'page.design_folders', label: 'Design · Folder matching', hint: 'Link each project to its folder on the Design server (\\\\Trust-Supply\\Design): candidates, preview, link / unlink. GM only until set separately.' },
       { key: 'page.design_videos', label: 'Design · Product Videos', hint: 'Installation videos behind the packaging sticker QR codes. Follows “Design workspace” until set separately.' },
       { key: 'page.clients',        label: 'Clients' },
       { key: 'page.suppliers',      label: 'Suppliers & finance', hint: 'Supplier profiles, invoices, payments — vendor cost (hidden from client PM)' },
@@ -367,6 +369,8 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   'edit.project_required': ['general_manager'],
   // Design → Projects (migration 189): the managers and the design lead first.
   'edit.design': ['general_manager', 'ops_manager', 'design_lead'],
+  // Design → Folder matching (migration 190): the GM links projects to Design-server folders.
+  'page.design_folders': ['general_manager'],
   // Tasks page (migration 188): the managers and the PMs first; every task: the managers.
   'page.tasks': ['general_manager', 'ops_manager', 'tlines_pm', 'trustlines_pm', 'project_manager', 'pm_millwork', 'pm_ceiling', 'pm_image', 'sales_marketing_manager'],
   'view.all_tasks': ['general_manager', 'ops_manager'],

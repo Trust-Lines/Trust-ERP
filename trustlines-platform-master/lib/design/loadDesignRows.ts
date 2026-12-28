@@ -1,7 +1,7 @@
 import { addressFromName, brandFromDropboxPath } from '@/lib/projects/listInfo';
-import { DESIGN_MAIN_ROOTS } from '@/lib/dropbox/folderScan';
+import { DESIGN_FALLBACK_ROOTS, DESIGN_MAIN_ROOTS } from '@/lib/dropbox/folderScan';
 import { mergeDesignRows, type DesignRecord, type DesignRow, type SystemProject } from '@/lib/design/designProjects';
-import { parseDesignFolder, type DesignFolder } from '@/lib/design/serverFolders';
+import { designFolderFromPath, parseDesignFolder, type DesignFolder } from '@/lib/design/serverFolders';
 import { DESIGN_PROJECT_COLS, DESIGN_PROJECTS_NOT_READY, tableMissing } from '@/lib/design/projectsApi';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -31,13 +31,20 @@ export async function loadDesignFolders(admin: any): Promise<{ folders: DesignFo
   return { folders, scannedAt };
 }
 
+/** Design records with the Folder matching columns (migration 190); without them until it runs. */
+async function loadDesignRecords(admin: any) {
+  const q = (cols: string) => admin.from('design_projects').select(cols).is('deleted_at', null).limit(5000);
+  const res = await q(`${DESIGN_PROJECT_COLS}, dropbox_folder_path, no_folder`);
+  return res.error && /dropbox_folder_path|no_folder/.test(res.error.message ?? '') ? q(DESIGN_PROJECT_COLS) : res;
+}
+
 /** Every row of Design → Projects: system projects, design records and Design-server folders. */
 export async function loadDesignRows(admin: any): Promise<{ rows: DesignRow[]; notReady: string | null; scannedAt: string | null }> {
   const [projectsRes, designsRes, { folders, scannedAt }] = await Promise.all([
     admin.from('projects')
       .select('id, code, name, region, site_location, customer_id, dropbox_root_path, categories, created_at')
       .neq('is_archived', true).is('deleted_at', null),
-    admin.from('design_projects').select(DESIGN_PROJECT_COLS).is('deleted_at', null).limit(5000),
+    loadDesignRecords(admin),
     loadDesignFolders(admin),
   ]);
 
@@ -62,7 +69,7 @@ export async function loadDesignRows(admin: any): Promise<{ rows: DesignRow[]; n
   const notReady = designsRes.error && tableMissing(designsRes.error) ? DESIGN_PROJECTS_NOT_READY : null;
   if (designsRes.error && !notReady) console.error('[design] design_projects:', designsRes.error.message);
   const designs = (designsRes.error ? [] : designsRes.data ?? []) as DesignRecord[];
-  return { rows: mergeDesignRows(projects, designs, folders), notReady, scannedAt };
+  return { rows: mergeDesignRows(projects, designs, folders, path => designFolderFromPath(path, DESIGN_MAIN_ROOTS)), notReady, scannedAt };
 }
 
 /** One row by its URL key (/design/<key>), or null. */
@@ -80,4 +87,27 @@ export async function designFolderForKey(admin: any, key: string): Promise<{ row
   if (!cached || Date.now() - cached.at > 60_000) cached = { at: Date.now(), rows: (await loadDesignRows(admin)).rows };
   const row = cached.rows.find(r => r.key === key) ?? null;
   return { row, root: row?.folderPath?.replace(/\/+$/, '') ?? null };
+}
+
+/** Every scanned folder path under the Design roots — the filing system and the old layout. */
+export async function loadDesignIndexPaths(admin: any): Promise<string[]> {
+  const out: string[] = [];
+  for (const root of [...DESIGN_MAIN_ROOTS, ...DESIGN_FALLBACK_ROOTS]) {
+    for (let from = 0; from < 50_000; from += 1000) {
+      const { data, error } = await admin.from('dropbox_folder_index').select('path_display')
+        .ilike('path_lower', `${root.toLowerCase()}/%`).order('path_lower').range(from, from + 999);
+      if (error) break;
+      const page = (data ?? []) as { path_display: string }[];
+      out.push(...page.map(r => r.path_display));
+      if (page.length < 1000) break;
+    }
+  }
+  return out;
+}
+
+/** Is this path inside the Design server (filing system or old layout)? */
+export function insideDesignRoots(path: string): boolean {
+  const p = path.toLowerCase().replace(/\/+$/, '');
+  if (p.split('/').some(s => s === '..' || s === '.')) return false;
+  return [...DESIGN_MAIN_ROOTS, ...DESIGN_FALLBACK_ROOTS].some(r => p.startsWith(r.toLowerCase().replace(/\/+$/, '') + '/'));
 }

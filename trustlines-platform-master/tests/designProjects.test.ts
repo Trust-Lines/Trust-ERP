@@ -97,3 +97,22 @@ describe('Design server template leftovers', () => {
     }
   });
 });
+
+describe('folders linked by hand', () => {
+  const ROOT = '/R';
+  const f600 = parseDesignFolder(`${ROOT}/1-Store Maker/T Lines NE Projects/Under Working/Individiuals/600-New one`, ROOT)!;
+  const f417 = parseDesignFolder(`${ROOT}/1-Store Maker/T Lines NE Projects/Under Working/Individiuals/417-Store`, ROOT)!;
+  it('uses the picked folder and drops it from the folder-only rows', () => {
+    const rows = mergeDesignRows([project('a', 'STNE 999')], [design('d', 'STNE 999', { project_id: 'a', dropbox_folder_path: f600.path })], [f600]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ projectId: 'a', folderPath: f600.path, folderLinked: true });
+  });
+  it('keeps a picked old-layout folder the scan does not parse', () => {
+    const [r] = mergeDesignRows([project('a', 'STW 1150')], [design('d', 'STW 1150', { project_id: 'a', dropbox_folder_path: '/Old/1150-Marysville' })]);
+    expect(r).toMatchObject({ folderPath: '/Old/1150-Marysville', folderLinked: true });
+  });
+  it('"No folder" wins over the number match', () => {
+    const [r] = mergeDesignRows([project('a', 'STNE 417')], [design('d', 'STNE 417', { project_id: 'a', no_folder: true })], [f417]);
+    expect(r).toMatchObject({ folderPath: null, noFolder: true });
+  });
+});
