@@ -394,7 +394,7 @@ export function PlanLayoutTab({
         onEditDoc={doc => { void handleEditDoc(doc); }}
       />
 
-      <div className="card" style={{ padding: 0, display: 'flex', flexDirection: 'column', minHeight: 700 }}>
+      <div className="card" style={{ padding: 0, display: 'flex', flexDirection: 'column', minHeight: 'max(960px, calc(100vh - 40px))' }}>
         <PreviewToolbar
           viewingLabel={selected ? versionLabel(selected) : null}
           lifecycle={lifecycle}

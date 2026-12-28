@@ -537,7 +537,7 @@ export function PfTab({ projectId, userId, userRole, userPerms, catGroup, catego
 
       <div className="card-body" style={{ padding: 0 }}>
         <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handlePhotoFile} />
-        <div style={{ display: 'flex', minHeight: 580 }}>
+        <div style={{ display: 'flex', minHeight: 'max(960px, calc(100vh - 40px))' }}>
           <div style={{ width: 252, borderRight: '1px solid var(--border-subtle)', flexShrink: 0, display: 'flex', flexDirection: 'column', background: 'var(--bg-subtle)' }}>
             <div style={{ padding: 12, borderBottom: '1px solid var(--border-subtle)' }}>
               <Button

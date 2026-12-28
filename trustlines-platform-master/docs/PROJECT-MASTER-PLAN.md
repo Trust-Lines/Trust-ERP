@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-28 — Project page: approval stage 'Client PM' reads 'TLines PM' (the PDF stamp box keeps its name); the document preview and PF tab are full height (scroll the page to see a whole PDF page); workflow steps that take a document count as done once that document is in the project's Dropbox (display only — a recorded done/approved/rejected wins).
+
 2026-12-28 — Project documents are live (GM: no refresh button): the project page waits on Dropbox's change long-poll for the project folder and syncs the moment a file lands (plus every minute and on focus); the realtime channel repaints. The Dropbox webhook also accepts the team (projects) app. PF tab lists PFs already in Dropbox under their vendor code even before the Item List has vendors.
 
 2026-12-28 — Operations → Folder matching (/projects/folders, page.supply_folders, GM by default): the Design folder-matching screen for Supply folders in the team Dropbox — projects without a folder with scored candidates, preview, search, Link / No folder / Unlink (projects.dropbox_root_path + dropbox_project_links + audit). Project Dropbox writes (signed PDFs, version folders, QC photos, design upload links) now go to the account holding the path (dropboxForPath) instead of always the Archive account.

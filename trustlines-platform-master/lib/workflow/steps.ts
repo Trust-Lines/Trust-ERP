@@ -315,3 +315,37 @@ export function findDocForStep(
   }
   return undefined;
 }
+
+/**
+ * Steps filled from the project's files (GM, 2026-12-28: "dosyalardan otomatik dolacak"): a step
+ * that takes a document and has none recorded (or only "pending") counts as done once a document
+ * of its kind is in the project's Dropbox. Display only — nothing is written; a recorded status
+ * (done / approved / rejected) always wins.
+ */
+export function withFileSteps(
+  steps: StepRecord[],
+  documents: Parameters<typeof findAllDocsForStep>[0],
+  projectId: string,
+  categories: ProjectCategory[] | string | null | undefined,
+): StepRecord[] {
+  const out = [...steps];
+  const add = (phase: string, defs: StepDef[], cat: string | null) => {
+    for (const d of defs) {
+      if (!d.docType) continue;
+      const rec = findStep(steps, phase, d.key, cat);
+      if (rec && rec.status !== 'pending') continue;
+      if (!findAllDocsForStep(documents, d.key, cat, d.docType).length) continue;
+      const synthetic: StepRecord = {
+        id: `files:${phase}:${cat ?? ''}:${d.key}`, project_id: projectId, phase, cat_group: cat, step_key: d.key,
+        status: 'done', document_id: null, version_approved: null, completed_by: null, completed_at: null,
+        approved_by: null, approved_at: null, notes: null,
+      };
+      if (rec) out[out.indexOf(rec)] = synthetic; else out.push(synthetic);
+    }
+  };
+  add('phase1', PHASE1_STEPS, null);
+  add('phase2', PHASE2_STEPS, null);
+  for (const g of getActiveCategoryGroups(categories)) add('phase3', CATEGORY_STEPS, g);
+  add('delivery', DELIVERY_STEPS, null);
+  return out;
+}
