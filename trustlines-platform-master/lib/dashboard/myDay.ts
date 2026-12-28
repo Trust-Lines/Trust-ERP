@@ -76,7 +76,9 @@ export const SECTIONS_FOR_ROLE: Record<string, SectionKey[]> = {
   accounting:         ['signatures', 'notifications', 'unpaid_invoices', 'waiting_payment'],
   accountant:         ['signatures', 'notifications', 'unpaid_invoices', 'waiting_payment'],
   ops_manager:        ['signatures', 'notifications', 'open_crs', 'assigned_to_me', 'qc_queue', 'vendor_needed', 'items_on_hold', 'open_containers'],
-  general_manager:    ['signatures', 'notifications', 'open_crs', 'assigned_to_me', 'qc_queue', 'vendor_needed', 'items_on_hold', 'open_containers'],
+  // 2026-12-28: the general manager watches and signs — no QC, hold, vendor or container work
+  // queues (those belong to the people doing the work). Signatures and notifications only.
+  general_manager:    ['signatures', 'notifications'],
 
   marketing_pr:      ['signatures', 'notifications', 'prospects_assigned', 'potentials_due', 'nurture_overdue', 'handoffs_waiting'],
   marketing_manager: ['signatures', 'notifications', 'prospects_assigned', 'potentials_due', 'nurture_overdue', 'handoffs_waiting'],
