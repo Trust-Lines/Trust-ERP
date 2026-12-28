@@ -237,6 +237,10 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: 'sign.client_pm',           label: 'Client PM (T-Lines PM)', hint: 'Plan Layout, Design Proposal, production bundle & PO Client PM' },
       { key: 'sign.general_manager',     label: 'General Manager', hint: 'General Manager box on PO and PF' },
       { key: 'sign.accountant',          label: 'Accountant (optional)', hint: 'Accountant box on PO and PF — optional, any time' },
+      { key: 'sign.design_plan_layout',  label: 'Design · Plan Layout approval', hint: 'Design → a design\'s page → Plan Layout tab: tick the Approved box. GM only until set separately.' },
+      { key: 'sign.design_estimate',     label: 'Design · Estimate approval', hint: 'Design → a design\'s page → Estimate tab: tick the Approved box. GM only until set separately.' },
+      { key: 'sign.design_proposal',     label: 'Design · Design Proposal approval', hint: 'Design → a design\'s page → Design Proposal tab: tick the Approved box of each version (V1, V2 …). GM only until set separately.' },
+      { key: 'sign.design_dimension_plan', label: 'Design · Dimension Plan approval', hint: 'Design → a design\'s page → Dimension Plan tab: tick the Approved box. GM only until set separately.' },
       { key: 'sign.pm_supervisor',       label: 'Project Management Supervisor', hint: 'Optional supervisor box on PO — any time' },
     ],
   },
@@ -371,6 +375,11 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   'edit.design': ['general_manager', 'ops_manager', 'design_lead'],
   // Design → Folder matching (migration 190): the GM links projects to Design-server folders.
   'page.design_folders': ['general_manager'],
+  // Design page approval boxes (migration 191): the GM until the GM chooses who signs.
+  'sign.design_plan_layout': ['general_manager'],
+  'sign.design_estimate': ['general_manager'],
+  'sign.design_proposal': ['general_manager'],
+  'sign.design_dimension_plan': ['general_manager'],
   // Tasks page (migration 188): the managers and the PMs first; every task: the managers.
   'page.tasks': ['general_manager', 'ops_manager', 'tlines_pm', 'trustlines_pm', 'project_manager', 'pm_millwork', 'pm_ceiling', 'pm_image', 'sales_marketing_manager'],
   'view.all_tasks': ['general_manager', 'ops_manager'],
