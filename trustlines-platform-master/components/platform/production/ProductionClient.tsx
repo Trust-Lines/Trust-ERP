@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { Filter, FolderOutput, Loader2, Pencil, Plus, Search, X } from 'lucide-react';
+import { Filter, FolderOutput, Loader2, Maximize2, Pencil, Plus, Search, X } from 'lucide-react';
+import { useGrowFullscreen } from './useGrowFullscreen';
 import { toast } from 'sonner';
 import { OperationalBoard } from './OperationalBoard';
 import { MultiFilter, type FilterOption } from './MultiFilter';
@@ -263,6 +264,8 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
   }
 
 
+  const fs = useGrowFullscreen<HTMLDivElement>();
+
   const BAR_BTN = 'inline-flex h-8 cursor-pointer items-center rounded-[6px] border-0 px-3 text-[12px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-40';
 
   return (
@@ -309,6 +312,9 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
         ))}
       </div>
 
+      {/* The filter bar and the board: a button opens them full screen (they grow from here; X or Esc puts them back). */}
+      <div ref={fs.ref} role={fs.full ? 'dialog' : undefined} aria-modal={fs.full || undefined} aria-label={fs.full ? 'Production Board, full screen' : undefined}
+        className={cn('flex flex-col gap-[30px]', fs.full && 'fixed inset-0 z-[45] overflow-auto bg-ui-page-bg px-6 pb-6')}>
       {/* The filter bar stays on top while the page scrolls. */}
       <div className="sticky top-0 z-40 -my-3 flex flex-col gap-2 bg-ui-page-bg py-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -336,6 +342,10 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
             </Menu>
           )}
           {!payMode && <QuickChips tokens={quick} onToggle={toggleQuick} flags={pf.flags} groups={pf.groups} projectsTab={projectsTab} showPf={access.viewPf} />}
+          <button type="button" onClick={fs.toggle} aria-label={fs.full ? 'Close full screen (Esc)' : 'Open the table full screen'} title={fs.full ? 'Close (Esc)' : 'Full screen'}
+            className="ml-auto inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-ui-input-border bg-ui-input-bg text-ui-heading transition-colors hover:bg-ui-hover-bg">
+            {fs.full ? <X size={18} aria-hidden /> : <Maximize2 size={16} aria-hidden />}
+          </button>
         </div>
 
         {chips.length > 0 && (
@@ -398,6 +408,7 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
             } : undefined} />
         </div>
       )}
+      </div>
     </div>
   );
 }
