@@ -3,7 +3,10 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowUpRight, Calendar, Loader2, MapPin, Pencil, Plus, Shapes, Store, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, Calendar, FolderOpen, Loader2, MapPin, Pencil, Plus, Shapes, Store, Trash2, X } from 'lucide-react';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ProjectFiles } from '@/components/platform/projects/ProjectFiles';
+import { DESIGN_FOLDER_TABS } from '@/lib/design/serverFolders';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
@@ -12,7 +15,7 @@ import { Select } from '@/components/ui/select';
 import { ConfirmModal, ModalPanel } from '@/components/ui/modal';
 import {
   DESIGN_PROJECT_TYPES, DESIGN_REGIONS, DESIGN_STAGES, DESIGN_STAGE_LABEL, DESIGN_STATUSES, DESIGN_TODOS,
-  type DesignRow, type DesignStage,
+  FOLDER_STATE_LABEL, SERVICE_LINE_SHORT, type DesignRow, type DesignStage,
 } from '@/lib/design/designProjects';
 import { DESIGN_STAGE_ICON, DESIGN_STAGE_TONE, REGION_SHORT } from '@/components/platform/design/designTones';
 
@@ -39,9 +42,12 @@ function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-export function DesignCardView({ row, people, canEdit, today, onClose }: {
+export function DesignCardView({ row, people, canEdit, today, onClose, asPage = false }: {
   row: DesignRow | null; people: Person[]; canEdit: boolean; today: string; onClose: () => void;
+  /** The design's own page (/design/<key>): no pop-up, tabs for the Design-server folders. */
+  asPage?: boolean;
 }) {
+  const [tab, setTab] = useState<string>('overview');
   const router = useRouter();
   const isNew = !row;
   const [designId, setDesignId] = useState(row?.designId ?? null);
@@ -115,15 +121,8 @@ export function DesignCardView({ row, people, canEdit, today, onClose }: {
   const days = stageSince ? Math.max(0, Math.floor((Date.parse(`${today}T00:00:00`) - Date.parse(`${stageSince.slice(0, 10)}T00:00:00`)) / 86400000)) : null;
   const region = row?.projectId ? row.region : saved.region;
 
-  return (
-    <ModalPanel onOpenChange={o => { if (!o) onClose(); }} aria-label={title} layerClassName="z-[10000]" containerClassName="px-4 py-[3vh]">
-      <div className="relative flex max-h-[94vh] w-[96vw] max-w-[1280px] flex-col gap-6 overflow-hidden rounded-[11px] bg-ui-page-bg p-8 shadow-04">
-        <button type="button" aria-label="Close" onClick={onClose}
-          className={`absolute right-6 top-6 z-10 flex size-10 items-center justify-center rounded-[6px] bg-ui-page-bg hover:bg-ui-hover-bg ${HEADING}`}>
-          <X size={32} strokeWidth={1.5} aria-hidden />
-        </button>
-
-        <div className="scroll-visible -mr-4 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain pr-4">
+  const heading = (
+          <>
           {/* ── Heading ─────────────────────────────────────────── */}
           <div className="flex shrink-0 items-end justify-between gap-6 pr-14">
             <div className="flex min-w-0 flex-col gap-3">
@@ -173,6 +172,11 @@ export function DesignCardView({ row, people, canEdit, today, onClose }: {
             })}
           </div>
 
+          </>
+  );
+
+  const overview = (
+          <>
           {/* ── Fact tiles ─────────────────────────────────────── */}
           {!isNew && (
             <div className="grid shrink-0 grid-cols-2 gap-2.5 lg:grid-cols-4">
@@ -181,6 +185,14 @@ export function DesignCardView({ row, people, canEdit, today, onClose }: {
               <Tile icon={Shapes} label="Project type" value={saved.project_type || null} sub={row.types.length ? row.types.join(', ') : null} />
               <Tile icon={Store} label="Store type" value={saved.store_type || null} />
             </div>
+          )}
+          {!isNew && (
+            <p className="m-0 flex shrink-0 items-center gap-2 text-[12px] text-ui-text-secondary">
+              <FolderOpen size={14} aria-hidden className="shrink-0" />
+              {row.folderPath
+                ? <span className="min-w-0 break-all">Design server · {row.serviceLine ? SERVICE_LINE_SHORT[row.serviceLine] : ''}{row.folderState ? ` · ${FOLDER_STATE_LABEL[row.folderState]}` : ''}{row.client ? ` · ${row.client}` : ''} — {row.folderPath.split('/').pop()}</span>
+                : <span>No folder for this number on the Design server yet.</span>}
+            </p>
           )}
 
           <div className="grid shrink-0 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -264,6 +276,47 @@ export function DesignCardView({ row, people, canEdit, today, onClose }: {
               )}
             </Panel>
           </div>
+          </>
+  );
+
+  if (asPage && row) {
+    const tabs = [{ key: 'overview', label: 'Overview' }, ...DESIGN_FOLDER_TABS.map(t => ({ key: t.folder, label: t.label })), { key: 'all', label: 'All files' }];
+    return (
+      <div className="flex flex-col gap-6">
+        {heading}
+        <div role="tablist" aria-label="Design" className="flex flex-wrap gap-x-6 gap-y-1 border-b border-solid border-ui-divider">
+          {tabs.map(t => (
+            <button
+              key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
+              className={cn('-mb-px cursor-pointer border-0 border-b-2 border-solid bg-transparent px-0 pb-2.5 pt-1 text-[14px]',
+                tab === t.key ? cn('border-[var(--color-secondary-700)] font-semibold dark:border-ui-heading', HEADING) : 'border-transparent text-ui-text-secondary hover:text-ui-body')}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {tab === 'overview' ? overview : row.folderPath ? (
+          <ProjectFiles
+            key={tab} apiBase={`/api/design/files/${encodeURIComponent(row.key)}`}
+            initialPath={tab === 'all' ? '' : tab} rootLabel="Design folder" canWrite={canEdit}
+          />
+        ) : (
+          <EmptyState icon={<FolderOpen />} title="No folder on the Design server" description={`There is no design folder for ${row.projectNo} on \\\\Trust-Supply\\Design yet.`} />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <ModalPanel onOpenChange={o => { if (!o) onClose(); }} aria-label={title} layerClassName="z-[10000]" containerClassName="px-4 py-[3vh]">
+      <div className="relative flex max-h-[94vh] w-[96vw] max-w-[1280px] flex-col gap-6 overflow-hidden rounded-[11px] bg-ui-page-bg p-8 shadow-04">
+        <button type="button" aria-label="Close" onClick={onClose}
+          className={`absolute right-6 top-6 z-10 flex size-10 items-center justify-center rounded-[6px] bg-ui-page-bg hover:bg-ui-hover-bg ${HEADING}`}>
+          <X size={32} strokeWidth={1.5} aria-hidden />
+        </button>
+        <div className="scroll-visible -mr-4 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain pr-4">
+          {heading}
+          {overview}
         </div>
       </div>
     </ModalPanel>

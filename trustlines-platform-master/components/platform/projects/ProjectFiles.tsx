@@ -21,9 +21,18 @@ import { FileViewer } from './FileViewer';
 interface Entry { name: string; path: string; tag: 'file' | 'folder'; size: number | null; modified: string | null }
 interface Listing { root: string; entries: Entry[]; exists: boolean }
 
-export function ProjectFiles({ projectId }: { projectId: string }) {
-  const api = `/api/projects/${projectId}/files`;
-  const [path, setPath] = useState('');
+export function ProjectFiles({ projectId, apiBase, initialPath = '', rootLabel = 'Project folder', canWrite = true }: {
+  projectId?: string;
+  /** Files API (GET list, POST actions, /view). Default: the project's /api/projects/<id>/files. */
+  apiBase?: string;
+  /** Folder to open first, relative to the root. */
+  initialPath?: string;
+  rootLabel?: string;
+  /** Upload / New folder. */
+  canWrite?: boolean;
+}) {
+  const api = apiBase ?? `/api/projects/${projectId}/files`;
+  const [path, setPath] = useState(initialPath);
   const [root, setRoot] = useState<string | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [exists, setExists] = useState(true);
@@ -80,7 +89,7 @@ export function ProjectFiles({ projectId }: { projectId: string }) {
   useEffect(() => { void load(path); }, [load, path]);
 
   // Live: something changed in this project's Dropbox folder → reload the open folder quietly.
-  useDropboxLive(dropboxProjectTopic(projectId), () => { cache.current.clear(); void load(pathRef.current, true); });
+  useDropboxLive(projectId ? dropboxProjectTopic(projectId) : null, () => { cache.current.clear(); void load(pathRef.current, true); });
 
   async function uploadOne(f: File) {
     const { link, path: target } = await post({ action: 'upload-link', path, fileName: f.name });
@@ -144,7 +153,7 @@ export function ProjectFiles({ projectId }: { projectId: string }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="Folder" className="flex min-w-0 flex-wrap items-center gap-1 text-[13px]">
-          <button type="button" onClick={() => setPath('')} className={cn('border-0 bg-transparent p-0 font-semibold hover:underline', HEADING)}>Project folder</button>
+          <button type="button" onClick={() => setPath('')} className={cn('border-0 bg-transparent p-0 font-semibold hover:underline', HEADING)}>{rootLabel}</button>
           {crumbs.map((c, i) => (
             <span key={i} className="inline-flex items-center gap-1">
               <ChevronRight size={13} aria-hidden className="text-ui-text-secondary" />
@@ -157,15 +166,15 @@ export function ProjectFiles({ projectId }: { projectId: string }) {
             <Radio size={12} aria-hidden /> Live
           </span>
           <Button variant="ghost" size="sm" onClick={() => void load(path)} disabled={loading} aria-label="Reload"><RefreshCw className={loading ? 'animate-spin' : undefined} /></Button>
-          <Button variant="outline" size="sm" onClick={newFolder} disabled={busy || !exists || !root}><FolderPlus /> New folder</Button>
+          {canWrite && <Button variant="outline" size="sm" onClick={newFolder} disabled={busy || !exists || !root}><FolderPlus /> New folder</Button>}
           {dropboxUrl && <a href={dropboxUrl} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-primary-700 px-3 text-[13px] text-primary-700 no-underline hover:bg-primary-50 dark:border-[var(--ui-control-border)] dark:text-ui-heading dark:hover:bg-white/5"><ExternalLink size={14} /> Open in Dropbox</a>}
-          <Button size="sm" onClick={() => inputRef.current?.click()} disabled={!!uploading || !exists || !root}><Upload /> Upload</Button>
+          {canWrite && <Button size="sm" onClick={() => inputRef.current?.click()} disabled={!!uploading || !exists || !root}><Upload /> Upload</Button>}
           <input ref={inputRef} type="file" multiple hidden onChange={e => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; void upload(fs); }} />
         </div>
       </div>
 
       <div
-        onDragOver={e => { if (exists && root) { e.preventDefault(); setDragOver(true); } }}
+        onDragOver={e => { if (canWrite && exists && root) { e.preventDefault(); setDragOver(true); } }}
         onDragLeave={() => setDragOver(false)}
         onDrop={e => { e.preventDefault(); setDragOver(false); void upload([...e.dataTransfer.files]); }}
         className={cn('min-h-[260px] rounded-[8px] border bg-ui-surface transition-colors', dragOver ? 'border-dashed border-[var(--color-secondary-700)] dark:border-ui-heading' : 'border-ui-divider')}
@@ -201,7 +210,7 @@ export function ProjectFiles({ projectId }: { projectId: string }) {
       {root && <p className="m-0 break-all font-mono text-[10.5px] text-ui-text-secondary">{root}{path ? `/${path}` : ''}</p>}
       {viewing != null && folderFiles[viewing] && (
         <FileViewer
-          projectId={projectId} files={folderFiles} index={viewing} onIndex={setViewing}
+          projectId={projectId} viewBase={`${api}/view`} files={folderFiles} index={viewing} onIndex={setViewing}
           onClose={() => setViewing(null)} getLink={linkFor} formatBytes={formatBytes}
         />
       )}

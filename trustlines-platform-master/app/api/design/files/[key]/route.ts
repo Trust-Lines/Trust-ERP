@@ -1,0 +1,113 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { logAudit } from '@/lib/audit/log';
+import { cachedTemporaryLink, dropboxForPath } from '@/lib/dropbox/client';
+import { freePath } from '@/lib/design/dropboxDirect';
+import { relativeTo, resolveInside, safeSegment } from '@/lib/sales/designPaths';
+import { dropboxErrorInfo, dropboxErrorMessage, withDropboxRetry } from '@/lib/dropbox/errors';
+import { requireDesignAccess } from '@/lib/design/projectsApi';
+import { designFolderForKey } from '@/lib/design/loadDesignRows';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+type Params = { params: Promise<{ key: string }> };
+
+// Design → Projects → a design's files: its folder on the Design server (\\Trust-Supply\Design,
+// mirrored in the team Dropbox), read live like the Supply project's Files tab. The folder comes
+// from the design's number on the server side — the browser only sends paths inside it, checked by
+// resolveInside. Uploads use mode "add" with a free name; nothing is deleted, moved, renamed or
+// overwritten (docs/AGENTS.md §4).
+
+interface FileEntry { name: string; path: string; tag: 'file' | 'folder'; size: number | null; modified: string | null }
+
+export async function GET(req: NextRequest, { params }: Params) {
+  const { admin, deny } = await requireDesignAccess(false);
+  if (deny) return deny;
+  const { key } = await params;
+  const { root } = await designFolderForKey(admin, decodeURIComponent(key));
+  if (!root) return NextResponse.json({ error: 'No folder on the Design server for this design' }, { status: 404 });
+  const rel = req.nextUrl.searchParams.get('path') ?? '';
+  const abs = resolveInside(root, rel);
+  if (!abs) return NextResponse.json({ error: 'Invalid folder' }, { status: 400 });
+  try {
+    const dbx = await dropboxForPath(root);
+    let res = await withDropboxRetry(() => dbx.filesListFolder({ path: abs, include_deleted: false }));
+    const raw: any[] = [...res.result.entries];
+    for (let page = 0; res.result.has_more && page < 20; page++) {
+      const cursor = res.result.cursor;
+      res = await withDropboxRetry(() => dbx.filesListFolderContinue({ cursor }));
+      raw.push(...res.result.entries);
+    }
+    const entries: FileEntry[] = raw
+      .filter(e => e['.tag'] === 'file' || e['.tag'] === 'folder')
+      .map(e => ({
+        name: e.name, tag: e['.tag'], path: relativeTo(root, e.path_display) ?? e.name,
+        size: e['.tag'] === 'file' ? e.size ?? null : null,
+        modified: e['.tag'] === 'file' ? e.server_modified ?? null : null,
+      }))
+      .sort((a, b) => (a.tag === b.tag ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.tag === 'folder' ? -1 : 1));
+    return NextResponse.json({ root, path: relativeTo(root, abs) ?? '', exists: true, entries });
+  } catch (e) {
+    const info = dropboxErrorInfo(e);
+    if (info.notFound) return NextResponse.json({ root, path: rel, exists: false, entries: [] });
+    console.error('[design files GET]', info.status, info.summary);
+    return NextResponse.json({ error: dropboxErrorMessage(e) }, { status: info.status === 429 ? 503 : 502 });
+  }
+}
+
+// { action: 'open', path }                   temporary link to view / download a file (Design page)
+// { action: 'upload-link', path, fileName }  one-shot Dropbox upload link into `path` (Edit design projects)
+// { action: 'uploaded', path }               the browser finished an upload — audit
+// { action: 'mkdir', path, name }            new sub-folder (Edit design projects)
+export async function POST(req: NextRequest, { params }: Params) {
+  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const action = String(body.action ?? '');
+  const { user, admin, deny } = await requireDesignAccess(action !== 'open');
+  if (deny) return deny;
+  const { key } = await params;
+  const { row, root } = await designFolderForKey(admin, decodeURIComponent(key));
+  if (!root) return NextResponse.json({ error: 'No folder on the Design server for this design' }, { status: 404 });
+  const audit = (a: string, rel: string, extra?: Record<string, unknown>) => logAudit({
+    actorId: user.id, action: a, projectId: row?.projectId ?? null, resource: `design:${row?.projectNo ?? key}:${rel}`, newValue: { root, path: rel, ...extra },
+  });
+  try {
+    const dbx = await dropboxForPath(root);
+    if (action === 'open') {
+      const abs = resolveInside(root, String(body.path ?? ''));
+      if (!abs || abs === root) return NextResponse.json({ error: 'Invalid file' }, { status: 400 });
+      return NextResponse.json({ link: await withDropboxRetry(() => cachedTemporaryLink(abs)) });
+    }
+    if (action === 'upload-link') {
+      const dir = resolveInside(root, String(body.path ?? ''));
+      const name = safeSegment(String(body.fileName ?? ''), '');
+      if (!dir || !name) return NextResponse.json({ error: 'Invalid folder or file name' }, { status: 400 });
+      const target = await freePath(dir, name); // never overwrite: a free name up front
+      const res = await withDropboxRetry(() => dbx.filesGetTemporaryUploadLink({
+        commit_info: { path: target, mode: { '.tag': 'add' }, autorename: true },
+        duration: 3600,
+      }));
+      return NextResponse.json({ link: res.result.link, path: relativeTo(root, target) ?? name });
+    }
+    if (action === 'uploaded') {
+      const abs = resolveInside(root, String(body.path ?? ''));
+      if (!abs || abs === root) return NextResponse.json({ error: 'Invalid path' }, { status: 400 });
+      const meta = await dbx.filesGetMetadata({ path: abs });
+      if (meta.result['.tag'] !== 'file') return NextResponse.json({ error: 'Not a file' }, { status: 400 });
+      await audit('design.file_uploaded', relativeTo(root, abs) ?? meta.result.name, { size: meta.result.size });
+      return NextResponse.json({ ok: true });
+    }
+    if (action === 'mkdir') {
+      const dir = resolveInside(root, String(body.path ?? ''));
+      const name = safeSegment(String(body.name ?? ''), '');
+      if (!dir || !name) return NextResponse.json({ error: 'Invalid folder name' }, { status: 400 });
+      await dbx.filesCreateFolderV2({ path: `${dir}/${name}`, autorename: false });
+      await audit('design.folder_created', relativeTo(root, `${dir}/${name}`) ?? name);
+      return NextResponse.json({ ok: true });
+    }
+  } catch (e) {
+    const info = dropboxErrorInfo(e);
+    console.error(`[design files ${action}]`, info.status, info.summary);
+    if (/conflict/.test(info.summary)) return NextResponse.json({ error: 'A folder with that name already exists' }, { status: 409 });
+    return NextResponse.json({ error: dropboxErrorMessage(e) }, { status: info.status === 429 ? 503 : 502 });
+  }
+  return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+}

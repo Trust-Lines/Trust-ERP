@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
-  ArrowDown, ArrowUp, Calendar, MapPin, Palette, Plus, Search, UserRoundPen,
+  ArrowDown, ArrowUp, Calendar, Layers, MapPin, Palette, Plus, Search, UserRoundPen,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -10,7 +11,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { InlineNotice } from '@/components/ui/inline-notice';
 import { Select as FilterSelect } from '@/components/ui/select';
 import {
-  DESIGN_STAGES, DESIGN_STAGE_LABEL,
+  DESIGN_STAGES, DESIGN_STAGE_LABEL, SERVICE_LINE_SHORT,
   compareProjectNo, type DesignRow, type DesignStage,
 } from '@/lib/design/designProjects';
 import { DESIGN_STAGE_ICON, DESIGN_STAGE_TONE, REGION_COLOR, REGION_SHORT } from '@/components/platform/design/designTones';
@@ -23,6 +24,8 @@ interface Props {
   canEdit: boolean;
   notReady: string | null;
   today: string;
+  /** When the Design server folders were last read (Dropbox Matching scan). */
+  scannedAt: string | null;
 }
 
 const PAGE_SIZES = [25, 50, 100];
@@ -46,7 +49,9 @@ function daysSince(iso: string, today: string): number {
   return Math.max(0, Math.floor((new Date(`${today}T00:00:00`).getTime() - new Date(iso.slice(0, 10) + 'T00:00:00').getTime()) / 86400000));
 }
 
-export function DesignProjectsTable({ rows, people, canEdit, notReady, today }: Props) {
+export function DesignProjectsTable({ rows, people, canEdit, notReady, today, scannedAt }: Props) {
+  const router = useRouter();
+  const [line, setLine] = useState('');
   const [stage, setStage] = useState<DesignStage | ''>('');
   const [query, setQuery] = useState('');
   const [designer, setDesigner] = useState('');
@@ -54,7 +59,7 @@ export function DesignProjectsTable({ rows, people, canEdit, notReady, today }: 
   const [sortDesc, setSortDesc] = useState(true);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState<DesignRow | 'new' | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const nameOf = useMemo(() => new Map(people.map(p => [p.id, p.full_name])), [people]);
 
@@ -75,17 +80,18 @@ export function DesignProjectsTable({ rows, people, canEdit, notReady, today }: 
       .filter(r => !stage || r.stage === stage)
       .filter(r => !designer || (designer === 'none' ? r.designerIds.length === 0 : r.designerIds.includes(designer)))
       .filter(r => !region || r.region === region)
+      .filter(r => !line || r.serviceLine === line)
       .filter(r => !q || [r.projectNo, r.name, r.brand, r.contact, ...r.designerIds.map(id => nameOf.get(id))]
         .some(v => v?.toLowerCase().includes(q)))
       .sort((a, b) => (sortDesc ? -1 : 1) * compareProjectNo(a.projectNo, b.projectNo));
-  }, [rows, stage, designer, region, query, sortDesc, nameOf]);
+  }, [rows, stage, designer, region, line, query, sortDesc, nameOf]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const from = filtered.length ? (currentPage - 1) * pageSize + 1 : 0;
   const to = Math.min(currentPage * pageSize, filtered.length);
-  useEffect(() => { setPage(1); }, [stage, designer, region, query, pageSize]);
+  useEffect(() => { setPage(1); }, [stage, designer, region, line, query, pageSize]);
 
   return (
     <>
@@ -144,12 +150,21 @@ export function DesignProjectsTable({ rows, people, canEdit, notReady, today }: 
               className={CHIP_SELECT} popupClassName="min-w-[160px]"
             />
           </div>
-          {(stage || designer || region || query) && (
-            <button className="btn btn-ghost btn-sm" onClick={() => { setStage(''); setDesigner(''); setRegion(''); setQuery(''); }}>Clear</button>
+          <div className={cn(CONTROL, 'cursor-pointer')} onClick={openChipSelect}>
+            <Layers aria-hidden />
+            <span>Line:</span>
+            <FilterSelect
+              aria-label="Filter by service line" value={line} onValueChange={v => setLine(v ?? '')}
+              options={[{ value: '', label: 'All lines' }, ...Object.entries(SERVICE_LINE_SHORT).map(([value, label]) => ({ value, label }))]}
+              className={CHIP_SELECT} popupClassName="min-w-[200px]"
+            />
+          </div>
+          {(stage || designer || region || line || query) && (
+            <button className="btn btn-ghost btn-sm" onClick={() => { setStage(''); setDesigner(''); setRegion(''); setLine(''); setQuery(''); }}>Clear</button>
           )}
         </div>
         {canEdit && (
-          <Button onClick={() => setOpen('new')}><Plus /> New design</Button>
+          <Button onClick={() => setCreating(true)}><Plus /> New design</Button>
         )}
       </div>
 
@@ -193,7 +208,7 @@ export function DesignProjectsTable({ rows, people, canEdit, notReady, today }: 
                   const names = r.designerIds.map(id => nameOf.get(id)).filter(Boolean) as string[];
                   return (
                     <tr
-                      key={r.key} onClick={() => setOpen(r)}
+                      key={r.key} onClick={() => router.push(`/design/${encodeURIComponent(r.key)}`)}
                       className="h-[49px] cursor-pointer border-b border-ui-divider last:border-b-0 hover:brightness-[0.97]"
                       style={{ background: tone.bg, color: tone.fg }}
                     >
@@ -207,6 +222,7 @@ export function DesignProjectsTable({ rows, people, canEdit, notReady, today }: 
                           <span className="truncate text-[13px] font-semibold">{r.brand ?? r.name ?? '—'}</span>
                           {r.brand && r.name && <span className="truncate text-[10px]">{r.name}</span>}
                           {!r.projectId && <span className="truncate text-[10px] font-medium" style={muted}>Pre-sale design · no project yet</span>}
+                          {!r.folderPath && <span className="truncate text-[10px] font-medium" style={muted}>No folder on the Design server</span>}
                         </div>
                       </td>
                       <td className="px-2">
@@ -217,10 +233,10 @@ export function DesignProjectsTable({ rows, people, canEdit, notReady, today }: 
                         ) : <span style={muted}>—</span>}
                       </td>
                       <td className="px-2 py-2 text-[12px] font-medium">
-                        {r.projectType || r.storeType || r.types.length ? (
+                        {r.projectType || r.storeType || r.serviceLine || r.types.length ? (
                           <span className="flex flex-col leading-tight">
-                            <span className="truncate">{r.projectType ?? r.types.slice(0, 2).join(', ')}</span>
-                            {r.storeType && <span className="truncate text-[10px] font-normal" style={muted}>{r.storeType}</span>}
+                            <span className="truncate">{r.projectType ?? (r.serviceLine ? SERVICE_LINE_SHORT[r.serviceLine] : r.types.slice(0, 2).join(', '))}</span>
+                            {(r.storeType || (r.projectType && r.serviceLine)) && <span className="truncate text-[10px] font-normal" style={muted}>{[r.projectType && r.serviceLine ? SERVICE_LINE_SHORT[r.serviceLine] : null, r.storeType].filter(Boolean).join(' · ')}</span>}
                           </span>
                         ) : <span style={muted}>—</span>}
                       </td>
@@ -279,13 +295,14 @@ export function DesignProjectsTable({ rows, people, canEdit, notReady, today }: 
         </div>
       )}
 
-      {open && (
-        <DesignCardView
-          key={open === 'new' ? 'new' : open.key}
-          row={open === 'new' ? null : open}
-          people={people} canEdit={canEdit} today={today}
-          onClose={() => setOpen(null)}
-        />
+      {scannedAt && (
+        <p className="mt-3 text-[11px] text-ui-text-secondary">
+          Design server folders as of {formatDate(scannedAt)} — Settings → Dropbox Matching scans them again.
+        </p>
+      )}
+
+      {creating && (
+        <DesignCardView row={null} people={people} canEdit={canEdit} today={today} onClose={() => setCreating(false)} />
       )}
     </>
   );

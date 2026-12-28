@@ -71,3 +71,20 @@ export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID
 export const isDuplicate = (e: { code?: string } | null | undefined) => e?.code === '23505';
 export const tableMissing = (e: { code?: string; message?: string } | null | undefined) =>
   !!e && (e.code === '42P01' || /does not exist|schema cache/i.test(e.message ?? ''));
+
+/** API guard for reading Design pages (and, with `write`, adding files): page.design (+ edit.design). */
+export async function requireDesignAccess(write: boolean): Promise<
+  | { user: User; admin: any; deny: null }
+  | { user: null; admin: null; deny: NextResponse }
+> {
+  if (write) return requireDesignEditor();
+  const { user, unauth } = await requireUser();
+  if (!user) return { user: null, admin: null, deny: unauth as NextResponse };
+  const admin = createAdminClient() as any;
+  const { data } = await admin.from('profiles').select('role').eq('id', user.id).single();
+  const role = (data as { role?: string } | null)?.role ?? null;
+  if (!role || !pageAllowed(role, await getRolePermissions(admin, role), 'page.design')) {
+    return { user: null, admin: null, deny: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
+  }
+  return { user, admin, deny: null };
+}
