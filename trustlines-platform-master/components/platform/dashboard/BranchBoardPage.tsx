@@ -32,6 +32,7 @@ import { BOARD_TIMELINE_KEY, PLANNED_STAGES, cardTimeline, utcToday } from '@/li
 import { loadTimelineSettings } from '@/lib/board/timelineServer';
 import { defaultCompanySideForRole } from '@/lib/profile/metadata';
 import { trustDashboard } from '@/lib/dashboard/trustView';
+import { hidesTlinesData } from '@/lib/dashboard/tlinesBoundary';
 import { buildDealNames, type DealName } from '@/lib/board/cardName';
 import {
   BriefcaseBusiness, ClipboardPenLine, DraftingCompass, Factory, Hammer, PackageOpen, Pause, PenLine, Ship,
@@ -474,10 +475,22 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // ── Trust Lines dashboard: every branch's Trust System projects by production stage ──────
   if (view === 'trust') {
     const weekAgoIso = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
-    const t = trustDashboard({ projects: trustProjects, cards: allTrustCards, weekAgo: weekAgoIso });
+    const t0 = trustDashboard({ projects: trustProjects, cards: allTrustCards, weekAgo: weekAgoIso });
+    // The Trust Lines side gets no T-Lines PM on the cards (lib/dashboard/tlinesBoundary) — not sent at all.
+    const hideTlines = hidesTlinesData(userRole, side);
+    const t = !hideTlines ? t0 : {
+      ...t0,
+      columns: t0.columns.map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, items: s.items.map(i => ({
+        ...i,
+        assign: i.assign && { ...i.assign, tlinesUserId: null },
+        tlinesPmId: null,
+        ...(/t[\s-]?lines pm/i.test(i.pmLabel) ? { pmName: null } : {}),
+      })) })) })),
+    };
     return (
       <BranchBoard
         accounts
+        hideTlines={hideTlines}
         heading="Trust Lines Board"
         subheading="Every branch's projects in the Trust System, by production stage."
         columns={t.columns}

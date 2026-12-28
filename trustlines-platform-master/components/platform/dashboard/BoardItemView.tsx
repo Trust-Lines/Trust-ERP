@@ -58,7 +58,7 @@ const AFTER_CLOSED_TAB: Record<string, string> = {
 
 interface CardData { project: CardProject | null; deals: CardDeal[]; details: CardDetails | null; allowed: string[]; prospectId?: string | null }
 
-export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], meId = null, canEditTrustTasks = false, canSetStage = false, canEditTimeline = false, canPartialShip = false, openNotes = false, onOpenTwin, focus = null, dealFocus = null, onArchive, onSetInstall, onClose }: {
+export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], hideTlines = false, meId = null, canEditTrustTasks = false, canSetStage = false, canEditTimeline = false, canPartialShip = false, openNotes = false, onOpenTwin, focus = null, dealFocus = null, onArchive, onSetInstall, onClose }: {
   /** Change the card's installation date (the deadline's proposal uses it). */
   onSetInstall?: (date: string) => Promise<boolean>;
   item: BoardCardItem;
@@ -77,6 +77,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   meId?: string | null;
   /** Add / change the meeting tasks (the API checks it too). */
   canEditTrustTasks?: boolean;
+  /** Trust Lines side viewer: no T Lines Tasks panel (the API refuses it too). */
+  hideTlines?: boolean;
   /** Stage → move the project to another board stage by hand (the API checks it too). */
   canSetStage?: boolean;
   /** Opened from a status chip: show the table with these rows, highlighted. */
@@ -399,8 +401,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
 
         {/* ── Tasks (Figma 908:25017): the project's meeting to-dos, T Lines' and Trust Lines' ─── */}
         <div className="flex shrink-0 flex-col gap-2.5 xl:flex-row xl:items-start">
-          <BoardTaskPanel title="T Lines Tasks" apiBasePath={boardTasksApi} query="?side=tlines"
-            assignees={everyone} canEdit={canEditTrustTasks} meId={meId} />
+          {!hideTlines && <BoardTaskPanel title="T Lines Tasks" apiBasePath={boardTasksApi} query="?side=tlines"
+            assignees={everyone} canEdit={canEditTrustTasks} meId={meId} />}
           <BoardTaskPanel title="Trust Lines Tasks" apiBasePath={boardTasksApi} query="?side=trust"
             assignees={staff} canEdit={canEditTrustTasks} meId={meId} />
         </div>
