@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-28 — Design files are view only (GM): the design page never hands out a Dropbox link (the 'open' action is refused, images and video stream through /view, no-store); the viewer has no Download / New tab / Office preview, PDFs are drawn on canvases (no PDF toolbar), right-click, drag, Ctrl+S / Ctrl+P are off, video has no download menu. Design approval boxes (PR #529) shelved behind DESIGN_APPROVALS_ENABLED=false until signing on the PDF; their Roles switches are hidden.
+
 2026-12-28 — Design → a design's page: approval boxes on Plan Layout, Estimate, Design Proposal (one per V1, V2 … folder, or one for the whole proposal) and Dimension Plan, with name and date, a ✓ on approved tabs and an audit entry. Who may tick each box: Roles → Signatures → Design · … approval (sign.design_*), GM until set. A tick stays when files change. Migration 191 design_approvals.
 
 2026-12-28 — Design → Folder matching (/design/folders, page.design_folders, GM by default): projects without a Design-server folder with same-number / similar-address candidates (both layouts), live read-only folder preview, server search, Link / No folder / Unlink; folders without a project linked to a project. Migration 190 adds design_projects.dropbox_folder_path and no_folder. Dropbox is only read.

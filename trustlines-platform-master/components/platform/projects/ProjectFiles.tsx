@@ -21,7 +21,7 @@ import { FileViewer } from './FileViewer';
 interface Entry { name: string; path: string; tag: 'file' | 'folder'; size: number | null; modified: string | null }
 interface Listing { root: string; entries: Entry[]; exists: boolean }
 
-export function ProjectFiles({ projectId, apiBase, initialPath = '', rootLabel = 'Project folder', canWrite = true }: {
+export function ProjectFiles({ projectId, apiBase, initialPath = '', rootLabel = 'Project folder', canWrite = true, viewOnly = false }: {
   projectId?: string;
   /** Files API (GET list, POST actions, /view). Default: the project's /api/projects/<id>/files. */
   apiBase?: string;
@@ -30,6 +30,8 @@ export function ProjectFiles({ projectId, apiBase, initialPath = '', rootLabel =
   rootLabel?: string;
   /** Upload / New folder. */
   canWrite?: boolean;
+  /** Files can be looked at, never downloaded (Design server). */
+  viewOnly?: boolean;
 }) {
   const api = apiBase ?? `/api/projects/${projectId}/files`;
   const [path, setPath] = useState(initialPath);
@@ -211,7 +213,7 @@ export function ProjectFiles({ projectId, apiBase, initialPath = '', rootLabel =
       {viewing != null && folderFiles[viewing] && (
         <FileViewer
           projectId={projectId} viewBase={`${api}/view`} files={folderFiles} index={viewing} onIndex={setViewing}
-          onClose={() => setViewing(null)} getLink={linkFor} formatBytes={formatBytes}
+          onClose={() => setViewing(null)} getLink={linkFor} formatBytes={formatBytes} viewOnly={viewOnly}
         />
       )}
     </div>

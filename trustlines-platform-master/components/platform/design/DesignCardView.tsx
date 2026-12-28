@@ -7,7 +7,7 @@ import { ArrowUpRight, Calendar, FolderOpen, Loader2, MapPin, Pencil, Plus, Shap
 import { EmptyState } from '@/components/ui/empty-state';
 import { ProjectFiles } from '@/components/platform/projects/ProjectFiles';
 import { DESIGN_FOLDER_TABS } from '@/lib/design/serverFolders';
-import { approvalForFolder, type DesignApprovalItem } from '@/lib/design/approvals';
+import { approvalForFolder, DESIGN_APPROVALS_ENABLED, type DesignApprovalItem } from '@/lib/design/approvals';
 import { ApprovalBar, ApprovalTabMark, useDesignApprovals } from '@/components/platform/design/DesignApprovals';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -52,7 +52,7 @@ export function DesignCardView({ row, people, canEdit, today, onClose, asPage = 
   canApprove?: Partial<Record<DesignApprovalItem, boolean>>;
 }) {
   const [tab, setTab] = useState<string>('overview');
-  const approvals = useDesignApprovals(row?.key ?? '', asPage && !!row?.folderPath);
+  const approvals = useDesignApprovals(row?.key ?? '', DESIGN_APPROVALS_ENABLED && asPage && !!row?.folderPath);
   const router = useRouter();
   const isNew = !row;
   const [designId, setDesignId] = useState(row?.designId ?? null);
@@ -296,18 +296,18 @@ export function DesignCardView({ row, people, canEdit, today, onClose, asPage = 
               className={cn('-mb-px cursor-pointer border-0 border-b-2 border-solid bg-transparent px-0 pb-2.5 pt-1 text-[14px]',
                 tab === t.key ? cn('border-[var(--color-secondary-700)] font-semibold dark:border-ui-heading', HEADING) : 'border-transparent text-ui-text-secondary hover:text-ui-body')}
             >
-              <span className="inline-flex items-center gap-1.5">{t.label}{(() => { const a = approvalForFolder(t.key); return a ? <ApprovalTabMark item={a.item} data={approvals.data} /> : null; })()}</span>
+              <span className="inline-flex items-center gap-1.5">{t.label}{(() => { const a = DESIGN_APPROVALS_ENABLED ? approvalForFolder(t.key) : null; return a ? <ApprovalTabMark item={a.item} data={approvals.data} /> : null; })()}</span>
             </button>
           ))}
         </div>
         {tab !== 'overview' && row.folderPath && (() => {
-          const a = approvalForFolder(tab);
+          const a = DESIGN_APPROVALS_ENABLED ? approvalForFolder(tab) : null;
           return a ? <ApprovalBar designKey={row.key} item={a.item} label={a.label} data={approvals.data} canApprove={!!canApprove[a.item]} onChanged={() => void approvals.reload()} /> : null;
         })()}
         {tab === 'overview' ? overview : row.folderPath ? (
           <ProjectFiles
             key={tab} apiBase={`/api/design/files/${encodeURIComponent(row.key)}`}
-            initialPath={tab === 'all' ? '' : tab} rootLabel="Design folder" canWrite={canEdit}
+            initialPath={tab === 'all' ? '' : tab} rootLabel="Design folder" canWrite={canEdit} viewOnly
           />
         ) : (
           <EmptyState icon={<FolderOpen />} title="No folder on the Design server" description={`There is no design folder for ${row.projectNo} on \\\\Trust-Supply\\Design yet.`} />

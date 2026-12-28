@@ -1,5 +1,11 @@
 // Design → a design's page → approval boxes (migration 191). Pure — shared by the API and the page.
 
+/**
+ * Shelved (GM, 2026-12-28): approval will come with signing the PDF itself. While false the boxes,
+ * the tab ticks and the Roles switches are hidden and the API refuses ticks. Data and code stay.
+ */
+export const DESIGN_APPROVALS_ENABLED = false;
+
 export type DesignApprovalItem = 'plan_layout' | 'estimate' | 'design_proposal' | 'dimension_plan';
 
 /** The folders that carry an approval box, the Roles switch that may tick it, and its label. */
