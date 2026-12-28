@@ -473,7 +473,24 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // ── Trust Lines dashboard: every branch's Trust System projects by production stage ──────
   if (view === 'trust') {
     const weekAgoIso = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
-    const t0 = trustDashboard({ projects: trustProjects, cards: allTrustCards, weekAgo: weekAgoIso });
+    // The card's date tiles: "To Trust" = the day its number was opened in the Trust System;
+    // "Step since" = the start of its latest spell in this stage (daily history), else the day the
+    // stage was set on the board.
+    const [spells, stageOverrides] = await Promise.all([loadStageSpells(admin), loadStageOverrides(admin)]);
+    const openedByNo = new Map<string, string>();
+    for (const tp of trustProjects) {
+      const no = projectNumber(tp.projectNo), day = tp.createdAt?.slice(0, 10);
+      if (no && day && (!openedByNo.has(no) || day < openedByNo.get(no)!)) openedByNo.set(no, day);
+    }
+    const datedCards = allTrustCards.map(c => {
+      const no = c.item.projectNo ? projectNumber(c.item.projectNo) : null;
+      const spell = (spells[`${c.item.kind}:${c.item.id}`] ?? []).filter(sp => sp.stage === c.stage).map(sp => sp.from).sort().at(-1) ?? null;
+      const o = no ? stageOverrides.get(no) : undefined;
+      const set = o && o.stage === c.stage ? o.setAt.slice(0, 10) : null;
+      const since = spell && set ? (spell > set ? spell : set) : spell ?? set;
+      return { ...c, item: { ...c.item, trustSince: no ? openedByNo.get(no) ?? null : null, stageSince: since } };
+    });
+    const t0 = trustDashboard({ projects: trustProjects, cards: datedCards, weekAgo: weekAgoIso });
     // The Trust Lines side gets no T-Lines PM on the cards (lib/dashboard/tlinesBoundary) — not sent at all.
     const hideTlines = hidesTlinesData(userRole, side);
     const t = !hideTlines ? t0 : {
