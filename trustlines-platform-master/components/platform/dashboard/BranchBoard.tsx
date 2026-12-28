@@ -884,7 +884,7 @@ const COUNT_TILES: { label: string; keys: string[]; icon: React.ReactNode; color
   { label: 'Completed', keys: ['completed'], icon: <CircleCheck strokeWidth={1.5} />, color: 'var(--color-success-normal)', onColor: 'var(--color-success-light)' },
 ];
 
-function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates, datesInBar, kpis, counts = false, pageScroll = false, gantt, stageSpells, salesView = false, archive = false }: {
+function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, lockedPms, dates, datesInBar, kpis, counts = false, pageScroll = false, gantt, stageSpells, salesView = false, archive = false }: {
   columns: BoardColumn[]; onOpen: OpenCard;
   /** Show the Archive button (the "Archive dashboard cards" switch). */
   archive?: boolean;
@@ -898,6 +898,8 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   accounts: boolean;
   /** Offer columns by T-Lines PM instead of region. */
   byPm: boolean;
+  /** Always columns by Trust Lines PM (no Regions toggle): these people, `first` leading. */
+  lockedPms?: { always: string[]; first: string | null };
   dates: DateRange;
   /** Board layout: the date filter sits in this bar (dashboard layout: in the page heading). */
   datesInBar: boolean;
@@ -978,13 +980,14 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
     return null;
   }, [assigned, people]);
 
-  const [columnsBy, setColumnsBy] = React.useState<ColumnsBy>('regions');
+  const [columnsBy, setColumnsBy] = React.useState<ColumnsBy>(lockedPms ? 'trust_pms' : 'regions');
   React.useEffect(() => {
+    if (lockedPms) return;
     try {
       const v = localStorage.getItem(COLUMNS_BY_KEY);
       if (offerPm && (v === 'pms' || v === 'trust_pms')) setColumnsBy(v);
     } catch { /* storage blocked */ }
-  }, [offerPm]);
+  }, [offerPm, lockedPms]);
   const changeColumnsBy = (v: ColumnsBy) => {
     setColumnsBy(v);
     try { localStorage.setItem(COLUMNS_BY_KEY, v); } catch { /* storage blocked */ }
@@ -997,13 +1000,13 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   // Optimistic: the chart area shows its loading rows while the server reads the Gantt data.
   const openingGantt = ganttPending && !showGantt;
   const goGantt = () => { if (gantt) startGantt(() => router.push(gantt.href, { scroll: false })); };
-  const byPmNow = offerPm && columnsBy !== 'regions' && !showGantt;
+  const byPmNow = (offerPm || !!lockedPms) && columnsBy !== 'regions' && !showGantt;
   const columns = React.useMemo(() => {
     if (!byPmNow) return regionColumns;
     const names = new Map(people.map(p => [p.value, p.label]));
     const role: AssignRole = columnsBy === 'trust_pms' ? 'trust_pm' : 'tlines_pm';
-    return pmColumns(regionColumns, i => personOf(i, role), id => names.get(id) ?? 'Unknown', role === 'trust_pm' ? 'Trust Lines PM' : 'T-Lines PM');
-  }, [byPmNow, columnsBy, regionColumns, people, personOf]);
+    return pmColumns(regionColumns, i => personOf(i, role), id => names.get(id) ?? 'Unknown', role === 'trust_pm' ? 'Trust Lines PM' : 'T-Lines PM', lockedPms);
+  }, [byPmNow, columnsBy, regionColumns, people, personOf, lockedPms]);
 
   // Branches dropdown: the columns picked (none = all) — remembered per browser.
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
@@ -1181,7 +1184,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
           {/* Gantt rows are installation-plan projects: only Branches + dates apply, the card filters hide. */}
           {!showGantt && (
             <>
-              {offerPm && <ColumnsByToggle by={columnsBy} onBy={changeColumnsBy} />}
+              {offerPm && !lockedPms && <ColumnsByToggle by={columnsBy} onBy={changeColumnsBy} />}
               {accounts && <ViewToggle view={view} onView={changeView} />}
               <FilterSelect aria-label="Companies" value={company} options={COMPANY_OPTIONS} onValueChange={v => setCompany(v ?? '')} className={FILTER_CLS} />
               {leadCount > 0 && <FilterSelect aria-label="Clients or leads" value={audience} options={audienceOptions} onValueChange={v => changeAudience((v || 'clients') as Audience)} className={FILTER_CLS} />}
@@ -1251,7 +1254,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   );
 }
 
-export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, canPartialShip = false, hideTlines = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null, newProjectHref = null }: {
+export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, canPartialShip = false, hideTlines = false, lockedPms, countTiles = true, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null, newProjectHref = null }: {
   /** "+ New project" in the heading, when the person may open projects. */
   newProjectHref?: string | null;
   /** /dashboard only: the "View as Gantt chart" toggle and, while it shows, its data. */
@@ -1265,6 +1268,10 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   accounts?: boolean;
   /** Offer "T-Lines PMs" columns: one column per T-Lines PM instead of per region. */
   byPm?: boolean;
+  /** Trust Lines PMs: always one column per Trust Lines PM (themselves first), no Regions view. */
+  lockedPms?: { always: string[]; first: string | null };
+  /** The T-Lines count tiles (Active Projects, Clients Opportunity…); off on the Trust Lines board. */
+  countTiles?: boolean;
   /** Page title / sub-line (the Trust Lines dashboard has its own). */
   heading?: string;
   subheading?: string;
@@ -1452,7 +1459,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
         />
         </>
       ) : (
-        <HideTlinesContext.Provider value={hideTlines}><Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} archive={canArchive} /></HideTlinesContext.Provider>
+        <HideTlinesContext.Provider value={hideTlines}><Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} lockedPms={lockedPms} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard && countTiles} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} archive={canArchive} /></HideTlinesContext.Provider>
       )}
       {open && <BoardItemView key={open.item.id} item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
         staff={trustStaff} everyone={tlinesStaff} hideTlines={hideTlines} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage} canEditTimeline={canEditTimeline}
