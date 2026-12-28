@@ -10,15 +10,19 @@ import { insideDesignRoots } from '@/lib/design/loadDesignRows';
 // { project_id, path }        this project's design folder is `path`
 // { project_id, none: true }  this project has no folder on the Design server
 // { project_id }              forget the choice (back to the match by number)
+// { project_id, archive: true|false }  put in / take out of the Archive (migration 192); folder choice untouched
+const ARCHIVE_NOT_READY = 'Archive is not ready — run migration 192_design_archive.sql.';
+
 export async function POST(req: NextRequest) {
   const { user, admin, deny } = await requireDesignFolders();
   if (deny) return deny;
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   if (!isUuid(body.project_id)) return NextResponse.json({ error: 'Bad project' }, { status: 400 });
+  const archive = typeof body.archive === 'boolean' ? body.archive : null;
   const none = body.none === true;
   const path = typeof body.path === 'string' && body.path.trim() ? body.path.trim().replace(/\/+$/, '') : null;
 
-  if (path) {
+  if (path && archive === null) {
     if (!insideDesignRoots(path)) return NextResponse.json({ error: 'Not a Design server folder' }, { status: 400 });
     try {
       const meta = await (await dropboxForPath(path)).filesGetMetadata({ path });
@@ -35,26 +39,34 @@ export async function POST(req: NextRequest) {
   const { data: existing, error: readErr } = await admin.from('design_projects')
     .select('id, dropbox_folder_path, no_folder').eq('project_id', project.id).is('deleted_at', null).maybeSingle();
   if (readErr) {
-    const missing = tableMissing(readErr) || /dropbox_folder_path|no_folder/.test(readErr.message ?? '');
+    const missing = tableMissing(readErr) || /dropbox_folder_path|no_folder|archived_at/.test(readErr.message ?? '');
     return NextResponse.json({ error: missing ? 'Folder matching is not ready — run migration 190_design_folder_links.sql.' : readErr.message }, { status: missing ? 409 : 500 });
   }
-  const change = { dropbox_folder_path: path, no_folder: none && !path };
+  const change: Record<string, unknown> = archive === null
+    ? { dropbox_folder_path: path, no_folder: none && !path }
+    : { archived_at: archive ? new Date().toISOString() : null, archived_by: archive ? user.id : null };
 
   let id: string;
   if (existing) {
     const { error } = await admin.from('design_projects').update({ ...change, updated_at: new Date().toISOString() }).eq('id', existing.id);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      const notReady = /archived_at|archived_by/.test(error.message ?? '');
+      return NextResponse.json({ error: notReady ? ARCHIVE_NOT_READY : error.message }, { status: notReady ? 409 : 500 });
+    }
     id = existing.id;
   } else {
     // No design record yet: the project's deal is won, so its design starts as "Deal closed".
     const { data, error } = await admin.from('design_projects')
       .insert({ project_no: project.code, project_id: project.id, stage: 'deal_closed', created_by: user.id, ...change })
       .select('id').single();
-    if (error) return NextResponse.json({ error: tableMissing(error) ? DESIGN_PROJECTS_NOT_READY : error.message }, { status: tableMissing(error) ? 409 : 500 });
+    if (error) {
+      const msg = tableMissing(error) ? DESIGN_PROJECTS_NOT_READY : /archived_at|archived_by/.test(error.message ?? '') ? ARCHIVE_NOT_READY : null;
+      return NextResponse.json({ error: msg ?? error.message }, { status: msg ? 409 : 500 });
+    }
     id = data.id;
   }
   await logAudit({
-    actorId: user.id, action: 'design_project.folder_linked', projectId: project.id, resource: `design_project:${id}`,
+    actorId: user.id, action: archive === null ? 'design_project.folder_linked' : archive ? 'design_project.archived' : 'design_project.unarchived', projectId: project.id, resource: `design_project:${id}`,
     oldValue: existing ? { dropbox_folder_path: existing.dropbox_folder_path, no_folder: existing.no_folder } : null, newValue: change,
   });
   return NextResponse.json({ ok: true });

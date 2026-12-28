@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-28 — Design → Folder matching → Archive: an Archive button on each project without a folder moves it to the new Archive tab (Restore brings it back); archived projects leave the other matching tabs. Migration 192 adds design_projects.archived_at / archived_by. Dropbox untouched — a TO Archive folder comes later.
+
 2026-12-28 — Design files are view only (GM): the design page never hands out a Dropbox link (the 'open' action is refused, images and video stream through /view, no-store); the viewer has no Download / New tab / Office preview, PDFs are drawn on canvases (no PDF toolbar), right-click, drag, Ctrl+S / Ctrl+P are off, video has no download menu. Design approval boxes (PR #529) shelved behind DESIGN_APPROVALS_ENABLED=false until signing on the PDF; their Roles switches are hidden.
 
 2026-12-28 — Design → a design's page: approval boxes on Plan Layout, Estimate, Design Proposal (one per V1, V2 … folder, or one for the whole proposal) and Dimension Plan, with name and date, a ✓ on approved tabs and an audit entry. Who may tick each box: Roles → Signatures → Design · … approval (sign.design_*), GM until set. A tick stays when files change. Migration 191 design_approvals.
