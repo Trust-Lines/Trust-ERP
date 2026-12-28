@@ -152,8 +152,16 @@ export function PfTab({ projectId, userId, userRole, userPerms, catGroup, catego
           for (const grp of sub.groups)
             for (const it of grp.items)
               if (it.vendor?.trim()) set.add(it.vendor.trim());
+    // PFs already in Dropbox ("GOS-P501-M01.pdf") show under their vendor code even before the
+    // Item List has vendors — a synced project must not look empty.
+    const codes = new Set([...set].map(v => vendorCodeOf(v).toUpperCase()));
+    for (const d of documents) {
+      if (d.doc_type !== 'pf' || d.cat_group !== catGroup) continue;
+      const code = d.file_name.match(/^(.+?)-P[A-Z0-9]/i)?.[1]?.trim().toUpperCase();
+      if (code && !codes.has(code)) { codes.add(code); set.add(code); }
+    }
     return [...set].sort();
-  }, [itemList]);
+  }, [itemList, documents, catGroup]);
 
   useEffect(() => {
     if (vendors.length && (!activeVendor || !vendors.includes(activeVendor))) setActiveVendor(vendors[0]);
@@ -506,7 +514,7 @@ export function PfTab({ projectId, userId, userRole, userPerms, catGroup, catego
               fontSize: 12, fontWeight: active ? 700 : 500, whiteSpace: 'nowrap',
               color: active ? 'var(--brand-teal, #1a6b6b)' : 'var(--fg-muted)',
               borderBottom: `2px solid ${active ? 'var(--brand-teal, #1a6b6b)' : 'transparent'}`, marginBottom: -1,
-            }}>{vendorCodeOf(v)} <span style={{ color: 'var(--fg-faint)', fontWeight: 400 }}>{vendorNameOf(v)}</span></button>
+            }}>{vendorCodeOf(v)} {v.includes(' - ') && <span style={{ color: 'var(--fg-faint)', fontWeight: 400 }}>{vendorNameOf(v)}</span>}</button>
           );
         })}
       </div>

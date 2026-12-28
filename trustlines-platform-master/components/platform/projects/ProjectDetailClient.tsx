@@ -354,18 +354,55 @@ export function ProjectDetailClient({
 
   }, []);
 
+  // Live Dropbox (GM, 2026-12-28: "canlı olacaklar, refreshe basmayacağım"): the project's folders are
+  // read when the page opens, then every minute while it is visible and whenever the tab gets focus.
+  // New files become documents; the realtime channel below repaints the page.
   useEffect(() => {
     if (!project.dropbox_root_path) return;
-    fetch('/api/dropbox/auto-sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectId: project.id }),
-    })
-      .then(r => r.json() as Promise<{ synced?: number }>)
-      .then(({ synced }) => { if (synced && synced > 0) router.refresh(); })
-      .catch(() => null);
-
-  }, []);
+    let running = false;
+    const sync = () => {
+      if (running || document.hidden) return;
+      running = true;
+      fetch('/api/dropbox/auto-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: project.id }),
+      })
+        .then(r => r.json() as Promise<{ synced?: number }>)
+        .then(({ synced }) => { if (synced && synced > 0) router.refresh(); })
+        .catch(() => null)
+        .finally(() => { running = false; });
+    };
+    sync();
+    // Instant: wait on Dropbox's change notification for the folder (long-poll, no token in the
+    // browser); the moment a file lands, sync. The minute timer stays as a fallback.
+    const ctrl = new AbortController();
+    const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+    (async () => {
+      while (!ctrl.signal.aborted) {
+        try {
+          const c = await fetch('/api/dropbox/cursor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: project.id }), signal: ctrl.signal });
+          const { cursor } = await c.json() as { cursor?: string | null };
+          if (!cursor) return;
+          for (;;) {
+            const lp = await fetch('https://notify.dropboxapi.com/2/files/list_folder/longpoll', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cursor, timeout: 90 }), signal: ctrl.signal,
+            });
+            if (!lp.ok) throw new Error('longpoll');
+            const r = await lp.json() as { changes?: boolean; backoff?: number };
+            if (r.backoff) await wait(r.backoff * 1000);
+            if (r.changes) { await wait(1500); running = false; sync(); break; } // new cursor next round
+          }
+        } catch {
+          if (ctrl.signal.aborted) return;
+          await wait(15_000);
+        }
+      }
+    })();
+    const iv = setInterval(sync, 60_000);
+    window.addEventListener('focus', sync);
+    return () => { ctrl.abort(); clearInterval(iv); window.removeEventListener('focus', sync); };
+  }, [project.id, project.dropbox_root_path, router]);
 
   useEffect(() => {
     const channel = supabase
