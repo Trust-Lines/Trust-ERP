@@ -137,6 +137,14 @@ describe('buildMyDay', () => {
     expect(notif.items[0].label).toContain('Items are ready');
   });
 
+  it('the general manager gets only signatures and notifications (no QC or hold queues)', async () => {
+    const db = fakeDb({
+      production_items: [{ id: 'i3', type: 'Image', project_id: 'p1', source: 'project', vendor_id: 'v', status: 'HOLD_T', deleted_at: null }],
+    });
+    const my = await buildMyDay(db, 'u1', 'general_manager');
+    expect(my.sections.map(s => s.key).sort()).toEqual(['notifications', 'signatures']);
+  });
+
   it('a tlines_pm My Day contains NO price/vendor/payment row, even with such data present', async () => {
     const db = fakeDb({
       projects: [{ id: 'p1', code: 'STW 460', name: 'X', tlines_pm_id: 'u1', is_archived: false }],

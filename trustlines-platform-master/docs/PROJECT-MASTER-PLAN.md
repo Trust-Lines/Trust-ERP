@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-28 — Dashboard My Tasks: the general manager sees only signatures and notifications; the QC, items-on-hold, vendor, container and change-request queues are left to the people doing that work.
+
 2026-12-25 — Sales menu tidy: Handoffs, Social Media, Calendar and the Trash link shelved from the Sales & Marketing menu (pages and Roles switches kept; Trash still opens from the CRM Board and Contacts). Customers moved to Operations next to Projects.
 
 2026-12-25 — Dashboard 'Step since' shows the day a card was put in its step
