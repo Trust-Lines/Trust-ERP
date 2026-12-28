@@ -123,7 +123,8 @@ export function mergeDesignRows(projects: SystemProject[], designs: DesignRecord
       projectId: p.id,
       projectNo: p.code,
       name: d?.name || p.address || p.name,
-      brand: d?.brand || p.brand,
+      // The brand falls back to the customer / Dropbox brand folder, which is sometimes just the address.
+      brand: d?.brand || (p.brand && normalizeProjectNo(p.brand) !== normalizeProjectNo(d?.name || p.address || p.name) ? p.brand : null),
       region: p.region ?? d?.region ?? null,
       projectType: d?.project_type ?? null,
       storeType: d?.store_type ?? null,

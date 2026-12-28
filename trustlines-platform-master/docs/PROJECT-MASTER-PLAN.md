@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-28 — Design → Projects card: the plain form dialog is replaced by the dashboard card's pop-up (BoardItemView look): number badge in the stage colour, a clickable stage strip, fact tiles (in stage since, region, type, store type), Design details panel with view / Edit modes, Designers panel (add / remove saves at once), remove with a confirm. The brand no longer repeats the address.
+
 2026-12-28 — Design → Projects (/design): the Supply project list for design. Every project in the system plus pre-sale designs (a number, no project yet), one design record per number (migration 189 design_projects), ClickUp Design list stages (New incoming → Ready to start → Working on it → Sent · waiting client → Deal closed / Deal missed) as filter cards, sorted by project number; add / edit in a dialog (stage, designers, type, to do, status, contact, notes). Roles → "Edit design projects" (edit.design; GM, ops, design lead by default). The Sales Design jobs workspace moved to /design/jobs; old /design?job= links redirect.
 
 2026-12-28 — Trust Lines board: each stage bar shows the stage's name (not the stage's total, which was wrong in the Trust Lines PM columns), and the cards' To Trust and Step since tiles are filled (day opened in the Trust System; start of the card's latest spell in the stage, else the day the stage was set).
