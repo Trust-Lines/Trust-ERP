@@ -8,6 +8,7 @@ import { pageAllowed } from '@/lib/permissions/catalog';
 import { getRolePermissions } from '@/lib/permissions/server';
 import { DESIGN_EDIT_KEY } from '@/lib/design/projectsApi';
 import { loadDesignRows } from '@/lib/design/loadDesignRows';
+import { DESIGN_APPROVALS } from '@/lib/design/approvals';
 import { DesignProjectPageClient } from '@/components/platform/design/DesignProjectPageClient';
 
 // Design → Projects → one design: its page, laid out like the Supply project page, with the
@@ -48,6 +49,7 @@ export default async function DesignProjectPage({ params }: { params: Promise<{ 
         people={(peopleRes.data ?? []) as { id: string; full_name: string }[]}
         canEdit={pageAllowed(role, perms, DESIGN_EDIT_KEY) && !notReady}
         today={new Date().toISOString().slice(0, 10)}
+        canApprove={Object.fromEntries(DESIGN_APPROVALS.map(a => [a.item, pageAllowed(role, perms, a.perm)]))}
       />
     </div>
   );
