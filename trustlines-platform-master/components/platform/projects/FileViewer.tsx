@@ -13,8 +13,10 @@ import { viewKind } from '@/lib/files/viewKind';
 
 export interface ViewerFile { name: string; path: string; size: number | null }
 
-export function FileViewer({ projectId, files, index, onIndex, onClose, getLink, formatBytes }: {
-  projectId: string;
+export function FileViewer({ projectId, viewBase, files, index, onIndex, onClose, getLink, formatBytes }: {
+  projectId?: string;
+  /** Inline-view endpoint (default: the project's /files/view). */
+  viewBase?: string;
   files: ViewerFile[];
   index: number;
   onIndex: (i: number) => void;
@@ -25,7 +27,8 @@ export function FileViewer({ projectId, files, index, onIndex, onClose, getLink,
 }) {
   const file = files[index];
   const kind = viewKind(file.name);
-  const src = `/api/projects/${projectId}/files/view?path=${encodeURIComponent(file.path)}`;
+  const base = viewBase ?? `/api/projects/${projectId}/files/view`;
+  const src = `${base}?path=${encodeURIComponent(file.path)}`;
   const [loading, setLoading] = useState(true);
   const [office, setOffice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,10 +40,10 @@ export function FileViewer({ projectId, files, index, onIndex, onClose, getLink,
   useEffect(() => {
     if (!next || (next.size ?? 0) > 25 * 1024 * 1024 || !['pdf', 'image'].includes(viewKind(next.name))) return;
     const l = document.createElement('link');
-    l.rel = 'prefetch'; l.href = `/api/projects/${projectId}/files/view?path=${encodeURIComponent(next.path)}`;
+    l.rel = 'prefetch'; l.href = `${base}?path=${encodeURIComponent(next.path)}`;
     document.head.appendChild(l);
     return () => { l.remove(); };
-  }, [next, projectId]);
+  }, [next, base]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  compareProjectNo, mergeDesignRows, normalizeProjectNo, regionFromProjectNo, type DesignRecord, type SystemProject,
+  baseProjectNo, compareProjectNo, mergeDesignRows, normalizeProjectNo, regionFromProjectNo, type DesignRecord, type SystemProject,
 } from '@/lib/design/designProjects';
 import { designPatch } from '@/lib/design/projectsApi';
+import { parseDesignFolder } from '@/lib/design/serverFolders';
 
 const project = (id: string, code: string): SystemProject => ({
   id, code, name: `${code} Store`, region: 'TLINES_NW', brand: 'Brand', address: 'Addr', categories: ['Millwork'], created_at: '2026-12-01',
@@ -49,7 +50,7 @@ describe('mergeDesignRows', () => {
     const rows = mergeDesignRows([project('p1', 'STNW 529')], [
       design('d1', 'STNE 560'), design('d2', 'STSE 1', { project_id: 'archived' }),
     ]);
-    expect(rows.map(r => r.key)).toEqual(['p:p1', 'd:d1']);
+    expect(rows.map(r => r.key)).toEqual(['STNW529', 'STNE560']);
     expect(rows[1]).toMatchObject({ projectId: null, region: 'TLINES_NE' });
   });
 });
@@ -60,5 +61,39 @@ describe('designPatch', () => {
       .toEqual({ region: 'TLINES_NE', project_type: null, notes: 'hi' });
     expect(designPatch({ stage: 'done' }).error).toBe('Unknown stage');
     expect(designPatch({ designer_ids: ['x'] }).error).toBe('Bad designer list');
+  });
+});
+
+describe('Design server folders', () => {
+  const ROOT = '/TRUSTLINES/TRUST LINES DS/Design/T LINES';
+  it('reads line, region, state and number from the path', () => {
+    const f = parseDesignFolder(`${ROOT}/1-Store Maker/T Lines NE Projects/Under Working/Individiuals/309-N Broad St, Connecticut, USA`, ROOT);
+    expect(f).toMatchObject({ serviceLine: 'store_maker', region: 'TLINES_NE', state: 'working', client: null, code: 'STNE 309', title: 'N Broad St, Connecticut, USA' });
+    const c = parseDesignFolder(`${ROOT}/3-Design & Build/T Lines SE Projects/Done/Clients/RAMS/DSSE540-Duluth, GA`, ROOT);
+    expect(c).toMatchObject({ serviceLine: 'design_build', state: 'done', client: 'RAMS', code: 'DSSE 540', title: 'Duluth, GA' });
+    expect(parseDesignFolder(`${ROOT}/1-Store Maker/T Lines CVW Projects/Under Working/Individiuals/522,New Britain`, ROOT)?.code).toBe('STW 522');
+  });
+  it('skips tree levels and inner folders', () => {
+    expect(parseDesignFolder(`${ROOT}/1-Store Maker/T Lines NE Projects/Under Working`, ROOT)).toBeNull();
+    expect(parseDesignFolder(`${ROOT}/1-Store Maker/T Lines NE Projects/Under Working/Individiuals/309-X/1-Plan Layout`, ROOT)).toBeNull();
+  });
+  it('joins a folder to every stage of its project number, and lists the rest as pre-sale', () => {
+    const f1 = parseDesignFolder(`${ROOT}/1-Store Maker/T Lines NE Projects/Under Working/Individiuals/417-Store`, ROOT)!;
+    const f2 = parseDesignFolder(`${ROOT}/1-Store Maker/T Lines NE Projects/Under Working/Individiuals/600-New one`, ROOT)!;
+    const f3 = parseDesignFolder(`${ROOT}/1-Store Maker/T Lines NE Projects/Deal Missed/Individiuals/601-Lost`, ROOT)!;
+    expect(baseProjectNo('STNE 417-STG2')).toBe('STNE417');
+    const rows = mergeDesignRows([project('a', 'STNE 417'), project('b', 'STNE 417-STG2')], [], [f1, f2, f3]);
+    expect(rows.filter(r => r.folderPath === f1.path)).toHaveLength(2);
+    expect(rows.find(r => r.key === 'STNE600')).toMatchObject({ projectId: null, stage: 'working_on_it', name: 'New one' });
+    expect(rows.find(r => r.key === 'STNE601')?.stage).toBe('deal_missed');
+  });
+});
+
+describe('Design server template leftovers', () => {
+  const ROOT = '/R';
+  it('are not projects', () => {
+    for (const n of ['ST', 'ST - Copy', '1-Plan Layout', '7-Branding Requirements']) {
+      expect(parseDesignFolder(`${ROOT}/1-Store Maker/T Lines NE Projects/Under Working/Individiuals/${n}`, ROOT)).toBeNull();
+    }
   });
 });
