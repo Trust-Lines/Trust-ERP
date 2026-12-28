@@ -3,6 +3,9 @@ import { requireTlinesDashboard } from '@/lib/keyClients/access';
 import { TASK_COLUMNS, anchorLabel, boardTaskAccess, cleanAssignee, cleanDate, parseAnchor, parseSide, sideLabel, tasksFailed } from '@/lib/board/trustTasks';
 import { notifyUsers } from '@/lib/events/notify';
 import { logAudit } from '@/lib/audit/log';
+import { viewerHidesTlines } from '@/lib/dashboard/tlinesBoundary';
+
+const NO_TLINES = () => NextResponse.json({ error: 'T Lines tasks are not shown to the Trust Lines side' }, { status: 403 });
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +19,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ anchor: 
   const anchor = parseAnchor((await params).anchor);
   const side = parseSide(req);
   if (!anchor || !side) return NextResponse.json({ error: 'Unknown card' }, { status: 400 });
+  if (side === 'tlines' && await viewerHidesTlines(admin, user.id, role)) return NO_TLINES();
   const access = await boardTaskAccess(admin, user.id, role, canManage);
 
   const { data, error } = await admin.from('trust_lines_tasks').select(TASK_COLUMNS)
@@ -39,6 +43,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ anchor:
   const anchor = parseAnchor((await params).anchor);
   const side = parseSide(req);
   if (!anchor || !side) return NextResponse.json({ error: 'Unknown card' }, { status: 400 });
+  if (side === 'tlines' && await viewerHidesTlines(admin, user.id, role)) return NO_TLINES();
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
   const title = typeof body?.title === 'string' ? body.title.trim().slice(0, 500) : '';

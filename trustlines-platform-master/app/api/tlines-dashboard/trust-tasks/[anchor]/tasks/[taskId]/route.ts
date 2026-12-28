@@ -3,6 +3,7 @@ import { requireTlinesDashboard } from '@/lib/keyClients/access';
 import { TASK_STATUSES, anchorLabel, boardTaskAccess, cleanAssignee, ownSelfTask, cleanDate, parseAnchor, sideLabel, tasksFailed, type TaskSide } from '@/lib/board/trustTasks';
 import { notifyUsers } from '@/lib/events/notify';
 import { logAudit } from '@/lib/audit/log';
+import { viewerHidesTlines } from '@/lib/dashboard/tlinesBoundary';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,10 @@ async function load(params: Promise<{ anchor: string; taskId: string }>) {
     .eq('id', p.taskId).eq('anchor', anchor).maybeSingle();
   if (error) return { deny: tasksFailed('read', error) } as const;
   if (!data) return { deny: NextResponse.json({ error: 'Task not found' }, { status: 404 }) } as const;
+  // The Trust Lines side never touches T Lines tasks (lib/dashboard/tlinesBoundary).
+  if ((data as Row).side === 'tlines' && await viewerHidesTlines(auth.admin, auth.user.id, auth.role)) {
+    return { deny: NextResponse.json({ error: 'Task not found' }, { status: 404 }) } as const;
+  }
   const access = await boardTaskAccess(auth.admin, auth.user.id, auth.role, auth.canManage);
   return { ...auth, access, anchor, taskId: p.taskId, old: data as Row, deny: null } as const;
 }

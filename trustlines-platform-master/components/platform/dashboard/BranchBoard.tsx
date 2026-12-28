@@ -145,6 +145,8 @@ const assignKey = (item: BoardCardItem, role: AssignRole) =>
 const TwinContext = React.createContext<(id: string) => void>(() => {});
 /** Columns by Trust Lines PMs: Trust's own view — the card carries a fixed "To Trust" date tile. */
 const TrustViewContext = React.createContext(false);
+/** The viewer is on the Trust Lines side: no T-Lines PM box, no T Lines Tasks (lib/dashboard/tlinesBoundary). */
+const HideTlinesContext = React.createContext(false);
 /** Steps T-Lines does before a project reaches Trust Lines: never shown in the Trust Lines PMs view. */
 const PRE_TRUST_STAGES = new Set(['opportunity', 'leads']);
 
@@ -306,6 +308,7 @@ function Card({ item, section, onOpen }: {
   const openTwin = React.useContext(TwinContext);
   const since = dateParts(item.stageSince ?? null);
   const trustView = React.useContext(TrustViewContext);
+  const hideTlines = React.useContext(HideTlinesContext);
   const toTrust = dateParts(item.trustSince ?? null);
   const fit = React.useContext(CardFitContext);
   const { canMove, dragging, setDragging } = React.useContext(MoveContext);
@@ -421,7 +424,7 @@ function Card({ item, section, onOpen }: {
         {item.assign ? (
           <span className="flex w-full min-w-0 items-stretch gap-2">
             <AssignBox item={item} section={section} role="trust_pm" />
-            <AssignBox item={item} section={section} role="tlines_pm" />
+            {!hideTlines && <AssignBox item={item} section={section} role="tlines_pm" />}
           </span>
         ) : (item.pmName || item.teamName) && (
           // Figma card people boxes (818:30410): side by side, 6px label over a 9px name.
@@ -1248,7 +1251,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, dates,
   );
 }
 
-export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, canPartialShip = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null, newProjectHref = null }: {
+export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, canPartialShip = false, hideTlines = false, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null, newProjectHref = null }: {
   /** "+ New project" in the heading, when the person may open projects. */
   newProjectHref?: string | null;
   /** /dashboard only: the "View as Gantt chart" toggle and, while it shows, its data. */
@@ -1275,6 +1278,8 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   canAssign?: boolean;
   /** Add / change the card's meeting tasks (T Lines / Trust Lines Tasks). */
   canEditTrustTasks?: boolean;
+  /** Trust Lines side viewer: T-Lines data left out (lib/dashboard/tlinesBoundary). */
+  hideTlines?: boolean;
   /** Move a project to another stage by hand (board_stage_overrides): dashboard managers and PMs. */
   canSetStage?: boolean;
   /** Set a card's installation date (writes T-Lines PM → Installation): who may edit that plan. */
@@ -1447,10 +1452,10 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
         />
         </>
       ) : (
-        <Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} archive={canArchive} />
+        <HideTlinesContext.Provider value={hideTlines}><Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} archive={canArchive} /></HideTlinesContext.Provider>
       )}
       {open && <BoardItemView key={open.item.id} item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
-        staff={trustStaff} everyone={tlinesStaff} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage} canEditTimeline={canEditTimeline}
+        staff={trustStaff} everyone={tlinesStaff} hideTlines={hideTlines} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage} canEditTimeline={canEditTimeline}
         canPartialShip={canPartialShip} openNotes={!!open.notes} onOpenTwin={openById}
         onSetInstall={canSetInstallDate && open.item.projectNo ? date => saveInstall(open.item, date) : undefined}
         onArchive={canArchive ? reason => archiveCard(open.item, reason) : undefined} onClose={() => setOpen(null)} />}

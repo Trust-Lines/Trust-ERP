@@ -7,6 +7,7 @@ import { pageAllowed } from '@/lib/permissions/catalog';
 import { PROJECT_NO_RE, projectNumber } from '@/lib/keyClients/match';
 import { loadCardDetails, moneyLevel } from '@/lib/dashboard/cardDetails';
 import { CARD_TAB_PERMS, type CardDeal, type CardProject } from '@/lib/dashboard/cardTabs';
+import { viewerHidesTlines } from '@/lib/dashboard/tlinesBoundary';
 
 export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -32,8 +33,10 @@ export async function GET(req: Request) {
   if (!role || !pageAllowed(role, perms, 'page.dashboard')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   // tlines_pm never gets PF fields, vendors, cost or margin (AGENTS.md §2): moneyLevel gives the
   // T-Lines side PO prices only, and loadCardDetails leaves everything else out.
+  // The Trust Lines side never gets the T-Lines deal tabs (lib/dashboard/tlinesBoundary).
+  const noTlines = await viewerHidesTlines(admin, user.id, role);
   const allowed = Object.entries(CARD_TAB_PERMS)
-    .filter(([, key]) => pageAllowed(role, perms, key))
+    .filter(([tab, key]) => pageAllowed(role, perms, key) && !(noTlines && tab === 'deal'))
     .map(([tab]) => tab);
   const level = moneyLevel(role, (perms as { all?: boolean } | null)?.all === true);
 
