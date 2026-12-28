@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Archive, ArchiveRestore, ArrowLeft, ExternalLink, Eye, EyeOff, FileText, Folder, FolderCheck, FolderX, Link2, Loader2, Search, Unlink } from 'lucide-react';
@@ -33,39 +33,50 @@ const lastSeg = (p: string) => p.split('/').filter(Boolean).pop() ?? p;
 const parentOf = (p: string) => serverPath(p.split('/').slice(0, -1).join('/'));
 const dropboxUrl = (p: string) => `https://www.dropbox.com/home${encodeURI(p)}`;
 
-async function saveLink(projectId: string, body: { path?: string; none?: boolean; archive?: boolean }) {
-  const res = await fetch('/api/design/folders/link', {
+/** Where the page's APIs live: /api/design/folders (Design server) or /api/supply/folders (Supply). */
+const ApiBase = createContext('/api/design/folders');
+
+async function saveLink(base: string, projectId: string, body: { path?: string; none?: boolean; archive?: boolean }) {
+  const res = await fetch(`${base}/link`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project_id: projectId, ...body }),
   });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error ?? 'Could not save');
 }
 
-export function FolderMatchingClient({ needs, orphans, linked, byNumber, archived, projects, notReady, scannedAt }: {
+export function FolderMatchingClient({ needs, orphans, linked, byNumber, archived, projects, notReady, scannedAt, apiBase = '/api/design/folders', place = 'design' }: {
   needs: (MatchItem & { candidates: FolderCandidate[] })[];
-  orphans: MatchItem[]; linked: MatchItem[]; byNumber: MatchItem[]; archived: MatchItem[]; projects: ProjectOption[];
+  /** Tabs left out (undefined) are not shown. */
+  orphans?: MatchItem[]; linked: MatchItem[]; byNumber?: MatchItem[]; archived?: MatchItem[]; projects: ProjectOption[];
   notReady: string | null; scannedAt: string | null;
+  apiBase?: string;
+  /** design: Design server, opens /design/<key>; supply: Supply folders, opens /projects/<id>. */
+  place?: 'design' | 'supply';
 }) {
+  const where = place === 'supply' ? 'Supply' : 'Design server';
+  const openHref = (i: MatchItem) => (place === 'supply' ? `/projects/${i.projectId}` : `/design/${encodeURIComponent(i.key)}`);
+  const openLabel = place === 'supply' ? 'Open project' : 'Open design';
   const router = useRouter();
   const [tab, setTab] = useState<'needs' | 'orphans' | 'linked' | 'number' | 'archive'>('needs');
   const [busy, setBusy] = useState<string | null>(null);
 
   async function act(id: string, projectId: string, body: { path?: string; none?: boolean; archive?: boolean }, done: string) {
     setBusy(id);
-    try { await saveLink(projectId, body); toast.success(done); router.refresh(); }
+    try { await saveLink(apiBase, projectId, body); toast.success(done); router.refresh(); }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save'); }
     finally { setBusy(null); }
   }
 
   const tabs = [
     { key: 'needs' as const, label: 'Projects without a folder', n: needs.length },
-    { key: 'orphans' as const, label: 'Folders without a project', n: orphans.length },
-    { key: 'linked' as const, label: 'Linked by hand', n: linked.length },
-    { key: 'number' as const, label: 'Found by number', n: byNumber.length },
-    { key: 'archive' as const, label: 'Archive', n: archived.length },
+    ...(orphans ? [{ key: 'orphans' as const, label: 'Folders without a project', n: orphans.length }] : []),
+    { key: 'linked' as const, label: place === 'supply' ? 'Linked' : 'Linked by hand', n: linked.length },
+    ...(byNumber ? [{ key: 'number' as const, label: 'Found by number', n: byNumber.length }] : []),
+    ...(archived ? [{ key: 'archive' as const, label: 'Archive', n: archived.length }] : []),
   ];
 
   return (
+    <ApiBase.Provider value={apiBase}>
     <div className="flex flex-col gap-[18px]">
       {notReady && <InlineNotice tone="info">{notReady}</InlineNotice>}
       {scannedAt && (
@@ -97,27 +108,27 @@ export function FolderMatchingClient({ needs, orphans, linked, byNumber, archive
                 <button type="button" className={BTN} disabled={busy === n.key} onClick={() => act(n.key, n.projectId!, { none: true }, `${n.projectNo}: no folder`)}>
                   <FolderX size={14} aria-hidden /> No folder
                 </button>
-                <button type="button" className={BTN} disabled={busy === n.key} onClick={() => act(n.key, n.projectId!, { archive: true }, `${n.projectNo} moved to the Archive`)}>
+                {archived && <button type="button" className={BTN} disabled={busy === n.key} onClick={() => act(n.key, n.projectId!, { archive: true }, `${n.projectNo} moved to the Archive`)}>
                   <Archive size={14} aria-hidden /> Archive
-                </button>
+                </button>}
               </ItemHead>
               {n.candidates.length > 0
                 ? <div className="flex flex-col gap-2">
                     {n.candidates.map(c => (
-                      <FolderRow key={c.path} path={c.path} tags={[c.reason === 'number' ? 'Same number' : 'Similar address', ...(c.oldLayout ? ['Old layout'] : [])]}>
+                      <FolderRow key={c.path} path={c.path} tags={[c.label ?? (c.reason === 'number' ? 'Same number' : 'Similar address'), ...(c.oldLayout ? ['Old layout'] : [])]}>
                         <button type="button" className={PRIMARY} disabled={busy === n.key} onClick={() => act(n.key, n.projectId!, { path: c.path }, `${n.projectNo} linked`)}>
                           <Link2 size={14} aria-hidden /> Link
                         </button>
                       </FolderRow>
                     ))}
                   </div>
-                : <p className="m-0 text-[13px] text-ui-text-secondary">No candidate on the server — search below, or mark No folder.</p>}
+                : <p className="m-0 text-[13px] text-ui-text-secondary">No candidate found — search below, or mark No folder.</p>}
               <FolderSearch initial={n.projectNo.match(/\d{3,5}/)?.[0] ?? ''} onPick={path => act(n.key, n.projectId!, { path }, `${n.projectNo} linked`)} busy={busy === n.key} />
             </div>
           ))
       )}
 
-      {tab === 'orphans' && (
+      {tab === 'orphans' && orphans && (
         orphans.length === 0
           ? <EmptyState icon={<FolderCheck />} title="Every folder belongs to a project" />
           : orphans.map(o => <OrphanCard key={o.key} item={o} projects={projects} busy={busy === o.key} onLink={(pid, label) => act(o.key, pid, { path: o.folderPath! }, `${label} linked`)} />)
@@ -129,19 +140,19 @@ export function FolderMatchingClient({ needs, orphans, linked, byNumber, archive
           : linked.map(l => (
             <div key={l.key} className={CARD}>
               <ItemHead item={l}>
-                <Link href={`/design/${encodeURIComponent(l.key)}`} className={BTN}>Open design</Link>
-                <button type="button" className={BTN} disabled={busy === l.key} onClick={() => act(l.key, l.projectId!, {}, `${l.projectNo}: back to the match by number`)}>
+                <Link href={openHref(l)} className={BTN}>{openLabel}</Link>
+                <button type="button" className={BTN} disabled={busy === l.key} onClick={() => act(l.key, l.projectId!, {}, place === 'supply' ? `${l.projectNo} unlinked` : `${l.projectNo}: back to the match by number`)}>
                   <Unlink size={14} aria-hidden /> Unlink
                 </button>
               </ItemHead>
               {l.noFolder
-                ? <p className="m-0 flex items-center gap-2 text-[13px] text-ui-text-secondary"><FolderX size={14} aria-hidden /> Marked: no folder on the Design server</p>
+                ? <p className="m-0 flex items-center gap-2 text-[13px] text-ui-text-secondary"><FolderX size={14} aria-hidden /> Marked: no folder on the {where}</p>
                 : l.folderPath && <FolderRow path={l.folderPath} tags={[]} />}
             </div>
           ))
       )}
 
-      {tab === 'archive' && (
+      {tab === 'archive' && archived && (
         archived.length === 0
           ? <EmptyState icon={<Archive />} title="The Archive is empty" description="Projects put aside with Archive are kept here." />
           : archived.map(x => (
@@ -156,12 +167,13 @@ export function FolderMatchingClient({ needs, orphans, linked, byNumber, archive
           ))
       )}
 
-      {tab === 'number' && (
+      {tab === 'number' && byNumber && (
         byNumber.length === 0
           ? <EmptyState icon={<Folder />} title="No project matched by number" />
           : byNumber.map(b => <ByNumberCard key={b.key} item={b} busy={busy === b.key} onPick={path => act(b.key, b.projectId!, { path }, `${b.projectNo} linked`)} />)
       )}
     </div>
+    </ApiBase.Provider>
   );
 }
 
@@ -209,18 +221,19 @@ interface Entry { name: string; path: string; tag: 'file' | 'folder'; size: numb
 
 /** What is inside a folder, read live from Dropbox; sub-folders open in place. */
 function FolderPreview({ root }: { root: string }) {
+  const base = useContext(ApiBase);
   const [path, setPath] = useState(root);
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     setEntries(null); setError(null);
-    fetch(`/api/design/folders/browse?path=${encodeURIComponent(path)}`)
+    fetch(`${base}/browse?path=${encodeURIComponent(path)}`)
       .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error ?? 'Could not read the folder'); return j.entries as Entry[]; })
       .then(e => { if (!cancelled) setEntries(e); })
       .catch(e => { if (!cancelled) setError(e instanceof Error ? e.message : 'Could not read the folder'); });
     return () => { cancelled = true; };
-  }, [path]);
+  }, [path, base]);
   return (
     <div className="border-t border-solid border-ui-divider px-3 py-2">
       {path !== root && (
@@ -248,6 +261,7 @@ function FolderPreview({ root }: { root: string }) {
 
 /** Search the Design server's folder names (both layouts) and pick one. */
 function FolderSearch({ initial, onPick, busy }: { initial: string; onPick: (path: string) => void; busy: boolean }) {
+  const base = useContext(ApiBase);
   const [q, setQ] = useState('');
   const [results, setResults] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -255,7 +269,7 @@ function FolderSearch({ initial, onPick, busy }: { initial: string; onPick: (pat
     if (text.trim().length < 2) return;
     setLoading(true);
     try {
-      const r = await fetch(`/api/design/folders/search?q=${encodeURIComponent(text.trim())}`);
+      const r = await fetch(`${base}/search?q=${encodeURIComponent(text.trim())}`);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error ?? 'Search failed');
       setResults(j.folders ?? []);

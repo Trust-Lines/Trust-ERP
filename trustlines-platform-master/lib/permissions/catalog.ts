@@ -22,6 +22,7 @@ export const PAGE_ROUTES: { key: string; route: string }[] = [
   { key: 'page.design_reviews',  route: '/design/reviews' },
   { key: 'page.design_videos',   route: '/design/videos' },
   { key: 'page.design_folders',  route: '/design/folders' },
+  { key: 'page.supply_folders',  route: '/projects/folders' },
   { key: 'page.approvals',       route: '/approvals' },
   { key: 'page.notifications',   route: '/workspace/notifications' },
   { key: 'page.clients',         route: '/clients' },
@@ -131,6 +132,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     category: 'page', title: 'Pages · Projects & Supply', icon: '📁',
     perms: [
       { key: 'page.projects',       label: 'Projects' },
+      { key: 'page.supply_folders', label: 'Projects · Folder matching', hint: 'Operations → Folder matching: link each project to its Supply folder in the team Dropbox (Files tab, document sync, signatures). GM only until set separately.' },
       { key: 'page.design',         label: 'Design · Projects', hint: 'Design → Projects: every project and pre-sale design by number, with its design stage and designers (and the Sales Design jobs at /design/jobs)' },
       { key: 'page.design_assets',  label: 'Design · Asset Library', hint: 'Templates, CAD blocks, standard details. Follows “Design workspace” until set separately.' },
       { key: 'page.design_brands',  label: 'Design · Brand Kits', hint: 'Customer logos, colours, fonts. Follows “Design workspace” until set separately.' },
@@ -379,6 +381,8 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   'edit.design': ['general_manager', 'ops_manager', 'design_lead'],
   // Design → Folder matching (migration 190): the GM links projects to Design-server folders.
   'page.design_folders': ['general_manager'],
+  // Operations → Folder matching (Supply): the GM links projects to their Supply folders.
+  'page.supply_folders': ['general_manager'],
   // Design page approval boxes (migration 191): the GM until the GM chooses who signs.
   ...(DESIGN_APPROVALS_ENABLED ? {
     'sign.design_plan_layout': ['general_manager'],

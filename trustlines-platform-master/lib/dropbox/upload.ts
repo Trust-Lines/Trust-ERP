@@ -1,5 +1,6 @@
 
-import { dropboxForPath, getDropboxClient } from './client';
+// Every call goes to the account that holds the path (team projects Dropbox or Archive) — dropboxForPath.
+import { dropboxForPath } from './client';
 import {
   getDropboxPath,
   buildDropboxProjectPath,
@@ -39,7 +40,7 @@ export async function uploadToDropbox(p: {
   };
   const path = getDropboxPath(p.projectRootPath, p.docType, p.fileName, opts);
 
-  const res = await getDropboxClient().filesUpload({
+  const res = await (await dropboxForPath(path)).filesUpload({
     path,
     contents:   p.fileBuffer,
     mode:       { '.tag': 'add' },
@@ -57,7 +58,7 @@ export async function uploadRevisionToDropbox(p: {
   fileBuffer: Buffer;
   existingRev?: string | null;
 }): Promise<{ dropboxPath: string; dropboxRev: string; serverModified: string }> {
-  const dbx = getDropboxClient();
+  const dbx = await dropboxForPath(p.existingPath);
 
   let rev = p.existingRev ?? null;
   if (!rev) {
@@ -88,7 +89,7 @@ export async function getDropboxTemporaryLink(path: string): Promise<string> {
 }
 
 export async function ensureFolderPath(path: string): Promise<void> {
-  const dbx      = getDropboxClient();
+  const dbx      = await dropboxForPath(path);
   const segments = path.split('/').filter(Boolean);
   let current    = '';
   for (const seg of segments) {
@@ -101,13 +102,15 @@ export async function ensureFolderPath(path: string): Promise<void> {
 }
 
 async function batchMkdir(paths: string[]): Promise<void> {
-  const res = await getDropboxClient().filesCreateFolderBatch({ paths, autorename: false });
+  if (!paths.length) return;
+  const dbx = await dropboxForPath(paths[0]);
+  const res = await dbx.filesCreateFolderBatch({ paths, autorename: false });
   if (res.result['.tag'] === 'async_job_id') {
     const jobId = (res.result as { async_job_id: string }).async_job_id;
     let done = false;
     while (!done) {
       await new Promise(r => setTimeout(r, 500));
-      const check = await getDropboxClient().filesCreateFolderBatchCheck({ async_job_id: jobId });
+      const check = await dbx.filesCreateFolderBatchCheck({ async_job_id: jobId });
       done = check.result['.tag'] !== 'in_progress';
     }
   }
@@ -147,7 +150,7 @@ export async function findExistingProjectByNumber(
   parentPath: string,
   projectNo: string,
 ): Promise<string | null> {
-  const dbx    = getDropboxClient();
+  const dbx    = await dropboxForPath(parentPath);
   const prefix = projectNo.trim().toLowerCase();
 
   let res: Awaited<ReturnType<typeof dbx.filesListFolder>>;
@@ -182,7 +185,7 @@ export async function createProjectFolders(
   const { parentPath, projectFolderPath } = buildDropboxProjectPath(params);
 
   try {
-    await getDropboxClient().filesGetMetadata({ path: projectFolderPath });
+    await (await dropboxForPath(projectFolderPath)).filesGetMetadata({ path: projectFolderPath });
     return { rootPath: projectFolderPath, subFolders: [], alreadyExists: true };
   } catch { }
 
@@ -223,7 +226,7 @@ export async function createDesignFolders(
 /** Create the design folder tree (DESIGN_PROJECT_STRUCTURE) at any root — also used for jobs with no Project yet. */
 export async function createDesignFoldersAt(designRoot: string): Promise<{ alreadyExists: boolean; created: boolean }> {
   try {
-    await getDropboxClient().filesGetMetadata({ path: designRoot });
+    await (await dropboxForPath(designRoot)).filesGetMetadata({ path: designRoot });
     return { alreadyExists: true, created: false };
   } catch { }
 
