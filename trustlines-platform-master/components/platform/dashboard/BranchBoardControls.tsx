@@ -96,7 +96,8 @@ export function ColumnsByToggle({ by, onBy }: { by: ColumnsBy; onBy: (v: Columns
 }
 
 /** Regroup the region columns into one column per PM (T-Lines or Trust Lines; Unassigned last), keeping the stages. */
-export function pmColumns(columns: BoardColumn[], pmOf: (i: BoardCardItem) => string | null, nameOf: (id: string) => string, subtitle: string): BoardColumn[] {
+/** `opts.always`: people who get a column even with no card; `opts.first`: whose column comes first. */
+export function pmColumns(columns: BoardColumn[], pmOf: (i: BoardCardItem) => string | null, nameOf: (id: string) => string, subtitle: string, opts?: { always?: string[]; first?: string | null }): BoardColumn[] {
   const order: BoardSection[] = [];
   for (const c of columns) for (const s of c.sections) if (!order.some(o => o.key === s.key)) order.push(s);
   const byPm = new Map<string, Map<string, BoardCardItem[]>>();
@@ -106,7 +107,9 @@ export function pmColumns(columns: BoardColumn[], pmOf: (i: BoardCardItem) => st
     sections.set(s.key, [...(sections.get(s.key) ?? []), item]);
     byPm.set(pm, sections);
   }
-  const ids = [...byPm.keys()].filter(id => id !== NOBODY).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  for (const id of opts?.always ?? []) if (!byPm.has(id)) byPm.set(id, new Map());
+  const ids = [...byPm.keys()].filter(id => id !== NOBODY)
+    .sort((a, b) => (a === opts?.first ? -1 : b === opts?.first ? 1 : nameOf(a).localeCompare(nameOf(b))));
   if (byPm.has(NOBODY)) ids.push(NOBODY);
   return ids.map((id, i) => ({
     regionCode: `pm:${id}`,

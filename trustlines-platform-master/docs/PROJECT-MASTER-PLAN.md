@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-28 — Dashboard (Trust Lines board): a Trust Lines PM sees one column per Trust Lines PM (themselves first, then the others, then Unassigned) with no Regions toggle; the T-Lines count tiles (Active Projects, Clients Opportunity…) are gone from the Trust Lines board and its own KPIs sit in one row of small tiles. Other Trust Lines staff keep the board by stage.
+
 2026-12-28 — Dashboard: people on the Trust Lines side (Team → company side; the general manager and ops manager excepted) no longer get T-Lines data — the card's T-Lines PM box, the popup's T Lines Tasks and the Potential & Opportunity tabs are left out on the server (lib/dashboard/tlinesBoundary), and the T Lines task API refuses them.
 
 2026-12-28 — Dashboard My Tasks: the general manager sees only signatures and notifications; the QC, items-on-hold, vendor, container and change-request queues are left to the people doing that work.

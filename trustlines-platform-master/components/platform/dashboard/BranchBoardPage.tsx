@@ -65,8 +65,6 @@ const TILE_ICON: Record<KpiItem['key'], LucideIcon> = {
   active: BriefcaseBusiness, design: DraftingCompass, production: Factory, finalizing: Hammer, approvals: ClipboardPenLine,
   to_sign: PenLine, to_order: PackageOpen, on_hold: Pause, shipped: Ship,
 };
-// Figma 767:14785: five tiles in one row (1560 wide, 16 px gaps).
-const TILE_ROW = 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5';
 
 // Same set /marketing/opportunities uses to gate its own quick-view edits — reused here so
 // the popup opened from the dashboard board follows the exact same edit rule, not a new one.
@@ -487,10 +485,16 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         ...(/t[\s-]?lines pm/i.test(i.pmLabel) ? { pmName: null } : {}),
       })) })) })),
     };
+    // A Trust Lines PM sees the board in columns by Trust Lines PM: themselves first, then the others.
+    const lockedPms = userRole === 'trustlines_pm'
+      ? { always: (allUsers ?? []).filter(u => u.role === 'trustlines_pm').map(u => u.id), first: user.id }
+      : undefined;
     return (
       <BranchBoard
         accounts
         hideTlines={hideTlines}
+        lockedPms={lockedPms}
+        countTiles={false}
         heading="Trust Lines Board"
         subheading="Every branch's projects in the Trust System, by production stage."
         columns={t.columns}
@@ -506,14 +510,15 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         top={isDashboard
           ? <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><DailyOverview fullName={profile?.full_name ?? ''} role={userRole} />{alertsStrip}</div>
           : <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><TopSummaryRow fullName={profile?.full_name ?? ''} role={userRole} kpis={t.kpis} /></div>}
+        // One row of small tiles in the board's KPI grid (the T-Lines count tiles are off here).
         kpis={isDashboard ? (
-          <div key="kpis" className={TILE_ROW}>
+          <>
             {t.kpis.map((k, i) => {
               const Icon = TILE_ICON[k.key];
               const tone = TILE_TONES[i % TILE_TONES.length];
-              return <StatTile key={k.key} label={k.label} value={k.value} icon={<Icon strokeWidth={1.5} />} sub="Trust System, every branch" badge={k.badge} href={k.href} {...tone} />;
+              return <StatTile key={k.key} compact label={k.label} value={k.value} icon={<Icon strokeWidth={1.5} />} sub="Trust System, every branch" badge={k.badge} href={k.href} {...tone} />;
             })}
-          </div>
+          </>
         ) : undefined}
       />
     );
