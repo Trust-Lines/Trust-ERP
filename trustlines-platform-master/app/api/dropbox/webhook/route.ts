@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
-import { getDropboxClient } from '@/lib/dropbox/client';
+import { getDropboxClient, getProjectsDropboxClient, projectsDropboxConfigured } from '@/lib/dropbox/client';
 import { createRawAdminClient } from '@/lib/supabase/admin';
 import { processDropboxChanges, validWebhookSignature } from '@/lib/dropbox/autoSync';
 
@@ -18,13 +18,21 @@ export function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const body = await req.text();
-  if (!validWebhookSignature(body, req.headers.get('x-dropbox-signature'), process.env.DROPBOX_APP_SECRET)) {
+  const sig = req.headers.get('x-dropbox-signature');
+  // The same URL serves both apps: the Archive account's and the team (projects) Dropbox's — the
+  // signature says which app called (each signs with its own secret).
+  const main = validWebhookSignature(body, sig, process.env.DROPBOX_APP_SECRET);
+  const team = !main && projectsDropboxConfigured() && validWebhookSignature(body, sig, process.env.DROPBOX_PROJECTS_APP_SECRET);
+  if (!main && !team) {
     return NextResponse.json({ error: 'Bad signature' }, { status: 403 });
   }
   after(async () => {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const r = await processDropboxChanges(createRawAdminClient() as any, getDropboxClient());
+      const admin = createRawAdminClient() as any;
+      const r = team
+        ? await processDropboxChanges(admin, await getProjectsDropboxClient(), { feed: 'projects' })
+        : await processDropboxChanges(admin, getDropboxClient());
       if (r.synced) console.log('[dropbox webhook]', r);
     } catch (e) {
       console.error('[dropbox webhook]', e instanceof Error ? e.message : e);
