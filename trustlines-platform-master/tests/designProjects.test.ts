@@ -41,6 +41,10 @@ describe('mergeDesignRows', () => {
     // No design yet: the deal is won.
     expect(rows.find(r => r.projectId === 'p3')).toMatchObject({ designId: null, stage: 'deal_closed' });
   });
+  it('does not repeat the address as the brand', () => {
+    const [r] = mergeDesignRows([{ ...project('p1', 'STW 1188'), brand: 'Tempe, 475 W Guadalupe Rd', address: 'Tempe, 475 W Guadalupe Rd' }], []);
+    expect(r.brand).toBeNull();
+  });
   it('adds pre-sale designs and drops ones whose project is gone', () => {
     const rows = mergeDesignRows([project('p1', 'STNW 529')], [
       design('d1', 'STNE 560'), design('d2', 'STSE 1', { project_id: 'archived' }),

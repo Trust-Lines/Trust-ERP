@@ -1,26 +1,20 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import {
-  ArrowDown, ArrowUp, Calendar, CircleCheck, CircleX, Hourglass, Inbox, Loader, MapPin, Palette, Plus, Search,
-  Send, UserRoundPen, X, type LucideIcon,
+  ArrowDown, ArrowUp, Calendar, MapPin, Palette, Plus, Search, UserRoundPen,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Field } from '@/components/ui/field';
 import { EmptyState } from '@/components/ui/empty-state';
 import { InlineNotice } from '@/components/ui/inline-notice';
 import { Select as FilterSelect } from '@/components/ui/select';
-import { Modal, ModalClose, ModalContent, modalSecondaryButtonClass } from '@/components/ui/modal';
 import {
-  DESIGN_PROJECT_TYPES, DESIGN_REGIONS, DESIGN_STAGES, DESIGN_STAGE_LABEL, DESIGN_STATUSES, DESIGN_TODOS,
+  DESIGN_STAGES, DESIGN_STAGE_LABEL,
   compareProjectNo, type DesignRow, type DesignStage,
 } from '@/lib/design/designProjects';
+import { DESIGN_STAGE_ICON, DESIGN_STAGE_TONE, REGION_COLOR, REGION_SHORT } from '@/components/platform/design/designTones';
+import { DesignCardView } from '@/components/platform/design/DesignCardView';
 
 interface Person { id: string; full_name: string }
 interface Props {
@@ -31,21 +25,6 @@ interface Props {
   today: string;
 }
 
-type Tone = { fg: string; bg: string };
-const STAGE_TONE: Record<DesignStage, Tone> = {
-  new_incoming: { fg: 'var(--process-a1-fg)', bg: 'var(--process-a1-bg)' },
-  ready_to_start: { fg: 'var(--process-a2-fg)', bg: 'var(--process-a2-bg)' },
-  working_on_it: { fg: 'var(--board-finalization-fg)', bg: 'var(--board-finalization-bg)' },
-  waiting_client: { fg: 'var(--board-technical-fg)', bg: 'var(--board-technical-bg)' },
-  deal_closed: { fg: 'var(--process-a0w-fg)', bg: 'var(--process-a0w-bg)' },
-  deal_missed: { fg: 'var(--process-a0l-fg)', bg: 'var(--process-a0l-bg)' },
-};
-const STAGE_ICON: Record<DesignStage, LucideIcon> = {
-  new_incoming: Inbox, ready_to_start: Hourglass, working_on_it: Loader,
-  waiting_client: Send, deal_closed: CircleCheck, deal_missed: CircleX,
-};
-const REGION_COLOR: Record<string, string> = { TLINES_NE: '#4A7599', TLINES_SE: '#607D39', TLINES_NW: '#2C64BE', CVW: '#624D46' };
-const REGION_SHORT: Record<string, string> = { TLINES_NE: 'NE', TLINES_SE: 'SE', TLINES_NW: 'NW', CVW: 'W' };
 const PAGE_SIZES = [25, 50, 100];
 
 // Same controls as Supply → Projects (ProjectsTableClient).
@@ -115,9 +94,9 @@ export function DesignProjectsTable({ rows, people, canEdit, notReady, today }: 
       {/* Stage cards — the ClickUp Design list's statuses; click one to show only those. */}
       <div className="mb-[18px] grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
         {DESIGN_STAGES.map(k => {
-          const tone = STAGE_TONE[k];
+          const tone = DESIGN_STAGE_TONE[k];
           const on = stage === k;
-          const Icon = STAGE_ICON[k];
+          const Icon = DESIGN_STAGE_ICON[k];
           return (
             <button
               key={k} type="button" aria-pressed={on} onClick={() => setStage(on ? '' : k)}
@@ -208,8 +187,8 @@ export function DesignProjectsTable({ rows, people, canEdit, notReady, today }: 
                   <tr><td colSpan={8} className="px-4 py-12 text-center text-[13px] text-ui-text-secondary">No designs match your filters.</td></tr>
                 )}
                 {pageRows.map(r => {
-                  const tone = STAGE_TONE[r.stage];
-                  const Icon = STAGE_ICON[r.stage];
+                  const tone = DESIGN_STAGE_TONE[r.stage];
+                  const Icon = DESIGN_STAGE_ICON[r.stage];
                   const muted = { color: `color-mix(in srgb, ${tone.fg} 65%, transparent)` };
                   const names = r.designerIds.map(id => nameOf.get(id)).filter(Boolean) as string[];
                   return (
@@ -301,159 +280,13 @@ export function DesignProjectsTable({ rows, people, canEdit, notReady, today }: 
       )}
 
       {open && (
-        <DesignDialog
+        <DesignCardView
           key={open === 'new' ? 'new' : open.key}
           row={open === 'new' ? null : open}
-          people={people} canEdit={canEdit}
+          people={people} canEdit={canEdit} today={today}
           onClose={() => setOpen(null)}
         />
       )}
     </>
-  );
-}
-
-// ─── Add / edit one design ───────────────────────────────────────────────────
-
-const opt = (list: string[]) => [{ value: '', label: '—' }, ...list.map(v => ({ value: v, label: v }))];
-
-function DesignDialog({ row, people, canEdit, onClose }: { row: DesignRow | null; people: Person[]; canEdit: boolean; onClose: () => void }) {
-  const router = useRouter();
-  const isNew = !row;
-  const [projectNo, setProjectNo] = useState('');
-  const [name, setName] = useState(row?.name ?? '');
-  const [brand, setBrand] = useState(row?.brand ?? '');
-  const [region, setRegion] = useState(row?.region ?? '');
-  const [projectType, setProjectType] = useState(row?.projectType ?? '');
-  const [storeType, setStoreType] = useState(row?.storeType ?? '');
-  const [stage, setStage] = useState<DesignStage>(row?.stage ?? 'new_incoming');
-  const [designerIds, setDesignerIds] = useState<string[]>(row?.designerIds ?? []);
-  const [todo, setTodo] = useState(row?.todo ?? '');
-  const [designStatus, setDesignStatus] = useState(row?.designStatus ?? '');
-  const [contact, setContact] = useState(row?.contact ?? '');
-  const [notes, setNotes] = useState(row?.notes ?? '');
-  const [saving, setSaving] = useState(false);
-  const nameOf = new Map(people.map(p => [p.id, p.full_name]));
-  const ro = !canEdit;
-
-  async function save() {
-    if (isNew && !projectNo.trim()) { toast.error('Project number is required'); return; }
-    setSaving(true);
-    try {
-      const fields = {
-        name, brand, region: region || null, project_type: projectType || null, store_type: storeType,
-        stage, designer_ids: designerIds, todo: todo || null, design_status: designStatus || null, contact, notes,
-      };
-      const res = row?.designId
-        ? await fetch(`/api/design/projects/${row.designId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields) })
-        : await fetch('/api/design/projects', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(row?.projectId ? { ...fields, project_id: row.projectId } : { ...fields, project_no: projectNo }),
-          });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) { toast.error(j.error ?? 'Could not save'); return; }
-      toast.success('Design saved');
-      onClose();
-      router.refresh();
-    } finally { setSaving(false); }
-  }
-
-  async function remove() {
-    if (!row?.designId) return;
-    if (!window.confirm(`Remove the design record of ${row.projectNo}?${row.projectId ? ' The project itself stays.' : ''}`)) return;
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/design/projects/${row.designId}`, { method: 'DELETE' });
-      if (!res.ok) { toast.error((await res.json().catch(() => ({}))).error ?? 'Could not remove'); return; }
-      toast.success('Design removed');
-      onClose();
-      router.refresh();
-    } finally { setSaving(false); }
-  }
-
-  return (
-    <Modal open onOpenChange={o => { if (!o) onClose(); }}>
-      <ModalContent
-        size="lg"
-        title={isNew ? 'New design' : `Design · ${row.projectNo}`}
-        description={isNew
-          ? 'A design that starts before the deal closes. Use the project number it was given; when a project with that number exists, the design joins it.'
-          : row.projectId ? 'This project is in the system.' : 'Pre-sale design — no project in the system yet.'}
-        footer={<>
-          {row?.projectId && (
-            <Link href={`/projects/${row.projectId}`} className="mr-auto text-[13px] font-medium text-ui-link hover:underline">Open project</Link>
-          )}
-          {canEdit && row?.designId && (
-            <Button variant="ghost" onClick={remove} disabled={saving} className={cn(!row.projectId && 'mr-auto')}>Remove</Button>
-          )}
-          <ModalClose render={<Button variant="secondary" className={modalSecondaryButtonClass} />}>{canEdit ? 'Cancel' : 'Close'}</ModalClose>
-          {canEdit && <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>}
-        </>}
-      >
-        <div className="grid grid-cols-2 gap-3">
-          {isNew && (
-            <Field label="Project number *" variant="form">
-              {id => <Input id={id} value={projectNo} onChange={e => setProjectNo(e.target.value)} placeholder="STNE 560" />}
-            </Field>
-          )}
-          <Field label="Stage" variant="form">
-            {id => <FilterSelect id={id} disabled={ro} value={stage} onValueChange={v => v && setStage(v as DesignStage)} options={DESIGN_STAGES.map(s => ({ value: s, label: DESIGN_STAGE_LABEL[s] }))} />}
-          </Field>
-          <Field label="Store / location" variant="form" className={isNew ? 'col-span-2' : ''}>
-            {id => <Input id={id} disabled={ro} value={name} onChange={e => setName(e.target.value)} placeholder="Lafayette, E Broussard Rd, LA" />}
-          </Field>
-          <Field label="Brand" variant="form">
-            {id => <Input id={id} disabled={ro} value={brand} onChange={e => setBrand(e.target.value)} />}
-          </Field>
-          <Field label="Region" variant="form">
-            {id => <FilterSelect id={id} disabled={ro || !!row?.projectId} value={region} onValueChange={v => setRegion(v ?? '')} options={[{ value: '', label: '—' }, ...DESIGN_REGIONS.map(r => ({ value: r, label: REGION_SHORT[r] ?? r }))]} />}
-          </Field>
-          <Field label="Project type" variant="form">
-            {id => <FilterSelect id={id} disabled={ro} value={projectType} onValueChange={v => setProjectType(v ?? '')} options={opt(DESIGN_PROJECT_TYPES)} />}
-          </Field>
-          <Field label="Store type" variant="form">
-            {id => <Input id={id} disabled={ro} value={storeType} onChange={e => setStoreType(e.target.value)} placeholder="c-store, truck stop…" />}
-          </Field>
-          <Field label="To do" variant="form">
-            {id => <FilterSelect id={id} disabled={ro} value={todo} onValueChange={v => setTodo(v ?? '')} options={opt(DESIGN_TODOS)} />}
-          </Field>
-          <Field label="Design status" variant="form">
-            {id => <FilterSelect id={id} disabled={ro} value={designStatus} onValueChange={v => setDesignStatus(v ?? '')} options={opt(DESIGN_STATUSES)} />}
-          </Field>
-          <Field label="Designers" variant="form" className="col-span-2">
-            {id => (
-              <div className="flex flex-col gap-2">
-                {designerIds.length > 0 && (
-                  <span className="flex flex-wrap gap-1.5">
-                    {designerIds.map(d => (
-                      <span key={d} className="inline-flex h-7 items-center gap-1 rounded-[4px] bg-ui-selected-bg px-2 text-[12px] font-medium text-ui-body">
-                        {nameOf.get(d) ?? 'Former user'}
-                        {!ro && (
-                          <button type="button" aria-label={`Remove ${nameOf.get(d) ?? 'designer'}`} onClick={() => setDesignerIds(ids => ids.filter(x => x !== d))} className="inline-flex cursor-pointer border-0 bg-transparent p-0 text-inherit">
-                            <X className="size-3.5" />
-                          </button>
-                        )}
-                      </span>
-                    ))}
-                  </span>
-                )}
-                {!ro && (
-                  <FilterSelect
-                    id={id} value={null} placeholder="Add a designer…"
-                    onValueChange={v => { if (v) setDesignerIds(ids => ids.includes(v) ? ids : [...ids, v]); }}
-                    options={people.filter(p => !designerIds.includes(p.id)).map(p => ({ value: p.id, label: p.full_name }))}
-                  />
-                )}
-              </div>
-            )}
-          </Field>
-          <Field label="Direct contact" variant="form" className="col-span-2">
-            {id => <Textarea id={id} disabled={ro} rows={2} value={contact} onChange={e => setContact(e.target.value)} />}
-          </Field>
-          <Field label="Notes" variant="form" className="col-span-2">
-            {id => <Textarea id={id} disabled={ro} rows={3} value={notes} onChange={e => setNotes(e.target.value)} />}
-          </Field>
-        </div>
-      </ModalContent>
-    </Modal>
   );
 }
