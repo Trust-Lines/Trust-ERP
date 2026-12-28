@@ -1,13 +1,16 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { requireUser } from '@/lib/supabase/server';
 import { getRolePermissions } from '@/lib/permissions/server';
 import { pageAllowed } from '@/lib/permissions/catalog';
 import { productionAccess } from '@/lib/production/access';
+import { maybeSyncTrustProduction } from '@/lib/trust/productionSync';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { bucketFromPath, typesForCategories } from '@/lib/production/board';
 import type { PProject, PItem } from '@/lib/production/boardModel';
 
 export const dynamic = 'force-dynamic';
+// Room for the Trust sync that runs after the answer (usually a few seconds).
+export const maxDuration = 60;
 
 interface DbItem {
   id: string; project_id: string; source?: string; type: string; vendor_id: string | null; pf_code: string | null;
@@ -41,6 +44,10 @@ export async function GET(req: Request) {
   const payments = pageAllowed(role, perms, 'page.payments');
   const acc = productionAccess(role, perms);
   if (!pageAllowed(role, perms, 'page.production') && !payments) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+
+  // Live Trust board: after answering, bring the Trust copy up to date (at most every 45 s across
+  // everyone; lib/trust/productionSync). The board's 30 s refresh then shows it.
+  after(() => maybeSyncTrustProduction(admin, 'board').catch(e => console.error('[trust-sync]', e)));
   const showMoney = acc.viewMoney || payments;
   const withPay = payments && new URL(req.url).searchParams.get('payments') === '1';
   const pay = withPay ? PAY_COLS : '';

@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-28 — Production Board is a live copy of the Trust System board (projects, rows, accounting columns, Missing & Extra, Direct Orders, MULTIPLIER): lib/trust/productionSync runs after every board load (at most every 45 s, lock row 'trust_production' in dropbox_sync_state) and every 5 min via /api/cron/trust-sync. Trust is master; only rows changed in Trust are written; copied rows gone from Trust are archived; rows made in T-ERP are untouched. One full run done (backup T-ERP-yedek/production-trust-2026-12-28.json): 15 rows added, 583 refreshed, 5 archived, 40 multipliers.
+
 2026-12-28 — Project page: approval stage 'Client PM' reads 'TLines PM' (the PDF stamp box keeps its name); the document preview and PF tab are full height (scroll the page to see a whole PDF page); workflow steps that take a document count as done once that document is in the project's Dropbox (display only — a recorded done/approved/rejected wins).
 
 2026-12-28 — Project documents are live (GM: no refresh button): the project page waits on Dropbox's change long-poll for the project folder and syncs the moment a file lands (plus every minute and on focus); the realtime channel repaints. The Dropbox webhook also accepts the team (projects) app. PF tab lists PFs already in Dropbox under their vendor code even before the Item List has vendors.
