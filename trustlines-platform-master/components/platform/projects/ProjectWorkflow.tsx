@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import {
   CheckCircle2, Circle, Clock, XCircle, ExternalLink,
   ThumbsUp, Loader2, ChevronDown, ChevronRight, RefreshCw, Check, X,
@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 import {
   PHASE1_STEPS, PHASE2_STEPS, CATEGORY_STEPS, DELIVERY_STEPS,
   CAT_GROUP_LABELS, getActiveCategoryGroups,
-  findStep, findAllDocsForStep,
+  findStep, findAllDocsForStep, withFileSteps,
   type StepDef, type StepRecord, type StepPhase, type CategoryGroup,
 } from '@/lib/workflow/steps';
 import { cn } from '@/lib/utils';
@@ -637,7 +637,9 @@ export function ProjectWorkflow({
   projectId, dropboxRootPath, categories, userRole, userId,
   initialSteps, documents, onRequestUpload, onStepsChanged,
 }: WorkflowProps) {
-  const [steps, setSteps] = useState<StepRecord[]>(initialSteps);
+  const [recorded, setSteps] = useState<StepRecord[]>(initialSteps);
+  // Steps with a document already in Dropbox count as done (lib/workflow/steps withFileSteps).
+  const steps = useMemo(() => withFileSteps(recorded, documents, projectId, categories), [recorded, documents, projectId, categories]);
   const [saving, setSaving] = useState<string | null>(null);
 
   useEffect(() => { setSteps(initialSteps); }, [initialSteps]);

@@ -14,21 +14,21 @@ const PRODUCTION_BUNDLE = ['item_plan', 'item_list', 'price_list', 'book', 'prop
 
 export function approvalStagesFor(docType: string, catGroup: string | null): StageDef[] {
   if (docType === 'plan_layout') {
-    return [{ label: 'Client PM', hint: 'T-Lines client PM approval', assignee: 'client_pm', box: 'Client PM' }];
+    return [{ label: 'TLines PM', hint: 'TLines PM approval', assignee: 'client_pm', box: 'Client PM' }];
   }
   if (docType === 'proposal' && !catGroup) {
-    return [{ label: 'Client PM', hint: 'T-Lines client PM approval', assignee: 'client_pm', box: 'Client PM' }];
+    return [{ label: 'TLines PM', hint: 'TLines PM approval', assignee: 'client_pm', box: 'Client PM' }];
   }
   if (docType === 'construction_drawings' || docType === 'shop_drawing') {
     return [
       { label: 'Trust PM',  hint: 'Trust Lines PM review',     assignee: 'trust_pm',  box: 'Trust PM' },
-      { label: 'Client PM', hint: 'T-Lines client PM approval', assignee: 'client_pm', box: 'Client PM' },
+      { label: 'TLines PM', hint: 'TLines PM approval', assignee: 'client_pm', box: 'Client PM' },
     ];
   }
 
   if (docType === 'po_bo') {
     return [
-      { label: 'Client PM',       hint: 'NE T-Lines PM approval',          assignee: 'client_pm',       box: 'NE Tlines Project Manager' },
+      { label: 'TLines PM',       hint: 'NE T-Lines PM approval',          assignee: 'client_pm',       box: 'NE Tlines Project Manager' },
       { label: 'General Manager', hint: 'T-Lines General Manager approval', assignee: 'general_manager', box: 'Tlines General Manager' },
       { label: 'Accountant',      hint: 'Accountant (optional)',           assignee: 'accountant',      box: 'Accountant', optional: true },
       { label: 'Project Management Supervisor', hint: 'Optional · sign any time', assignee: 'pm_supervisor', box: 'Project Management Supervisor', optional: true, anytime: true },
@@ -39,11 +39,11 @@ export function approvalStagesFor(docType: string, catGroup: string | null): Sta
     return [
       { label: 'Production Manager', hint: 'Production Manager approval', assignee: 'production_pm', box: 'Production Manager' },
       { label: 'Trust PM',           hint: 'Trust Lines PM review',       assignee: 'trust_pm',     box: 'Trust PM' },
-      { label: 'Client PM',          hint: 'T-Lines client PM approval',  assignee: 'client_pm',    box: 'Client PM' },
+      { label: 'TLines PM',          hint: 'TLines PM approval',  assignee: 'client_pm',    box: 'Client PM' },
     ];
   }
 
-  return [{ label: 'Client PM', hint: 'T-Lines client PM approval', assignee: 'client_pm', box: 'Client PM' }];
+  return [{ label: 'TLines PM', hint: 'TLines PM approval', assignee: 'client_pm', box: 'Client PM' }];
 }
 
 export function mandatoryStageCount(docType: string, catGroup: string | null): number {

@@ -237,7 +237,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: 'sign.production_millwork', label: 'Production Manager — Millwork / Shelving', hint: 'Sign the Production Manager box on Millwork & Shelving docs/PFs' },
       { key: 'sign.production_ceiling',  label: 'Production Manager — Ceiling / Image / Decoration', hint: 'Sign the Production Manager box on the other categories' },
       { key: 'sign.trust_pm',            label: 'Trust-Lines PM', hint: 'Trust PM on construction & production bundle; Project Manager box on PF' },
-      { key: 'sign.client_pm',           label: 'Client PM (T-Lines PM)', hint: 'Plan Layout, Design Proposal, production bundle & PO Client PM' },
+      { key: 'sign.client_pm',           label: 'TLines PM', hint: 'Plan Layout, Design Proposal, production bundle & PO Client PM' },
       { key: 'sign.general_manager',     label: 'General Manager', hint: 'General Manager box on PO and PF' },
       { key: 'sign.accountant',          label: 'Accountant (optional)', hint: 'Accountant box on PO and PF — optional, any time' },
       // Design page approval boxes — shelved until signing on the PDF (lib/design/approvals.ts).

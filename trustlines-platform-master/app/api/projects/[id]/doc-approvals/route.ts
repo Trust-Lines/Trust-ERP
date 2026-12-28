@@ -453,7 +453,7 @@ export async function POST(request: NextRequest, { params }: Params) {
               (notifyProfile as { email: string }).email,
               `[Trust-Lines] Fully Approved: ${docLabel} ${verLabel} — ${project?.name}`,
               approvalCompletedHtml({
-                approverName: (actorProfile as { full_name?: string } | null)?.full_name ?? 'Client PM',
+                approverName: (actorProfile as { full_name?: string } | null)?.full_name ?? 'TLines PM',
                 projectName:  project?.name ?? projectId,
                 projectCode:  project?.code ?? '',
                 docLabel, versionLabel: verLabel, actionUrl, allApproved: true,
@@ -544,7 +544,7 @@ export async function POST(request: NextRequest, { params }: Params) {
             (notifyProfile as { email: string }).email,
             `[Trust-Lines] Rejected: ${docLabel} ${verLabel} — ${project?.name}`,
             approvalRejectedHtml({
-              rejectorName:  (actorProfile as { full_name?: string } | null)?.full_name ?? 'Client PM',
+              rejectorName:  (actorProfile as { full_name?: string } | null)?.full_name ?? 'TLines PM',
               recipientName: (notifyProfile as { full_name?: string } | null)?.full_name ?? 'Trust PM',
               projectName:   project?.name  ?? projectId,
               projectCode:   project?.code  ?? '',
