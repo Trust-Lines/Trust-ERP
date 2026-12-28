@@ -145,7 +145,7 @@ export function DealDesign({ opportunityId, leadId, onStarted }: {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Link href={`/design?job=${job.id}`} className={buttonVariants({ size: 'sm' })}><Palette /> Open in Design</Link>
+        <Link href={`/design/jobs?job=${job.id}`} className={buttonVariants({ size: 'sm' })}><Palette /> Open in Design</Link>
         <Button variant="outline" size="sm" onClick={() => void folderLink()} disabled={busy}><FolderOpen /> Design folder <ExternalLink className="size-3" /></Button>
         {job.sharedUrl && <Button variant="ghost" size="sm" onClick={() => void copyLink()}><Link2 /> Copy link</Button>}
       </div>

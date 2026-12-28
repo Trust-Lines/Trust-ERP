@@ -42,7 +42,7 @@ export function OperationsCards({ access, projects, inProduction, installs, inst
         </ListCard>
       )}
       {access.projects && (
-        <ListCard title="New Design Folders" icon={<FolderClosed strokeWidth={1.5} />} color="var(--ui-btn-solid)" href="/design"
+        <ListCard title="New Design Folders" icon={<FolderClosed strokeWidth={1.5} />} color="var(--ui-btn-solid)" href="/design/jobs"
           state={designDocs === null ? 'error' : designDocs.length ? 'ready' : 'empty'} emptyText="No new design files.">
           {(designDocs ?? []).map(d => (
             <Row key={d.id} color="var(--ui-btn-solid)" href={`/projects/${d.project_id}`} label={`Open ${d.file_name}`} action="none"

@@ -294,7 +294,7 @@ async function buildMyDesignJobs(admin: any, userId: string): Promise<MyDaySecti
   const rows = data ?? [];
   return {
     key: 'my_design_jobs', title: 'My design jobs',
-    items: rows.map(j => ({ label: j.title, sublabel: j.status.replace(/_/g, ' '), href: '/design', tone: j.status === 'revision_requested' ? 'warn' : 'default' })),
+    items: rows.map(j => ({ label: j.title, sublabel: j.status.replace(/_/g, ' '), href: '/design/jobs', tone: j.status === 'revision_requested' ? 'warn' : 'default' })),
   };
 }
 

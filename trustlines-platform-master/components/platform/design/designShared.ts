@@ -1,5 +1,5 @@
 import type { SalesDesignJob } from '@/types/database';
-import type { LeadBrief, ProjectMeta } from '@/app/(platform)/design/page';
+import type { LeadBrief, ProjectMeta } from '@/lib/design/jobTypes';
 
 // Shared by the Design workspace page and its job panel.
 

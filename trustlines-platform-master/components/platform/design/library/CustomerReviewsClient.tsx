@@ -114,7 +114,7 @@ export function CustomerReviewsClient() {
                   {waitingDays != null ? `${waitingDays} day${waitingDays === 1 ? '' : 's'} waiting` : r.completed_at ? `Answered ${formatDate(r.completed_at)}` : ''}
                 </span>
                 <div className="flex gap-2">
-                  {r.job_id && <Link href={`/design?job=${r.job_id}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>Open job</Link>}
+                  {r.job_id && <Link href={`/design/jobs?job=${r.job_id}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>Open job</Link>}
                   {isManager && r.status === 'active' && !r.decision && <Button variant="ghost" size="sm" onClick={() => setRevoking(r)}>Revoke</Button>}
                 </div>
               </div>

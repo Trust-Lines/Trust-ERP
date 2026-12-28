@@ -129,7 +129,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     category: 'page', title: 'Pages · Projects & Supply', icon: '📁',
     perms: [
       { key: 'page.projects',       label: 'Projects' },
-      { key: 'page.design',         label: 'Design workspace', hint: 'Sales Design jobs assigned to the designer' },
+      { key: 'page.design',         label: 'Design · Projects', hint: 'Design → Projects: every project and pre-sale design by number, with its design stage and designers (and the Sales Design jobs at /design/jobs)' },
       { key: 'page.design_assets',  label: 'Design · Asset Library', hint: 'Templates, CAD blocks, standard details. Follows “Design workspace” until set separately.' },
       { key: 'page.design_brands',  label: 'Design · Brand Kits', hint: 'Customer logos, colours, fonts. Follows “Design workspace” until set separately.' },
       { key: 'page.design_materials', label: 'Design · Materials & Finishes', hint: 'Material catalogue with suppliers and prices. Follows “Design workspace” until set separately.' },
@@ -182,6 +182,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: 'edit.projects',  label: 'Create / edit / delete projects', hint: 'Off → can open projects but not change them' },
       { key: 'edit.project_open', label: 'Open new projects (short form)', hint: 'Projects → New project: region, service line, customer, address, types with their amounts, delivery date, T-Lines PM and Trust Lines PM — the number and Dropbox folders are made for it. It is not sent to the Trust System until someone presses Send to Trust. GM, ops, T-Lines PMs and the sales & marketing manager until set separately.' },
       { key: 'edit.project_required', label: 'Choose required project fields', hint: 'Settings → Project form: which fields the short New project form and Send to Trust insist on (nothing until chosen; region and service line always). GM only until set separately.' },
+      { key: 'edit.design', label: 'Edit design projects', hint: 'Design → Projects: add pre-sale designs, change a design\'s stage, designers and notes. GM, ops and the design lead until set separately.' },
       { key: 'edit.project_to_trust', label: 'Send projects to the Trust System', hint: 'Project page → Send to Trust: opens the project in the Trust System for the Trust Lines team, once everything it needs is filled in. Only projects the person can open. GM, ops, T-Lines PMs and the sales & marketing manager until set separately.' },
       { key: 'edit.clients',   label: 'Manage clients & services' },
       { key: 'edit.customers', label: 'Manage customers & contacts' },
@@ -364,6 +365,8 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   'edit.project_open': ['general_manager', 'ops_manager', 'tlines_pm', 'sales_marketing_manager'],
   'edit.project_to_trust': ['general_manager', 'ops_manager', 'tlines_pm', 'sales_marketing_manager'],
   'edit.project_required': ['general_manager'],
+  // Design → Projects (migration 189): the managers and the design lead first.
+  'edit.design': ['general_manager', 'ops_manager', 'design_lead'],
   // Tasks page (migration 188): the managers and the PMs first; every task: the managers.
   'page.tasks': ['general_manager', 'ops_manager', 'tlines_pm', 'trustlines_pm', 'project_manager', 'pm_millwork', 'pm_ceiling', 'pm_image', 'sales_marketing_manager'],
   'view.all_tasks': ['general_manager', 'ops_manager'],

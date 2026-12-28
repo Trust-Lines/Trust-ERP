@@ -313,7 +313,7 @@ export function SalesOpportunitiesClient({ initialOpportunities, loadError, assi
                             <button type="button" className={ACTION_NEUTRAL} disabled={busy} onClick={() => doStartDesign(o.id)}>Start Design</button>
                           )}
                           {(o.stage === 'discovery' || o.stage === 'sales_design' || o.stage === 'proposal') && (
-                            <Link href="/design" className={ACTION_NEUTRAL}>Open Design Job</Link>
+                            <Link href="/design/jobs" className={ACTION_NEUTRAL}>Open Design Job</Link>
                           )}
                           {o.stage === 'proposal' && (
                             <button type="button" className={ACTION_NEUTRAL} disabled={busy} onClick={() => doNegotiate(o.id)}>Move to Negotiation</button>

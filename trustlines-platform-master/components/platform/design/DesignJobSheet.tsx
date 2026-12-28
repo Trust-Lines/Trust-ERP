@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import type { SalesDesignJob, SalesDesignVersion } from '@/types/database';
-import type { LeadBrief, IntakeFile, DesignFile, ProjectMeta } from '@/app/(platform)/design/page';
+import type { LeadBrief, IntakeFile, DesignFile, ProjectMeta } from '@/lib/design/jobTypes';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DesignFiles } from './DesignFiles';
 import { JobMaterials } from './JobMaterials';

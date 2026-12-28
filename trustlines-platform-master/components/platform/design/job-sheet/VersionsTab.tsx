@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { CheckCheck, Download, FileText, FolderPlus, RefreshCw, RotateCcw, Send, Upload } from 'lucide-react';
 import type { SalesDesignVersion } from '@/types/database';
-import type { DesignFile } from '@/app/(platform)/design/page';
+import type { DesignFile } from '@/lib/design/jobTypes';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { StatusBadge } from '@/components/ui/status-badge';
