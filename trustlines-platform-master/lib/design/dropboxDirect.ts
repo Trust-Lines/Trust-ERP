@@ -1,6 +1,6 @@
 // Server-side Dropbox helpers for the Design library: one-shot upload links into a fixed folder,
 // and checking that an uploaded path really is a file inside that folder before it's indexed.
-import { dropboxForPath, getDropboxClient } from '@/lib/dropbox/client';
+import { dropboxForPath } from '@/lib/dropbox/client';
 import { relativeTo, safeSegment } from '@/lib/sales/designPaths';
 import { signUploadTicket } from './uploadTicket';
 
@@ -18,7 +18,7 @@ export async function uploadTargetIn(folder: string, fileName: string): Promise<
   const name = safeSegment(fileName, '');
   if (!name) return null;
   const path = await freePath(folder, name);
-  const res = await getDropboxClient().filesGetTemporaryUploadLink({
+  const res = await (await dropboxForPath(path)).filesGetTemporaryUploadLink({
     commit_info: { path, mode: { '.tag': 'add' }, autorename: true },
     duration: 3600,
   });
@@ -43,7 +43,7 @@ export async function fileIn(folder: string, path: string): Promise<{ path: stri
   const p = String(path ?? '').trim();
   if (!p || p.includes('..') || relativeTo(folder, p) == null) return null;
   try {
-    const meta = await getDropboxClient().filesGetMetadata({ path: p });
+    const meta = await (await dropboxForPath(p)).filesGetMetadata({ path: p });
     if (meta.result['.tag'] !== 'file') return null;
     const f = meta.result as { path_display?: string; name: string; size: number };
     return { path: f.path_display ?? p, name: f.name, size: f.size };

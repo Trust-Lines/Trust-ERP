@@ -183,6 +183,7 @@ const DESIGN_NAV: NavItem[] = [
 // still sees Projects and Approvals, now under Operations.
 const OPERATIONS_NAV: (NavItem & { internal?: boolean })[] = [
   { label: 'Projects',    href: '/projects',    icon: FolderKanban,   perm: 'page.projects' },
+  { label: 'Folder matching', href: '/projects/folders', icon: FolderSync, perm: 'page.supply_folders', internal: true },
   // Customers = the real end customer, after a project is won (addresses, meetings, handover).
   CUSTOMERS_ITEM,
   { label: 'Approvals',   href: '/approvals',   icon: CheckSquare,    perm: 'page.approvals' },

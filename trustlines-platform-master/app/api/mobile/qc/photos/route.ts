@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireRole } from '@/lib/permissions/requireApi';
-import { getDropboxClient } from '@/lib/dropbox/client';
+import { dropboxForPath } from '@/lib/dropbox/client';
 import { QC_WRITE_ROLES } from '@/lib/qc/load';
 
 // QC photo (008 / 022 / 036): one JPEG for an OPEN inspection into the project's Dropbox folder.
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const path = `${project.dropbox_root_path}/QC Photos/${item?.type ?? 'item'}/${stamp}-${inspectionId.slice(0, 8)}-${user.id.slice(0, 4)}.jpg`;
   try {
-    const res = await getDropboxClient().filesUpload({ path, contents: buf, mode: { '.tag': 'add' }, autorename: true });
+    const res = await (await dropboxForPath(path)).filesUpload({ path, contents: buf, mode: { '.tag': 'add' }, autorename: true });
     return NextResponse.json({ path: res.result.path_display ?? path });
   } catch (e) {
     console.error('[qc/photos] upload failed', e);

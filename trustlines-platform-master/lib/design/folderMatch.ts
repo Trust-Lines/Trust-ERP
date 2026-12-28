@@ -1,7 +1,7 @@
 // Design → Folder matching: candidate Design-server folders for a project the number alone did not
 // find. Pure — the page passes in the scanned folder paths (dropbox_folder_index).
 
-export interface FolderCandidate { path: string; reason: 'number' | 'address'; oldLayout: boolean }
+export interface FolderCandidate { path: string; reason: 'number' | 'address'; oldLayout: boolean; /** Tag shown instead of the reason (Supply: the match score). */ label?: string }
 
 const INNER = /\/\d-(plan layout|estimate|design proposal|dimension plan|matterport|images & videos|branding requirements|equipment)(\/|$)/i;
 const STOP = new Set(['road', 'street', 'drive', 'avenue', 'highway', 'store', 'projects', 'project', 'under', 'working', 'individiuals',

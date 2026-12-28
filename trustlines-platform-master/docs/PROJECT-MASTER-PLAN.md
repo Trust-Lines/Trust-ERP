@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-28 — Operations → Folder matching (/projects/folders, page.supply_folders, GM by default): the Design folder-matching screen for Supply folders in the team Dropbox — projects without a folder with scored candidates, preview, search, Link / No folder / Unlink (projects.dropbox_root_path + dropbox_project_links + audit). Project Dropbox writes (signed PDFs, version folders, QC photos, design upload links) now go to the account holding the path (dropboxForPath) instead of always the Archive account.
+
 2026-12-28 — Design → Folder matching → Archive: an Archive button on each project without a folder moves it to the new Archive tab (Restore brings it back); archived projects leave the other matching tabs. Migration 192 adds design_projects.archived_at / archived_by. Dropbox untouched — a TO Archive folder comes later.
 
 2026-12-28 — Design files are view only (GM): the design page never hands out a Dropbox link (the 'open' action is refused, images and video stream through /view, no-store); the viewer has no Download / New tab / Office preview, PDFs are drawn on canvases (no PDF toolbar), right-click, drag, Ctrl+S / Ctrl+P are off, video has no download menu. Design approval boxes (PR #529) shelved behind DESIGN_APPROVALS_ENABLED=false until signing on the PDF; their Roles switches are hidden.
