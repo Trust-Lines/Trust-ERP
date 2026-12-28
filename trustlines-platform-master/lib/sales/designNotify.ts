@@ -16,7 +16,7 @@ export async function notifyDesignerOfDealNote(admin: any, p: {
       .filter(j => j.assigned_designer_id && j.assigned_designer_id !== p.actorId)
       .map(j => ({
         user_id: j.assigned_designer_id, project_id: null, type: 'design',
-        title: `New note on ${j.title}`, body: p.body.slice(0, 140), link: `/design?job=${j.id}`,
+        title: `New note on ${j.title}`, body: p.body.slice(0, 140), link: `/design/jobs?job=${j.id}`,
       }));
     if (rows.length) await admin.from('notifications').insert(rows);
   } catch (e) {

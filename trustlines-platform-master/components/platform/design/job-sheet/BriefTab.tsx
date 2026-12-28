@@ -2,7 +2,7 @@
 
 import { Box, ExternalLink, Link2 } from 'lucide-react';
 import type { SalesDesignJob } from '@/types/database';
-import type { IntakeFile, LeadBrief } from '@/app/(platform)/design/page';
+import type { IntakeFile, LeadBrief } from '@/lib/design/jobTypes';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { PersonFace } from '@/components/ui/avatar-directory';
 import { cn } from '@/lib/utils';

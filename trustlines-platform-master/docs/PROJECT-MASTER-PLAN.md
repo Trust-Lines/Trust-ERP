@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-28 — Design → Projects (/design): the Supply project list for design. Every project in the system plus pre-sale designs (a number, no project yet), one design record per number (migration 189 design_projects), ClickUp Design list stages (New incoming → Ready to start → Working on it → Sent · waiting client → Deal closed / Deal missed) as filter cards, sorted by project number; add / edit in a dialog (stage, designers, type, to do, status, contact, notes). Roles → "Edit design projects" (edit.design; GM, ops, design lead by default). The Sales Design jobs workspace moved to /design/jobs; old /design?job= links redirect.
+
 2026-12-28 — Trust Lines board: each stage bar shows the stage's name (not the stage's total, which was wrong in the Trust Lines PM columns), and the cards' To Trust and Step since tiles are filled (day opened in the Trust System; start of the card's latest spell in the stage, else the day the stage was set).
 
 2026-12-28 — Dashboard (Trust Lines board): a Trust Lines PM sees one column per Trust Lines PM (themselves first, then the others, then Unassigned) with no Regions toggle; the T-Lines count tiles (Active Projects, Clients Opportunity…) are gone from the Trust Lines board and its own KPIs sit in one row of small tiles. Other Trust Lines staff keep the board by stage.

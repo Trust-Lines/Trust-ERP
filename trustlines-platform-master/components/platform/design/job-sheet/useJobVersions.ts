@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { errorText, fetchJson } from '@/lib/client/fetchJson';
 import { openLinkInNewTab } from '@/lib/client/openLink';
 import type { SalesDesignJob, SalesDesignVersion } from '@/types/database';
-import type { DesignFile } from '@/app/(platform)/design/page';
+import type { DesignFile } from '@/lib/design/jobTypes';
 import { DESIGN_VERSION_BASE } from '@/lib/sales/designPaths';
 import { uploadToDesignFolder } from '../DesignFiles';
 import type { FileSource } from './sheetShared';
