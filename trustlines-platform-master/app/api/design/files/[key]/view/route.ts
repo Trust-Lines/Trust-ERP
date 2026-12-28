@@ -7,8 +7,8 @@ import { requireDesignAccess } from '@/lib/design/projectsApi';
 import { designFolderForKey } from '@/lib/design/loadDesignRows';
 
 // The design files viewer: streams one file of the design's server folder inline (PDF, image,
-// video, audio, text), like the Supply project's /files/view. Images, video and audio go straight
-// to Dropbox's CDN.
+// video, audio, text). View only: every byte goes through here (never a Dropbox link the browser
+// could save), inline, not cached. PDFs are drawn on canvases by the viewer (no PDF toolbar).
 export const maxDuration = 300;
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ key: string }> }) {
@@ -26,16 +26,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
 
   try {
     const link = await withDropboxRetry(() => cachedTemporaryLink(abs));
-    if (/^(image|video|audio)\//.test(mime) && mime !== 'image/svg+xml') {
-      return NextResponse.redirect(link, { status: 302, headers: { 'Cache-Control': 'private, max-age=600' } });
-    }
     const range = req.headers.get('range');
     const upstream = await fetch(link, range ? { headers: { Range: range } } : undefined);
     if (!upstream.ok && upstream.status !== 206) return NextResponse.json({ error: `Dropbox: HTTP ${upstream.status}` }, { status: 502 });
     const headers = new Headers({
       'Content-Type': mime,
       'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}`,
-      'Cache-Control': 'private, max-age=300',
+      'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
       'Accept-Ranges': 'bytes',
     });

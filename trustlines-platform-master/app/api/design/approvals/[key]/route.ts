@@ -4,7 +4,7 @@ import { dropboxForPath } from '@/lib/dropbox/client';
 import { dropboxErrorInfo, withDropboxRetry } from '@/lib/dropbox/errors';
 import { requireDesignAccess } from '@/lib/design/projectsApi';
 import { designFolderForKey } from '@/lib/design/loadDesignRows';
-import { approvalForItem, proposalVersions, type DesignApproval } from '@/lib/design/approvals';
+import { approvalForItem, DESIGN_APPROVALS_ENABLED, proposalVersions, type DesignApproval } from '@/lib/design/approvals';
 import { pageAllowed } from '@/lib/permissions/catalog';
 import { getRolePermissions } from '@/lib/permissions/server';
 
@@ -55,6 +55,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 export async function POST(req: NextRequest, { params }: Params) {
   const { user, admin, deny } = await requireDesignAccess(false);
   if (deny) return deny;
+  if (!DESIGN_APPROVALS_ENABLED) return NextResponse.json({ error: 'Design approvals are not in use yet' }, { status: 403 });
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const def = approvalForItem(body.item);
   if (!def) return NextResponse.json({ error: 'Unknown approval' }, { status: 400 });

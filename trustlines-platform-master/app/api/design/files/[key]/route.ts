@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logAudit } from '@/lib/audit/log';
-import { cachedTemporaryLink, dropboxForPath } from '@/lib/dropbox/client';
+import { dropboxForPath } from '@/lib/dropbox/client';
 import { freePath } from '@/lib/design/dropboxDirect';
 import { relativeTo, resolveInside, safeSegment } from '@/lib/sales/designPaths';
 import { dropboxErrorInfo, dropboxErrorMessage, withDropboxRetry } from '@/lib/dropbox/errors';
@@ -54,7 +54,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   }
 }
 
-// { action: 'open', path }                   temporary link to view / download a file (Design page)
+// Design files are view-only (GM, 2026-12-28): no temporary Dropbox link is ever handed out — files
+// are seen only through ./view. The old 'open' action is refused.
 // { action: 'upload-link', path, fileName }  one-shot Dropbox upload link into `path` (Edit design projects)
 // { action: 'uploaded', path }               the browser finished an upload — audit
 // { action: 'mkdir', path, name }            new sub-folder (Edit design projects)
@@ -71,11 +72,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   });
   try {
     const dbx = await dropboxForPath(root);
-    if (action === 'open') {
-      const abs = resolveInside(root, String(body.path ?? ''));
-      if (!abs || abs === root) return NextResponse.json({ error: 'Invalid file' }, { status: 400 });
-      return NextResponse.json({ link: await withDropboxRetry(() => cachedTemporaryLink(abs)) });
-    }
+    if (action === 'open') return NextResponse.json({ error: 'Design files are view only' }, { status: 403 });
     if (action === 'upload-link') {
       const dir = resolveInside(root, String(body.path ?? ''));
       const name = safeSegment(String(body.fileName ?? ''), '');
