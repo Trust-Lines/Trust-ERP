@@ -162,6 +162,7 @@ const CUSTOMERS_ITEM: NavItem ={ label: 'Customers', href: '/customers', icon: C
 // Design: the jobs workspace plus the shared library around it.
 const DESIGN_NAV: NavItem[] = [
   { label: 'Projects',          href: '/design',           icon: Palette,            perm: 'page.design' },
+  { label: 'Folder matching',   href: '/design/folders',   icon: FolderSync,         perm: 'page.design_folders' },
   { label: 'Asset Library',     href: '/design/assets',    icon: Library,            perm: 'page.design_assets' },
   { label: 'Brand Kits',        href: '/design/brands',    icon: SwatchBook,         perm: 'page.design_brands' },
   { label: 'Materials',         href: '/design/materials', icon: Layers,             perm: 'page.design_materials' },

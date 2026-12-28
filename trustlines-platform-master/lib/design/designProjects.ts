@@ -65,6 +65,9 @@ export interface DesignRecord {
   contact: string | null;
   notes: string | null;
   created_at: string | null;
+  /** Folder matching (migration 190): the Design-server folder picked by hand, or none. */
+  dropbox_folder_path?: string | null;
+  no_folder?: boolean;
 }
 
 export interface SystemProject {
@@ -115,6 +118,10 @@ export interface DesignRow {
   folderState: FolderState | null;
   serviceLine: string | null;
   client: string | null;
+  /** The folder was picked by hand in Folder matching (not found by number). */
+  folderLinked: boolean;
+  /** Folder matching: marked as having no folder on the Design server. */
+  noFolder: boolean;
 }
 
 function hashKey(s: string): string {
@@ -136,7 +143,11 @@ function stageFromFolder(f: DesignFolder | null, hasProject: boolean): DesignSta
  * (STNE 309 = "309-N Broad St" in T Lines NE · Store Maker); every stage of a project number
  * (417, 417-STG2) shares its folder.
  */
-export function mergeDesignRows(projects: SystemProject[], designs: DesignRecord[], folders: DesignFolder[] = []): DesignRow[] {
+export function mergeDesignRows(
+  projects: SystemProject[], designs: DesignRecord[], folders: DesignFolder[] = [],
+  /** Builds a folder for a hand-picked path the scan did not list (old layout). */
+  fromPath: (path: string) => DesignFolder = path => ({ path, folder: path.split('/').pop() ?? path, serviceLine: null, tShop: false, region: null, state: null, client: null, code: null, title: path.split('/').pop() ?? path }),
+): DesignRow[] {
   const byProject = new Map<string, DesignRecord>();
   const byNo = new Map<string, DesignRecord>();
   for (const d of designs) {
@@ -146,7 +157,16 @@ export function mergeDesignRows(projects: SystemProject[], designs: DesignRecord
   // Under Working first, so a number filed twice (Working and Done) opens the live one.
   const order: Record<FolderState, number> = { working: 0, done: 1, missed: 2 };
   const folderByBase = new Map<string, DesignFolder>();
-  for (const f of [...folders].sort((a, b) => order[a.state] - order[b.state])) {
+  const folderByPath = new Map(folders.map(f => [f.path.toLowerCase(), f]));
+  // Folders picked by hand belong to their design — never a pre-sale row of their own.
+  const linkedPaths = new Set(designs.filter(d => d.dropbox_folder_path).map(d => d.dropbox_folder_path!.toLowerCase()));
+  /** The folder of a design: picked by hand, none, or found by number. */
+  const folderOf = (d: DesignRecord | undefined, no: string): DesignFolder | null => {
+    if (d?.no_folder) return null;
+    if (d?.dropbox_folder_path) return folderByPath.get(d.dropbox_folder_path.toLowerCase()) ?? fromPath(d.dropbox_folder_path);
+    return folderByBase.get(baseProjectNo(no)) ?? null;
+  };
+  for (const f of [...folders].sort((a, b) => order[a.state ?? 'working'] - order[b.state ?? 'working'])) {
     if (f.code && !folderByBase.has(baseProjectNo(f.code))) folderByBase.set(baseProjectNo(f.code), f);
   }
   const usedDesigns = new Set<string>();
@@ -183,13 +203,15 @@ export function mergeDesignRows(projects: SystemProject[], designs: DesignRecord
       folderState: f?.state ?? null,
       serviceLine: f?.serviceLine ?? null,
       client: f?.client ?? null,
+      folderLinked: !!d?.dropbox_folder_path,
+      noFolder: !!d?.no_folder,
     };
   };
 
   const rows: DesignRow[] = projects.map(p => {
     let d = byProject.get(p.id);
     if (!d) { const n = byNo.get(normalizeProjectNo(p.code)); if (n && !usedDesigns.has(n.id)) d = n; }
-    const f = folderByBase.get(baseProjectNo(p.code)) ?? null;
+    const f = folderOf(d, p.code);
     return row({
       key: normalizeProjectNo(p.code), projectId: p.id, projectNo: p.code, fallbackName: p.address || p.name,
       fallbackBrand: p.brand, region: p.region, types: p.categories ?? [], createdAt: p.created_at,
@@ -199,15 +221,15 @@ export function mergeDesignRows(projects: SystemProject[], designs: DesignRecord
   for (const d of designs) {
     // Linked to a project that is no longer listed (archived / in trash): it leaves with it.
     if (usedDesigns.has(d.id) || d.project_id) continue;
-    const f = folderByBase.get(baseProjectNo(d.project_no)) ?? null;
+    const f = folderOf(d, d.project_no);
     rows.push(row({
       key: normalizeProjectNo(d.project_no), projectId: null, projectNo: d.project_no, fallbackName: null,
       fallbackBrand: null, region: null, types: [], createdAt: d.created_at,
-    }, d, f && !usedFolders.has(f.path) ? f : null));
+    }, d, f && (d.dropbox_folder_path || !usedFolders.has(f.path)) ? f : null));
   }
 
   for (const f of folders) {
-    if (usedFolders.has(f.path)) continue;
+    if (usedFolders.has(f.path) || linkedPaths.has(f.path.toLowerCase())) continue;
     // A second folder of a number already shown (filed under Working and Done): not a new design.
     if (f.code && folderByBase.get(baseProjectNo(f.code)) !== f) continue;
     rows.push(row({

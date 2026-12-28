@@ -16,7 +16,8 @@ export interface DesignFolder {
   serviceLine: string | null;   // store_maker | premium_store_fitout | design_build
   tShop: boolean;
   region: string | null;        // TLINES_NE …
-  state: FolderState;
+  /** Under Working / Done / Deal Missed — null for a folder outside the filing system (old layout). */
+  state: FolderState | null;
   client: string | null;        // Clients/<client>
   /** Project number the folder stands for ("STNE 309"), or null when the name carries none. */
   code: string | null;
@@ -78,4 +79,25 @@ export function parseDesignFolder(pathDisplay: string, root: string): DesignFold
     path: pathDisplay, folder, serviceLine: line.value, tShop, region: region?.code ?? null, state, client, code,
     title: rest || folder,
   };
+}
+
+/**
+ * A folder picked by hand in Folder matching: parsed when it sits in the filing system, otherwise
+ * (the old "Projects TO Orgnaize" layout) just its name.
+ */
+export function designFolderFromPath(path: string, roots: string[]): DesignFolder {
+  for (const r of roots) {
+    const f = parseDesignFolder(path, r);
+    if (f) return f;
+  }
+  const folder = path.split('/').filter(Boolean).pop() ?? path;
+  const { rest } = splitFolderName(folder);
+  return { path, folder, serviceLine: null, tShop: false, region: null, state: null, client: null, code: null, title: rest || folder };
+}
+
+/** The team-Dropbox path as the Design server shows it: \\Trust-Supply\Design\TLines\… */
+export function serverPathOf(path: string): string {
+  const m = path.match(/^\/TRUSTLINES\/TRUST LINES DS\/Design\/(.*)$/i);
+  if (!m) return path;
+  return `\\\\Trust-Supply\\Design\\${m[1].replace(/^T LINES(\/|$)/i, 'TLines$1').replace(/\//g, '\\')}`;
 }
