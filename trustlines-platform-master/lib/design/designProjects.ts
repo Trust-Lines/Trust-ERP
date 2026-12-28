@@ -68,6 +68,8 @@ export interface DesignRecord {
   /** Folder matching (migration 190): the Design-server folder picked by hand, or none. */
   dropbox_folder_path?: string | null;
   no_folder?: boolean;
+  /** Folder matching → Archive (migration 192). */
+  archived_at?: string | null;
 }
 
 export interface SystemProject {
@@ -122,6 +124,8 @@ export interface DesignRow {
   folderLinked: boolean;
   /** Folder matching: marked as having no folder on the Design server. */
   noFolder: boolean;
+  /** Put in the Archive from Folder matching. */
+  archived: boolean;
 }
 
 function hashKey(s: string): string {
@@ -205,6 +209,7 @@ export function mergeDesignRows(
       client: f?.client ?? null,
       folderLinked: !!d?.dropbox_folder_path,
       noFolder: !!d?.no_folder,
+      archived: !!d?.archived_at,
     };
   };
 

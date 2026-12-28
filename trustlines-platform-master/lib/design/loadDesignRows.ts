@@ -34,8 +34,13 @@ export async function loadDesignFolders(admin: any): Promise<{ folders: DesignFo
 /** Design records with the Folder matching columns (migration 190); without them until it runs. */
 async function loadDesignRecords(admin: any) {
   const q = (cols: string) => admin.from('design_projects').select(cols).is('deleted_at', null).limit(5000);
-  const res = await q(`${DESIGN_PROJECT_COLS}, dropbox_folder_path, no_folder`);
-  return res.error && /dropbox_folder_path|no_folder/.test(res.error.message ?? '') ? q(DESIGN_PROJECT_COLS) : res;
+  const full = await q(`${DESIGN_PROJECT_COLS}, dropbox_folder_path, no_folder, archived_at`);
+  if (!full.error || !/archived_at/.test(full.error.message ?? '')) {
+    if (!full.error || !/dropbox_folder_path|no_folder/.test(full.error.message ?? '')) return full;
+    return q(DESIGN_PROJECT_COLS);
+  }
+  const mid = await q(`${DESIGN_PROJECT_COLS}, dropbox_folder_path, no_folder`);
+  return mid.error && /dropbox_folder_path|no_folder/.test(mid.error.message ?? '') ? q(DESIGN_PROJECT_COLS) : mid;
 }
 
 /** Every row of Design → Projects: system projects, design records and Design-server folders. */

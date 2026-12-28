@@ -116,3 +116,11 @@ describe('folders linked by hand', () => {
     expect(r).toMatchObject({ folderPath: null, noFolder: true });
   });
 });
+
+describe('Folder matching archive', () => {
+  it('marks an archived design', () => {
+    const [r] = mergeDesignRows([project('a', 'STSE 460')], [design('d', 'STSE 460', { project_id: 'a', archived_at: '2026-12-28T12:00:00Z' })]);
+    expect(r.archived).toBe(true);
+    expect(mergeDesignRows([project('b', 'STSE 461')], [])[0].archived).toBe(false);
+  });
+});

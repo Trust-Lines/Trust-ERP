@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, ExternalLink, Eye, EyeOff, FileText, Folder, FolderCheck, FolderX, Link2, Loader2, Search, Unlink } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, ExternalLink, Eye, EyeOff, FileText, Folder, FolderCheck, FolderX, Link2, Loader2, Search, Unlink } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -33,7 +33,7 @@ const lastSeg = (p: string) => p.split('/').filter(Boolean).pop() ?? p;
 const parentOf = (p: string) => serverPath(p.split('/').slice(0, -1).join('/'));
 const dropboxUrl = (p: string) => `https://www.dropbox.com/home${encodeURI(p)}`;
 
-async function saveLink(projectId: string, body: { path?: string; none?: boolean }) {
+async function saveLink(projectId: string, body: { path?: string; none?: boolean; archive?: boolean }) {
   const res = await fetch('/api/design/folders/link', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project_id: projectId, ...body }),
   });
@@ -41,16 +41,16 @@ async function saveLink(projectId: string, body: { path?: string; none?: boolean
   if (!res.ok) throw new Error(j.error ?? 'Could not save');
 }
 
-export function FolderMatchingClient({ needs, orphans, linked, byNumber, projects, notReady, scannedAt }: {
+export function FolderMatchingClient({ needs, orphans, linked, byNumber, archived, projects, notReady, scannedAt }: {
   needs: (MatchItem & { candidates: FolderCandidate[] })[];
-  orphans: MatchItem[]; linked: MatchItem[]; byNumber: MatchItem[]; projects: ProjectOption[];
+  orphans: MatchItem[]; linked: MatchItem[]; byNumber: MatchItem[]; archived: MatchItem[]; projects: ProjectOption[];
   notReady: string | null; scannedAt: string | null;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'needs' | 'orphans' | 'linked' | 'number'>('needs');
+  const [tab, setTab] = useState<'needs' | 'orphans' | 'linked' | 'number' | 'archive'>('needs');
   const [busy, setBusy] = useState<string | null>(null);
 
-  async function act(id: string, projectId: string, body: { path?: string; none?: boolean }, done: string) {
+  async function act(id: string, projectId: string, body: { path?: string; none?: boolean; archive?: boolean }, done: string) {
     setBusy(id);
     try { await saveLink(projectId, body); toast.success(done); router.refresh(); }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save'); }
@@ -62,6 +62,7 @@ export function FolderMatchingClient({ needs, orphans, linked, byNumber, project
     { key: 'orphans' as const, label: 'Folders without a project', n: orphans.length },
     { key: 'linked' as const, label: 'Linked by hand', n: linked.length },
     { key: 'number' as const, label: 'Found by number', n: byNumber.length },
+    { key: 'archive' as const, label: 'Archive', n: archived.length },
   ];
 
   return (
@@ -95,6 +96,9 @@ export function FolderMatchingClient({ needs, orphans, linked, byNumber, project
               <ItemHead item={n}>
                 <button type="button" className={BTN} disabled={busy === n.key} onClick={() => act(n.key, n.projectId!, { none: true }, `${n.projectNo}: no folder`)}>
                   <FolderX size={14} aria-hidden /> No folder
+                </button>
+                <button type="button" className={BTN} disabled={busy === n.key} onClick={() => act(n.key, n.projectId!, { archive: true }, `${n.projectNo} moved to the Archive`)}>
+                  <Archive size={14} aria-hidden /> Archive
                 </button>
               </ItemHead>
               {n.candidates.length > 0
@@ -133,6 +137,21 @@ export function FolderMatchingClient({ needs, orphans, linked, byNumber, project
               {l.noFolder
                 ? <p className="m-0 flex items-center gap-2 text-[13px] text-ui-text-secondary"><FolderX size={14} aria-hidden /> Marked: no folder on the Design server</p>
                 : l.folderPath && <FolderRow path={l.folderPath} tags={[]} />}
+            </div>
+          ))
+      )}
+
+      {tab === 'archive' && (
+        archived.length === 0
+          ? <EmptyState icon={<Archive />} title="The Archive is empty" description="Projects put aside with Archive are kept here." />
+          : archived.map(x => (
+            <div key={x.key} className={CARD}>
+              <ItemHead item={x}>
+                <button type="button" className={BTN} disabled={busy === x.key} onClick={() => act(x.key, x.projectId!, { archive: false }, `${x.projectNo} back from the Archive`)}>
+                  <ArchiveRestore size={14} aria-hidden /> Restore
+                </button>
+              </ItemHead>
+              {x.folderPath && <FolderRow path={x.folderPath} tags={[]} />}
             </div>
           ))
       )}

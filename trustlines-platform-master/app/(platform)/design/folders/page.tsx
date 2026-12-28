@@ -23,11 +23,12 @@ export default async function FolderMatchingPage() {
     key: r.key, projectId: r.projectId, projectNo: r.projectNo, name: r.name, brand: r.brand,
     folderPath: r.folderPath, folderState: r.folderState, serviceLine: r.serviceLine, linked: r.folderLinked, noFolder: r.noFolder,
   });
-  const needs = rows.filter(r => r.projectId && !r.folderPath && !r.noFolder)
+  const archived = rows.filter(r => r.projectId && r.archived).map(item);
+  const needs = rows.filter(r => r.projectId && !r.archived && !r.folderPath && !r.noFolder)
     .map(r => ({ ...item(r), candidates: folderCandidates(r, offered, isOld) }));
   const orphans = rows.filter(r => !r.projectId && r.folderPath).map(item);
-  const linked = rows.filter(r => r.projectId && (r.folderLinked || r.noFolder)).map(item);
-  const byNumber = rows.filter(r => r.projectId && r.folderPath && !r.folderLinked).map(item);
+  const linked = rows.filter(r => r.projectId && !r.archived && (r.folderLinked || r.noFolder)).map(item);
+  const byNumber = rows.filter(r => r.projectId && !r.archived && r.folderPath && !r.folderLinked).map(item);
   const projects = rows.filter(r => r.projectId).map(r => ({ id: r.projectId!, projectNo: r.projectNo, name: r.name, hasFolder: !!r.folderPath }));
 
   return (
@@ -44,7 +45,7 @@ export default async function FolderMatchingPage() {
         </p>
       </div>
       <FolderMatchingClient
-        needs={needs} orphans={orphans} linked={linked} byNumber={byNumber} projects={projects}
+        needs={needs} orphans={orphans} linked={linked} byNumber={byNumber} archived={archived} projects={projects}
         notReady={notReady} scannedAt={scannedAt}
       />
     </div>
