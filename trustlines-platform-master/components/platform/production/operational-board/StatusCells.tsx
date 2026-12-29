@@ -5,6 +5,7 @@ import { CheckCheck, CircleCheck, CircleOff, Drill, Hourglass, Loader, Package, 
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent } from '@/components/ui/popover';
 import type { PItem } from '@/lib/production/boardModel';
+import { NoteDot } from './BoardNotes';
 import {
   PF_SIGN_OPTIONS, PO_SIGN_OPTIONS, STATUS_OPTIONS, currentFirst, type StatusIconName, type StatusOption,
 } from '@/lib/production/statuses';
@@ -50,11 +51,16 @@ export function StatusChip({ opt, className }: { opt: StatusOption; className?: 
 
 // In the table the chip is a full box: it fills the cell (a merged PO cell from the type's first row
 // to its last) with a margin on every side, icon and label centred.
-export function StatusCell({ opt, rowSpan, editable, onOpen }: {
+export function StatusCell({ opt, rowSpan, editable, onOpen, note, data }: {
   opt: StatusOption; rowSpan?: number; editable: boolean; onOpen: (anchor: HTMLElement) => void;
+  /** A note on this cell: a dot in its corner (BoardNotes). */
+  note?: string | null;
+  /** data-* attributes (right-click note field, drag-to-fill column + row id). */
+  data?: Record<string, string>;
 }) {
   return (
     <td
+      {...data}
       rowSpan={rowSpan}
       className={cn('group/status relative overflow-hidden whitespace-nowrap border-b border-r border-ui-divider bg-ui-page-bg p-0 align-middle',
         editable && 'cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-focus-ring')}
@@ -64,6 +70,7 @@ export function StatusCell({ opt, rowSpan, editable, onOpen }: {
       onKeyDown={editable ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(e.currentTarget); } } : undefined}
     >
       <StatusChip opt={opt} className={cn('absolute inset-[5px] max-w-none justify-center rounded-[6px] px-2', editable && 'group-hover/status:brightness-95')} />
+      {note && <NoteDot text={note} />}
     </td>
   );
 }

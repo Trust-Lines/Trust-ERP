@@ -132,6 +132,9 @@ export interface PItem {
   paidUsd1Date?: string | null; paidUsd2Date?: string | null; paidTl1Date?: string | null; paidTl2Date?: string | null;
   invoiceNumber?: string | null; invoiceTransactionNo?: string | null; invoiceDate?: string | null;
   quickBook?: string | null; duePaid?: boolean | null;
+  /** Notes (right click): on STATUS, and per price column (pfUsd / pfTl / invoice / invoiceTl). */
+  statusNote?: string | null;
+  priceNotes?: Record<string, string> | null;
 }
 
 export interface PProject {

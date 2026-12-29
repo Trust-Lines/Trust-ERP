@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, Pencil, Plus, StickyNote, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -423,7 +423,12 @@ export function EditItemPanel({ point, type, items, vendors, orderTypes, canAdd,
 }
 
 // ── Row right-click menu ────────────────────────────────────────────────────────────────────
-export function RowMenu({ point, title, onDelete, onClose }: { point: { x: number; y: number }; title: string; onDelete: () => void; onClose: () => void }) {
+/** A cell note in the row menu (STATUS, or a price column): add, or view / edit / delete. */
+export interface RowMenuNote { label: string; has: boolean; canEdit: boolean; onView: () => void; onEdit: () => void; onDelete: () => void }
+
+export function RowMenu({ point, title, note, onDelete, onClose }: {
+  point: { x: number; y: number }; title: string; note?: RowMenuNote | null; onDelete?: () => void; onClose: () => void;
+}) {
   // Still closes on page scroll / resize: it's pinned to the click point, not to the row.
   useDismiss(onClose);
   // Shared Menu anchored at the right-click point (no trigger button).
@@ -435,9 +440,16 @@ export function RowMenu({ point, title, onDelete, onClose }: { point: { x: numbe
       <MenuContent data-board-popup backdrop onBackdropContextMenu={onClose} anchor={anchor} side="bottom" align="start" sideOffset={0} className="min-w-[180px]">
         <MenuGroup>
           <MenuGroupLabel>{title}</MenuGroupLabel>
-          <MenuItem variant="destructive" onClick={onDelete}>
-            <Trash2 aria-hidden /> Delete Row
-          </MenuItem>
+          {note && (note.has ? <>
+            <MenuItem onClick={note.onView}><Eye aria-hidden /> View Note</MenuItem>
+            {note.canEdit && <MenuItem onClick={note.onEdit}><Pencil aria-hidden /> Edit Note</MenuItem>}
+            {note.canEdit && <MenuItem variant="destructive" onClick={note.onDelete}><Trash2 aria-hidden /> Delete Note</MenuItem>}
+          </> : note.canEdit && <MenuItem onClick={note.onEdit}><StickyNote aria-hidden /> Add Note ({note.label})</MenuItem>)}
+          {onDelete && (
+            <MenuItem variant="destructive" onClick={onDelete}>
+              <Trash2 aria-hidden /> Delete Row
+            </MenuItem>
+          )}
         </MenuGroup>
       </MenuContent>
     </Menu>

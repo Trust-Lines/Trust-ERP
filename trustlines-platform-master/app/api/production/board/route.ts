@@ -24,6 +24,15 @@ interface DbItem {
   paid_usd1_date?: string | null; paid_usd2_date?: string | null; paid_tl1_date?: string | null; paid_tl2_date?: string | null;
   invoice_number?: string | null; invoice_transaction_no?: string | null; invoice_date?: string | null;
   quick_book?: string | null; due_paid?: boolean | null;
+  status_note?: string | null; price_notes?: Record<string, string> | null;
+}
+
+/** Price notes as stored by the Trust System: { pfUsd, pfTl, invoice, invoiceTl } → text. */
+function notesOnly(v: unknown): Record<string, string> | null {
+  if (!v || typeof v !== 'object') return null;
+  const out: Record<string, string> = {};
+  for (const [k, t] of Object.entries(v as Record<string, unknown>)) if (typeof t === 'string' && t.trim()) out[k] = t;
+  return Object.keys(out).length ? out : null;
 }
 
 // The accounting "green table" columns: sent only to roles with the Payments page that ask for them.
@@ -74,7 +83,7 @@ export async function GET(req: Request) {
 
   const { data: items } = await admin
     .from('production_items')
-    .select(`id, project_id, type, vendor_id, pf_code, order_type, po_sign_status, pf_sign_status, status, std, etd, rtd, rtr, rdy, ftd, snd, pf_usd, pf_tl, invoice, invoice_tl, payment_rule, container_no, container_date, sort_index, trust_id, custom_type_code${pay}`)
+    .select(`id, project_id, type, vendor_id, pf_code, order_type, po_sign_status, pf_sign_status, status, std, etd, rtd, rtr, rdy, ftd, snd, pf_usd, pf_tl, invoice, invoice_tl, payment_rule, container_no, container_date, sort_index, trust_id, custom_type_code, status_note, price_notes${pay}`)
     .in('project_id', projectIds)
     .eq('source', 'project')
     .is('deleted_at', null) as { data: DbItem[] | null };
@@ -92,7 +101,7 @@ export async function GET(req: Request) {
     types.forEach((type, i) => toSeed.push({ project_id: p.id, source: 'project', type, sort_index: i }));
   }
   if (toSeed.length) {
-    const cols = 'id, project_id, type, vendor_id, pf_code, order_type, po_sign_status, pf_sign_status, status, std, etd, rtd, rtr, rdy, ftd, snd, pf_usd, pf_tl, invoice, invoice_tl, payment_rule, container_no, container_date, sort_index, trust_id, custom_type_code';
+    const cols = 'id, project_id, type, vendor_id, pf_code, order_type, po_sign_status, pf_sign_status, status, std, etd, rtd, rtr, rdy, ftd, snd, pf_usd, pf_tl, invoice, invoice_tl, payment_rule, container_no, container_date, sort_index, trust_id, custom_type_code, status_note, price_notes';
     const { data: firstTry, error: seedErr } = await admin.from('production_items').insert(toSeed).select(cols) as { data: DbItem[] | null; error: { code?: string } | null };
     let seeded = firstTry;
     // Another request seeded these projects a moment ago (unique index, migration 148): read theirs.
@@ -114,7 +123,7 @@ export async function GET(req: Request) {
   const caseIds = (cases ?? []).map(c => c.id);
   const { data: extraItems } = caseIds.length ? await admin
     .from('production_items')
-    .select(`id, project_id, case_id, source, type, vendor_id, pf_code, order_type, po_sign_status, pf_sign_status, status, std, etd, rtd, rtr, rdy, ftd, snd, pf_usd, pf_tl, invoice, invoice_tl, payment_rule, container_no, container_date, sort_index, trust_id, custom_type_code${pay}`)
+    .select(`id, project_id, case_id, source, type, vendor_id, pf_code, order_type, po_sign_status, pf_sign_status, status, std, etd, rtd, rtr, rdy, ftd, snd, pf_usd, pf_tl, invoice, invoice_tl, payment_rule, container_no, container_date, sort_index, trust_id, custom_type_code, status_note, price_notes${pay}`)
     .in('case_id', caseIds)
     .is('deleted_at', null) as { data: DbItem[] | null } : { data: [] as DbItem[] };
 
@@ -158,6 +167,9 @@ export async function GET(req: Request) {
     pfUsd: showMoney ? it.pf_usd ?? 0 : 0, pfTl: showMoney ? it.pf_tl ?? 0 : 0,
     invoice: showMoney ? it.invoice ?? 0 : 0, invoiceTl: showMoney ? it.invoice_tl ?? 0 : 0,
     paymentRule: it.payment_rule, containerNo: it.container_no, containerDate: it.container_date,
+    // Notes (Trust System): the status note for everyone on the board, price notes only with the money.
+    statusNote: it.status_note ?? null,
+    priceNotes: showMoney ? notesOnly(it.price_notes) : null,
     ...(withPay ? {
       paidUsd1: it.paid_usd1 ?? null, paidUsd2: it.paid_usd2 ?? null, paidTl1: it.paid_tl1 ?? null, paidTl2: it.paid_tl2 ?? null,
       paidUsd1Date: it.paid_usd1_date ?? null, paidUsd2Date: it.paid_usd2_date ?? null, paidTl1Date: it.paid_tl1_date ?? null, paidTl2Date: it.paid_tl2_date ?? null,

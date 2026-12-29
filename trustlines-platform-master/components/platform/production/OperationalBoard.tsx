@@ -31,6 +31,8 @@ import {
 import { BoardColGroup, BoardHead } from './operational-board/BoardHead';
 import { useBoardActions, type TypeGroupRef } from './operational-board/useBoardActions';
 import { useStickyScrollbar } from './operational-board/useStickyScrollbar';
+import { NOTE_LABEL, NoteModal, isNoteField, noteBody, noteOf, type NoteField } from './operational-board/BoardNotes';
+import { dragData, useDragFill } from './operational-board/useDragFill';
 import { ContainerPicker, EditableCell, containerOptions, type EditKind } from './operational-board/CellEditors';
 
 // Cells typed in on the board (Trust System §7) and the field each one saves. RDY / SND follow the status.
@@ -106,25 +108,32 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
     });
   }, []);
   // PO / USD is one price per type: the same value on every row of the group, then one reload.
-  const savePo = useCallback(async (ids: string[], value: number | null) => {
-    let failed = 0;
-    for (const id of ids) {
-      const res = await fetch(`/api/production/items/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ po_usd: value }) }).catch(() => null);
-      if (!res?.ok) failed++;
-    }
-    if (failed) toast.error(failed === ids.length ? 'Could not save PO / USD' : `${failed} of ${ids.length} rows could not be saved`);
-    savedRef.current?.();
-  }, []);
+  // (Rows that already hold the value are skipped; one undo step.)
+  const patchManyRef = useRef<((ids: string[], body: Record<string, unknown>, label?: string) => Promise<number>) | null>(null);
+  const savePo = useCallback(async (ids: string[], value: number | null) => { await patchManyRef.current?.(ids, { po_usd: value }, 'PO / USD'); }, []);
 
   const actions = useBoardActions({ sections, canStatus, onSaved });
+  useEffect(() => { patchManyRef.current = actions.patchMany; });
   const lists = useBoardLists();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [picker, setPicker] = useState<{ kind: 'vendor' | 'orderType' | 'container'; item: PItem; rect: DOMRect } | null>(null);
+  const [picker, setPicker] = useState<{ kind: 'vendor' | 'orderType' | 'container'; item: PItem; rect: DOMRect; ids?: string[] } | null>(null);
   // PAYMENT RULE and CONTAINER NO offer what is already used on the board.
   const paymentRules = useMemo(() => [...new Set(allItems.map(i => (i.paymentRule ?? '').trim()).filter(Boolean))].sort(), [allItems]);
   const containers = useMemo(() => containerOptions(allItems.map(i => i.containerNo)), [allItems]);
+  // Drag to fill: several rows of one column, then that column's editor for all of them.
+  const itemById = useMemo(() => new Map(allItems.filter(i => i.id).map(i => [i.id!, i])), [allItems]);
+  const dragFill = useDragFill((col, ids, first) => {
+    const it = itemById.get(ids[0]);
+    if (!it) return;
+    const head = actions.view(it);
+    if (col === 'container') setPicker({ kind: 'container', item: head, rect: first.getBoundingClientRect(), ids });
+    else actions.openMenu(col, ids, col === 'pf' ? normalizeSign(head.pfSignStatus) : normalizeStatus(head.status), first);
+  });
+  const clearFill = dragFill.clear;
+  useEffect(() => { if (!actions.menu && !picker) clearFill(); }, [actions.menu, picker, clearFill]);
   const [panel, setPanel] = useState<{ key: string; point: { x: number; y: number } } | null>(null);
-  const [rowMenu, setRowMenu] = useState<{ item: PItem; point: { x: number; y: number } } | null>(null);
+  const [rowMenu, setRowMenu] = useState<{ item: PItem; point: { x: number; y: number }; field: NoteField | null } | null>(null);
+  const [noteOpen, setNoteOpen] = useState<{ item: PItem; field: NoteField; editing: boolean } | null>(null);
   const [toDelete, setToDelete] = useState<PItem | null>(null);
   // Project menu (right click on a Project # box or a project header).
   const [projMenu, setProjMenu] = useState<{ project: PProject; headKey: string } | null>(null);
@@ -165,7 +174,14 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
     /** One board row: the board's cells (Project # / Type / PO merged over their groups) + payment cells. */
     const itemRow = (item: PItem, rowKey: string, cells: (col: ColumnKey) => React.ReactNode) => (
       <tr key={rowKey}
-        onContextMenu={canDelRows && item.id ? e => { e.preventDefault(); setRowMenu({ item, point: { x: e.clientX, y: e.clientY } }); } : undefined}>
+        onContextMenu={item.id ? e => {
+          // STATUS and the price cells carry a note; any cell offers Delete Row (with the right).
+          const f = (e.target as Element).closest('td')?.getAttribute('data-note') ?? undefined;
+          const field = isNoteField(f) ? f : null;
+          if (!canDelRows && !(field && (canRows || noteOf(item, field)))) return;
+          e.preventDefault();
+          setRowMenu({ item, point: { x: e.clientX, y: e.clientY }, field });
+        } : undefined}>
         {cols.map(cells)}
         {payments && <PayCells item={item} edit={payEdit} onSaved={reload} />}
       </tr>
@@ -186,7 +202,7 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
         </td>
       );
       if (col === 'containerNo') return (
-        <td key={col} className={cn(TD, canRows && item.id && 'cursor-pointer hover:bg-ui-hover-bg')}
+        <td key={col} {...dragData('container', item, canRows)} className={cn(TD, canRows && item.id && 'cursor-pointer select-none hover:bg-ui-hover-bg')}
           onClick={canRows && item.id ? e => setPicker({ kind: 'container', item, rect: e.currentTarget.getBoundingClientRect() }) : undefined}>
           {cellValue(col, item)}
         </td>
@@ -197,14 +213,16 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
           editable={canRows && !!item.id} label={`${LABELS[col] ?? COLUMN_LABELS[col]}, ${item.pfCode || item.type || ''}`.trim()}
           suggestions={col === 'paymentRule' ? paymentRules : undefined}
           className={cn(isMoneyColumn(col) && 'text-[var(--color-secondary-700)] dark:text-ui-heading')}
+          note={isNoteField(col) ? noteOf(item, col) : null} data={isNoteField(col) ? { 'data-note': col } : undefined}
           onSave={v => void actions.patchItem(item.id!, { [ed.field]: v }, { [col]: v } as Partial<PItem>).catch(() => {})} />
       );
       if (col === 'pfSignStatus') return (
-        <StatusCell key={col} opt={signStyle(item.pfSignStatus)} editable={canStatus && !!item.id}
+        <StatusCell key={col} opt={signStyle(item.pfSignStatus)} editable={canStatus && !!item.id} data={dragData('pf', item, canStatus)}
           onOpen={a => actions.openMenu('pf', [item.id!], normalizeSign(item.pfSignStatus), a)} />
       );
       if (col === 'status') return (
         <StatusCell key={col} opt={statusStyle(item.status)} editable={canStatus && !!item.id}
+          note={item.statusNote} data={{ 'data-note': 'status', ...dragData('status', item, canStatus) }}
           onOpen={a => actions.openMenu('status', [item.id!], normalizeStatus(item.status), a)} />
       );
       return (
@@ -353,7 +371,7 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
     <div className={cn('relative', fill && 'flex min-h-0 flex-1 flex-col')}>
     <div ref={scrollbar.boxRef} onScroll={scrollbar.onBoxScroll}
       className={cn('overflow-auto', fill && 'min-h-0 flex-1', !payments && 'rounded-[8px] border border-ui-divider')} style={fill ? undefined : { maxHeight: 'calc(100dvh - 220px)' }}>
-      <table className="table-fixed border-separate border-spacing-0" style={{ width: `max(${tableWidth}px, 100%)` }}>
+      <table onMouseDown={dragFill.onMouseDown} onMouseOver={dragFill.onMouseOver} className="table-fixed border-separate border-spacing-0" style={{ width: `max(${tableWidth}px, 100%)` }}>
         <BoardColGroup cols={cols} width={width} payments={payments} />
         <BoardHead cols={cols} typeLeft={typeLeft} payments={payments} onResize={startResize} onFit={fit} />
         {body}
@@ -370,7 +388,10 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
       )}
       {picker?.kind === 'container' && (
         <ContainerPicker rect={picker.rect} current={actions.view(picker.item).containerNo} options={containers} onClose={() => setPicker(null)}
-          onSave={v => void actions.patchItem(picker.item.id!, { container_no: v }, { containerNo: v }).catch(() => {})} />
+          onSave={v => {
+            if (picker.ids) void actions.patchMany(picker.ids, { container_no: v }, 'container');
+            else void actions.patchItem(picker.item.id!, { container_no: v }, { containerNo: v }).catch(() => {});
+          }} />
       )}
       {panel && groupsByKey.get(panel.key) && (() => {
         const g = groupsByKey.get(panel.key)!;
@@ -397,7 +418,25 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
       />
       {rowMenu && (
         <RowMenu point={rowMenu.point} title={rowMenu.item.type ?? 'Row'} onClose={() => setRowMenu(null)}
-          onDelete={() => { const it = rowMenu.item; setRowMenu(null); setToDelete(it); }} />
+          note={rowMenu.field ? (() => {
+            const { item, field } = rowMenu;
+            const open = (editing: boolean) => { setRowMenu(null); setNoteOpen({ item, field, editing }); };
+            return {
+              label: NOTE_LABEL[field], has: !!noteOf(item, field), canEdit: canRows,
+              onView: () => open(false), onEdit: () => open(true),
+              onDelete: () => { setRowMenu(null); void actions.patchItem(item.id!, noteBody(item, field, null), { ...(field === 'status' ? { statusNote: null } : { priceNotes: noteBody(item, field, null).price_notes as PItem['priceNotes'] }) }).then(() => toast.success('Note deleted')).catch(() => {}); },
+            };
+          })() : null}
+          onDelete={canDelRows ? () => { const it = rowMenu.item; setRowMenu(null); setToDelete(it); } : undefined} />
+      )}
+      {noteOpen && (
+        <NoteModal title={`Note · ${NOTE_LABEL[noteOpen.field]} · ${noteOpen.item.pfCode || noteOpen.item.type || ''}`}
+          text={noteOf(noteOpen.item, noteOpen.field)} editing={noteOpen.editing} canEdit={canRows} onClose={() => setNoteOpen(null)}
+          onSave={async text => {
+            const { item, field } = noteOpen;
+            const body = noteBody(item, field, text);
+            await actions.patchItem(item.id!, body, field === 'status' ? { statusNote: text } : { priceNotes: body.price_notes as PItem['priceNotes'] });
+          }} />
       )}
       <ConfirmModal
         open={!!toDelete} onOpenChange={o => { if (!o) setToDelete(null); }}
