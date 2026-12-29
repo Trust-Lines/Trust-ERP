@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-29 — Production Board cell editors (Trust parity §7): STD/ETD/RTR/RTD/FTD and Container Date take a date (with clear), PF/USD, PF/TL, INV/USD, INV/TL a number, Payment Rule a rule (used rules offered, new ones typed), Container No a multi-select (CONTAINER 1-20 + used names, '23' -> 'CONTAINER 23'). Item PATCH accepts std/rtr/rtd/ftd and validates dates, amounts and text. RDY/SND stay status-driven.
+
 2026-12-29 — Operations → Reports (/production/reports, page.reports follows Production board; never tlines_pm): the Trust System Reports page — To Order / Ordered / Not Ordered / On Hold / Received and Sent (any mix, All Combined), sub-status chips with counts, Group by Project / Supplier / PF Group, Supplier-by-supplier or Mixed layout, Source / Type / Half / Supplier filters, PF / Invoice price (Money columns), Ordered date, Payment paid/unpaid (Payments page), totals and grand total, A4 print with the logo/types/date header on every page and each supplier on a new page. Rows without a PF code are included (the Madosan STSE 383 row the Trust report dropped); rows without a type are not.
 
 2026-12-29 — Production Board full screen: the table reaches the bottom of the window (fills the space under the filter bar instead of the page's fixed height).

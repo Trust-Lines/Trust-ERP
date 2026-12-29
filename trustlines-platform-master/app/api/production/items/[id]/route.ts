@@ -10,11 +10,15 @@ type Params = { params: Promise<{ id: string }> };
 
 const EDITABLE = new Set([
   'vendor_id', 'order_type', 'po_sign_status', 'pf_sign_status', 'status',
-  'etd', 'po_usd', 'pf_usd', 'pf_tl', 'invoice', 'invoice_tl', 'expenses_usd', 'expenses_tl',
+  'std', 'etd', 'rtr', 'rtd', 'ftd', 'po_usd', 'pf_usd', 'pf_tl', 'invoice', 'invoice_tl', 'expenses_usd', 'expenses_tl',
   'payment_rule', 'container_no', 'container_date',
   'assigned_to', 'priority', 'start_date', 'target_date',
 ]);
 const MONEY_FIELDS = new Set(['pf_usd', 'pf_tl', 'invoice', 'invoice_tl', 'expenses_usd', 'expenses_tl']);
+// Typed on the board (Trust System): STD / ETD / RTR / RTD / FTD and the container date. RDY / SND are
+// only ever set by a status change.
+const DATE_FIELDS = new Set(['std', 'etd', 'rtr', 'rtd', 'ftd', 'container_date']);
+const TEXT_FIELDS = new Set(['payment_rule', 'container_no']);
 
 export async function PATCH(req: NextRequest, { params }: Params) {
   // Roles page → Production Board: status cells need "Change statuses", the other fields "Edit
@@ -54,6 +58,20 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const n = update.po_usd === '' || update.po_usd == null ? null : Number(update.po_usd);
     if (n !== null && (!Number.isFinite(n) || n < 0 || n > 1e11)) return NextResponse.json({ error: 'PO / USD must be a positive number' }, { status: 400 });
     update.po_usd = n === null ? null : Math.round(n * 100) / 100;
+  }
+  for (const k of Object.keys(update)) {
+    const v = update[k];
+    if (MONEY_FIELDS.has(k)) {
+      const n = v === '' || v == null ? null : Number(v);
+      if (n !== null && (!Number.isFinite(n) || Math.abs(n) > 1e11)) return NextResponse.json({ error: 'Amounts must be numbers' }, { status: 400 });
+      update[k] = n === null ? null : Math.round(n * 100) / 100;
+    } else if (DATE_FIELDS.has(k)) {
+      if (v === '' || v == null) update[k] = null;
+      else if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) return NextResponse.json({ error: 'Dates must be YYYY-MM-DD' }, { status: 400 });
+    } else if (TEXT_FIELDS.has(k)) {
+      const t = v == null ? '' : String(v).trim().slice(0, 200);
+      update[k] = t || null;
+    }
   }
 
   // ── PF code (Trust System rules, lib/production/pfCode.ts). The client never sends one. ──
