@@ -46,6 +46,7 @@ export const PAGE_ROUTES: { key: string; route: string }[] = [
   { key: 'page.sales_team',      route: '/sales-team' },
   { key: 'page.leads_trash',     route: '/leads/trash' },
   { key: 'page.production',      route: '/production' },
+  { key: 'page.reports',         route: '/production/reports' },
   { key: 'page.qc',              route: '/qc' },
   { key: 'page.it_requests',     route: '/it/tickets' },
   { key: 'page.it',              route: '/it/items' },
@@ -149,6 +150,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     category: 'page', title: 'Pages · Operations', icon: '🏭',
     perms: [
       { key: 'page.production',     label: 'Production board' },
+      { key: 'page.reports',        label: 'Production reports', hint: 'Operations → Reports: printable To Order / Ordered / Not Ordered / On Hold / Received and Sent reports. Follows Production board until set. Never for client PM.' },
       { key: 'page.logistics',      label: 'Logistics' },
       { key: 'page.management',     label: 'Management workspace', hint: 'Company-wide blockers, workload and project health' },
       { key: 'page.tlines_dashboard', label: 'TLines dashboard', hint: 'Projects progress by region, including key clients’ deals before they are signed' },
@@ -340,6 +342,7 @@ export const PAGE_PARENT: Record<string, string> = {
   'page.design_materials': 'page.design',
   'page.design_reviews': 'page.design',
   'page.design_videos': 'page.design',
+  'page.reports': 'page.production',
   // Production Board parts: viewing follows the page, editing follows edit.production.
   'prod.tab_projects': 'page.production',
   'prod.tab_missing_extra': 'page.production',

@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-29 — Operations → Reports (/production/reports, page.reports follows Production board; never tlines_pm): the Trust System Reports page — To Order / Ordered / Not Ordered / On Hold / Received and Sent (any mix, All Combined), sub-status chips with counts, Group by Project / Supplier / PF Group, Supplier-by-supplier or Mixed layout, Source / Type / Half / Supplier filters, PF / Invoice price (Money columns), Ordered date, Payment paid/unpaid (Payments page), totals and grand total, A4 print with the logo/types/date header on every page and each supplier on a new page. Rows without a PF code are included (the Madosan STSE 383 row the Trust report dropped); rows without a type are not.
+
 2026-12-29 — Production Board full screen: the table reaches the bottom of the window (fills the space under the filter bar instead of the page's fixed height).
 
 2026-12-28 — Production Board / Payments: a full-screen button at the end of the filter bar; the filter bar and table grow from their place to fill the window (clip-path animation, reduced-motion respected) and shrink back on X or Esc (Esc goes to an open menu or dialog first); the page behind doesn't scroll.

@@ -27,7 +27,7 @@ import {
   Flag,
   Settings,
   Bell,
-  FolderSearch, FolderSync, ListRestart,
+  FolderSearch, FolderSync, ListRestart, FileBarChart,
   Trash2,
   ShieldCheck,
   Globe,
@@ -190,6 +190,8 @@ const OPERATIONS_NAV: (NavItem & { internal?: boolean })[] = [
   // Not "internal": a role sees it when the Roles page gives it the Production board (tlines_pm
   // too — the board then leaves out PF fields and money for them, lib/production/access.ts).
   { label: 'Production',  href: '/production',  icon: Factory,        perm: 'page.production' },
+  // Printable reports from the board's rows (PF codes: never tlines_pm).
+  { label: 'Reports',     href: '/production/reports', icon: FileBarChart, perm: 'page.reports', internal: true },
   { label: 'Logistics',   href: '/logistics',   icon: Truck,          perm: 'page.logistics',  internal: true },
   // Same access as Management; the page also refuses tlines_pm (PF / vendor prices).
   { label: 'Trust Stock', href: '/trust-stock', icon: Boxes,          perm: 'page.management', internal: true },
