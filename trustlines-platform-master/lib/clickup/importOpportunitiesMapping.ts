@@ -30,6 +30,13 @@ const PROJECT_TYPE_MAP: Record<string, ProjectType> = {
   'New Construction': 'new_construction',
 };
 
+// ClickUp shortened its Industry options (seen 2026-12): keep the names our data already uses.
+const INDUSTRY_SHORT: Record<string, string> = {
+  SM: 'Store Maker',
+  DB: 'Design & Build',
+  PS: 'Premuim Store Fitout',
+};
+
 const SERVICE_LINE_MAP: Record<string, string> = {
   'Store Maker': 'store_maker',
   'Design & Build': 'design_build',
@@ -105,10 +112,13 @@ function asBool(v: unknown): boolean {
 export function mapTaskToOpportunityCandidate(task: ClickUpTask, region: RegionTag): OpportunityCandidate {
   const cf = new Map<string, unknown>(task.custom_fields.map(f => [f.name.trim(), resolveCustomFieldValue(f)]));
   const geo = asGeo(cf.get('11-Location'));
-  const contact = asContactRef(cf.get('Contact'));
+  // SE / NW deals often use a second relation field ("Contacts SE", "Contacts  NW") instead.
+  const contact = asContactRef(cf.get('Contact'))
+    ?? [...cf].filter(([name]) => /^Contacts\s/.test(name)).map(([, v]) => asContactRef(v)).find(Boolean) ?? null;
   const statusOpRaw = firstString(cf.get('Status OP')) ?? 'Potential';
   const projectTypeRaw = firstString(cf.get('Project Type'));
-  const industryRaw = firstString(cf.get('Industry'));
+  const industry = firstString(cf.get('Industry'));
+  const industryRaw = industry ? (INDUSTRY_SHORT[industry] ?? industry) : null;
   const sourceRaw = firstString(cf.get('Source'));
 
   return {

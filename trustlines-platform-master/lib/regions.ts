@@ -47,9 +47,9 @@ export function dropboxSectionForServiceLine(value?: string | null): string {
 export function serviceLineFromIndustry(industry?: string | null): string | null {
   const n = (industry ?? '').trim().toLowerCase();
   if (!n) return null;
-  if (n.includes('store maker')) return 'store_maker';
-  if (n.includes('design')) return 'design_build';
-  if (n.includes('fitout') || n.includes('premium') || n.includes('premuim')) return 'premium_store_fitout';
+  if (n === 'sm' || n.includes('store maker')) return 'store_maker';
+  if (n === 'db' || n.includes('design')) return 'design_build';
+  if (n === 'ps' || n.includes('fitout') || n.includes('premium') || n.includes('premuim')) return 'premium_store_fitout';
   return null;
 }
 

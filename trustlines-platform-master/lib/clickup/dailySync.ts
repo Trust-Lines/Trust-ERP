@@ -31,8 +31,10 @@ export const CONTACT_SOURCES: { id: string; kind: 'view' | 'list'; region: Regio
   { id: '901521038479', kind: 'list', region: 'CVW', label: 'Contacts West (Tlines)' },
   { id: '901521260903', kind: 'list', region: 'CVW', label: 'Contacts West (CVWTLINES)' },
 ];
+// Whole lists, never saved views: the NE view (dhdc7-54915) began returning 0 tasks without an error,
+// so no new NE deal came in after 2026-10-30.
 export const DEAL_SOURCES: { id: string; kind: 'view' | 'list'; region: RegionTag; label: string; excludeSubtasksAndBlank?: boolean }[] = [
-  { id: 'dhdc7-54915', kind: 'view', region: 'TLINES_NE', label: 'Opportunities NE' },
+  { id: '901502417489', kind: 'list', region: 'TLINES_NE', label: 'Opportunities NE', excludeSubtasksAndBlank: true },
   { id: '901521558768', kind: 'list', region: 'TLINES_SE', label: 'Opportunities SE', excludeSubtasksAndBlank: true },
   { id: '901521515967', kind: 'list', region: 'TLINES_NW', label: 'Opportunities NW', excludeSubtasksAndBlank: true },
   { id: '901521322569', kind: 'list', region: 'CVW', label: 'Opportunities W', excludeSubtasksAndBlank: true },
