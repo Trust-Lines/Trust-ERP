@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireProductionWrite } from '@/lib/production/guard';
 import { PROD_KEYS } from '@/lib/production/access';
 import { logAudit } from '@/lib/audit/log';
+import { pushHalf, trustFailure, type TrustSource } from '@/lib/trust/writeBack';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,10 @@ export async function PATCH(req: NextRequest) {
   if (half !== null && half !== 'FIRST_HALF' && half !== 'SECOND_HALF') return NextResponse.json({ error: 'Invalid half' }, { status: 400 });
   const year = half === null ? null : Math.floor(Number(body.halfYear));
   if (half !== null && !(year! >= 2000 && year! <= 2100)) return NextResponse.json({ error: 'Invalid year' }, { status: 400 });
+
+  // Two-way Trust link: the Trust System's own bulk half first (lib/trust/writeBack).
+  const failed = trustFailure(await pushHalf(admin, kind as TrustSource, ids, half, year));
+  if (failed) return NextResponse.json({ error: failed.error }, { status: failed.status });
 
   let q = admin.from(kind === 'project' ? 'projects' : 'production_cases')
     .update({ half_of_year: half, half_year: year }).in('id', ids).is('deleted_at', null);

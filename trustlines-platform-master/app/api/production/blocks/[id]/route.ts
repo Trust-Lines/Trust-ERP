@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireProductionWrite } from '@/lib/production/guard';
 import { PROD_KEYS } from '@/lib/production/access';
 import { logAudit } from '@/lib/audit/log';
+import { pushBlock, pushItemCreate, pushItemDelete, trustFailure } from '@/lib/trust/writeBack';
 import { pfOwnerForProject } from '@/lib/production/pfCode';
 import { codeWithNumber, nameWithCode, rewritePfCode } from '@/lib/production/renumber';
 import { ProjectNumberError, usedProjectNumbers } from '@/lib/projects/number';
@@ -77,6 +78,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!remaining.size) return NextResponse.json({ error: 'Keep at least one type' }, { status: 400 });
 
     const trashIds = live.filter(r => remove.includes(r.type)).map(r => r.id);
+    // Two-way Trust link: the removed types' Trust rows go to the Trust trash first.
+    if (trashIds.length) {
+      const { data: gone } = await admin.from('production_items').select('id, trust_id, project_id, case_id, source').in('id', trashIds);
+      for (const r of gone ?? []) {
+        const failed = trustFailure(await pushItemDelete(admin, r));
+        if (failed) return NextResponse.json({ error: failed.error }, { status: failed.status });
+      }
+    }
     if (trashIds.length) {
       const { error } = await admin.from('production_items').update({ deleted_at: now(), updated_at: now() }).in('id', trashIds);
       if (error) return NextResponse.json({ error: 'Could not remove the types' }, { status: 500 });
@@ -87,6 +96,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       project_id: kind === 'project' ? id : null, case_id: kind === 'project' ? null : id, source: kind,
       type: a.type, custom_type_code: a.code, sort_index: sort++, po_sign_status: 'NOT_SIGNED',
     }));
+    // …and each added type gets its row in the Trust System too (its Trust id kept on ours).
+    for (const row of inserts as Record<string, unknown>[]) {
+      const pushed = await pushItemCreate(admin, { project_id: row.project_id as string | null, case_id: row.case_id as string | null, source: kind }, row.type as string, row.custom_type_code as string | null);
+      const failed = trustFailure(pushed);
+      if (failed) return NextResponse.json({ error: failed.error }, { status: failed.status });
+      if ('ok' in pushed && pushed.ok && pushed.data?.id) Object.assign(row, { trust_id: pushed.data.id, trust_raw: pushed.data, trust_synced_at: now() });
+    }
     if (inserts.length) {
       const { error } = await admin.from('production_items').insert(inserts);
       if (error) return NextResponse.json({ error: 'Could not add the types' }, { status: 500 });
@@ -126,6 +142,19 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     update[kind === 'project' ? 'region' : 'bucket'] = bucket;
   }
   if (!Object.keys(update).length) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
+
+  // Two-way Trust link: the same change in the Trust System first (lib/trust/writeBack).
+  const tPatch: Record<string, unknown> = {};
+  if ('name' in body) tPatch[kind === 'missing_extra' ? 'legacyProjectName' : 'name'] = clean(body.name);
+  if ('address' in body && kind !== 'missing_extra') tPatch.address = clean(body.address) || '';
+  if ('is_urgent' in update && kind !== 'direct_order') tPatch.isUrgent = update.is_urgent;
+  for (const r of [
+    await pushBlock(admin, kind, id, { patch: tPatch }),
+    ...('bucket' in body ? [await pushBlock(admin, kind, id, { patch: { bucket: String(body.bucket) }, path: 'move-region' })] : []),
+  ]) {
+    const failed = trustFailure(r);
+    if (failed) return NextResponse.json({ error: failed.error }, { status: failed.status });
+  }
   update.updated_at = now();
 
   const { error } = await admin.from(table).update(update).eq('id', id);
@@ -158,6 +187,10 @@ async function changeProjectNo(admin: any, actorId: string, id: string, next: st
   const { data: clash } = await admin.from('projects').select('id').eq('code', newCode).neq('id', id).limit(1);
   if (clash?.length) return NextResponse.json({ error: `A project with the code ${newCode} already exists` }, { status: 409 });
 
+  // Two-way Trust link: the Trust System project gets the new number first.
+  const pushedNo = trustFailure(await pushBlock(admin, 'project', id, { patch: { projectNo: next } }));
+  if (pushedNo) return NextResponse.json({ error: pushedNo.error }, { status: pushedNo.status });
+
   const { error } = await admin.from('projects').update({
     code: newCode, name: nameWithCode(proj.name, proj.code, newCode), updated_at: now(),
     ...(proj.trust_raw && proj.trust_raw.projectNo != null ? { trust_raw: { ...proj.trust_raw, projectNo: next } } : {}),
@@ -187,6 +220,10 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const kind = kindOf(req);
   if (!kind) return NextResponse.json({ error: 'Invalid kind' }, { status: 400 });
+
+  // Two-way Trust link: the Trust System project / case goes to its trash first.
+  const failed = trustFailure(await pushBlock(admin, kind, id, { delete: true }));
+  if (failed) return NextResponse.json({ error: failed.error }, { status: failed.status });
 
   const table = kind === 'project' ? 'projects' : 'production_cases';
   let q = admin.from(table).update({ deleted_at: now() }).eq('id', id).is('deleted_at', null);

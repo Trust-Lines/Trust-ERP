@@ -5,6 +5,7 @@ import { requireProductionWrite } from '@/lib/production/guard';
 import { NO_PF_ROLES, PROD_KEYS, STATUS_FIELDS } from '@/lib/production/access';
 import { logAudit } from '@/lib/audit/log';
 import { maybeEmitItemsReady } from '@/lib/events/triggers';
+import { pushItemDelete, pushItemUpdate, syncedFields, trustFailure } from '@/lib/trust/writeBack';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -41,10 +42,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   const { data: item } = await admin
     .from('production_items')
-    .select('id, project_id, case_id, source, type, custom_type_code, vendor_id, pf_code, order_type, pf_sign_status, status, std, etd, rtd, rtr, rdy, ftd, snd')
+    .select('id, trust_id, project_id, case_id, source, type, custom_type_code, vendor_id, pf_code, order_type, pf_sign_status, status, std, etd, rtd, rtr, rdy, ftd, snd')
     .eq('id', id).is('deleted_at', null).single() as {
       data: {
-        id: string; project_id: string | null; case_id: string | null; source: string; type: string; custom_type_code: string | null;
+        id: string; trust_id: string | null; project_id: string | null; case_id: string | null; source: string; type: string; custom_type_code: string | null;
         pf_sign_status: string | null;
         vendor_id: string | null; pf_code: string | null; order_type: string | null; status: string;
         std: string | null; etd: string | null; rtd: string | null; rtr: string | null;
@@ -113,6 +114,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     update.pf_code = t || null;
   }
   const manualPf = 'pf_code' in update && !('vendor_id' in update) && !('order_type' in update);
+  // What the user changed, before the PF code / status dates are worked out: what the Trust System gets.
+  const userUpdate = { ...update };
 
   if (manualPf) {
     // Typed by hand: kept as typed.
@@ -160,6 +163,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     for (const [field, value] of Object.entries(patch)) update[field as DateField] = value;
   }
 
+  // Two-way Trust link: a row from the Trust System is changed there first (lib/trust/writeBack);
+  // Trust's own PF code / dates then win, so both show the same.
+  const pushed = await pushItemUpdate(admin, item, userUpdate);
+  const failed = trustFailure(pushed);
+  if (failed) return NextResponse.json({ error: failed.error }, { status: failed.status });
+  for (const [k, v] of Object.entries(syncedFields(pushed))) if (v !== undefined) update[k] = v;
+
   update.updated_at = new Date().toISOString();
 
   const { data: updated, error } = await admin
@@ -189,10 +199,12 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const { data: item } = await admin.from('production_items')
-    .select('id, project_id, source, type').eq('id', id).is('deleted_at', null).maybeSingle() as {
-      data: { id: string; project_id: string; source: string; type: string } | null;
+    .select('id, trust_id, project_id, case_id, source, type').eq('id', id).is('deleted_at', null).maybeSingle() as {
+      data: { id: string; trust_id: string | null; project_id: string; case_id: string | null; source: string; type: string } | null;
     };
   if (!item) return NextResponse.json({ error: 'Item not found' }, { status: 404 });
+  const failed = trustFailure(await pushItemDelete(admin, item));
+  if (failed) return NextResponse.json({ error: failed.error }, { status: failed.status });
 
   const { error } = await admin.from('production_items')
     .update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', id);

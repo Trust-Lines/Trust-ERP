@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireProductionWrite } from '@/lib/production/guard';
 import { PROD_KEYS } from '@/lib/production/access';
 import { logAudit } from '@/lib/audit/log';
+import { pushCaseCreate, trustFailure } from '@/lib/trust/writeBack';
+import { maybeSyncTrustProduction } from '@/lib/trust/productionSync';
 import { pfOwnerForProject } from '@/lib/production/pfCode';
 import { CASE_TYPES, caseTypeNames, doCode, doNumber, meCode, nextCaseIndex, type CaseType } from '@/lib/production/cases';
 import { knownCustomTypes, resolveTypes } from '@/lib/production/customTypes';
@@ -100,6 +102,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `${code} already exists in this region` }, { status: 409 });
     }
     row = { kind, code, name, address: clean(body.address) || null, bucket };
+  }
+
+  // Two-way Trust link: made in the Trust System (same number), then copied here by the sync, so the
+  // case and its rows carry their Trust ids. Without a Trust connection it is made in T-ERP only.
+  const pushed = await pushCaseCreate(admin, kind, {
+    caseType: row.case_type as string | undefined, caseIndex: row.case_index as number | undefined,
+    baseProjectId: row.base_project_id as string | null | undefined, baseProjectNo: row.base_project_no as string | undefined,
+    baseProjectName: row.base_project_name as string | undefined, code: row.code as string, name: row.name as string,
+    address: row.address as string | null | undefined, bucket: String(row.bucket),
+  }, resolved.types);
+  const failedTrust = trustFailure(pushed);
+  if (failedTrust && failedTrust.status !== 503) return NextResponse.json({ error: failedTrust.error }, { status: failedTrust.status });
+  if ('ok' in pushed && pushed.ok) {
+    await maybeSyncTrustProduction(admin, 'live', 0);
+    const { data: copied } = await admin.from('production_cases').select('id, code').eq('trust_id', pushed.data.id).maybeSingle() as { data: { id: string; code: string } | null };
+    await logAudit({
+      actorId: user.id, action: 'production.case_created', resource: `${kind}:${copied?.id ?? pushed.data.id}`,
+      newValue: { code: copied?.code ?? row.code, types: resolved.types.map(t => t.type), trustId: pushed.data.id },
+    });
+    return NextResponse.json({ ok: true, id: copied?.id ?? null, code: copied?.code ?? row.code });
   }
 
   const { data: created, error } = await admin.from('production_cases')

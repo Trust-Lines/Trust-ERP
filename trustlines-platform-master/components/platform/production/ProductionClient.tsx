@@ -14,6 +14,7 @@ import { QuickProjectForm } from '@/components/platform/projects/QuickProjectFor
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import type { RequiredField } from '@/lib/settings/projectRequired';
 import { CreateBlockPanel } from './CreateBlockPanel';
+import { useTrustLive } from './useTrustLive';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu';
@@ -104,6 +105,8 @@ export function ProductionClient({ access, newProject, mode = 'production', canE
   }, [payMode]);
 
   useEffect(() => { void load(); }, [load]);
+  // Two-way Trust link: a change in the Trust System shows here within seconds.
+  useTrustLive(() => { void load(); });
   useEffect(() => {
     void fetch('/api/production/vendors').then(r => (r.ok ? r.json() : null)).then(r => { if (r?.vendors) setVendors(r.vendors); }).catch(() => {});
   }, []);
