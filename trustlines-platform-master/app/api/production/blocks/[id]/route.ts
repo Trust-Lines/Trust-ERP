@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireProductionWrite } from '@/lib/production/guard';
 import { PROD_KEYS } from '@/lib/production/access';
 import { logAudit } from '@/lib/audit/log';
+import { pfOwnerForProject } from '@/lib/production/pfCode';
+import { codeWithNumber, nameWithCode, rewritePfCode } from '@/lib/production/renumber';
+import { ProjectNumberError, usedProjectNumbers } from '@/lib/projects/number';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +12,7 @@ export const dynamic = 'force-dynamic';
 // Trust System "ProjectMenu" behaviour on T-ERP's own data:
 //   PATCH  ?kind=project|direct_order|missing_extra
 //          { isUrgent } | { name } | { address } | { bucket } | { types: { add: [{ type, customTypeCode? }], remove: [type] } }
+//          | { projectNo } (projects only, its own Roles switch: renumbers the project + its PF codes)
 //   DELETE ?kind=…   → the project / case goes to the trash (deleted_at), never removed.
 // A block is a T-ERP project (kind=project) or a production case (Direct Order / Missing & Extra).
 
@@ -35,12 +39,17 @@ function splitName(full: string | null): { head: string; address: string } {
 }
 
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const { user, admin, deny } = await requireProductionWrite(PROD_KEYS.editProjects);
+  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const renumber = 'projectNo' in body;
+  const { user, admin, deny } = await requireProductionWrite(renumber ? PROD_KEYS.editProjectNo : PROD_KEYS.editProjects);
   if (deny) return deny;
   const { id } = await params;
   const kind = kindOf(req);
   if (!kind) return NextResponse.json({ error: 'Invalid kind' }, { status: 400 });
-  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  if (renumber) {
+    if (kind !== 'project') return NextResponse.json({ error: 'Only projects have a project number' }, { status: 400 });
+    return changeProjectNo(admin, user.id, id, String(body.projectNo ?? '').trim());
+  }
 
   const table = kind === 'project' ? 'projects' : 'production_cases';
   const { data: block } = await admin.from(table)
@@ -130,6 +139,50 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     resource: `${kind}:${id}`, newValue: update,
   });
   return NextResponse.json({ ok: true });
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function changeProjectNo(admin: any, actorId: string, id: string, next: string) {
+  if (!/^\d{1,6}$/.test(next) || Number(next) < 1) return NextResponse.json({ error: 'The project number must be a number' }, { status: 400 });
+  next = String(Number(next));
+  const { data: proj } = await admin.from('projects').select('id, code, name, trust_raw').eq('id', id).is('deleted_at', null).maybeSingle() as {
+    data: { id: string; code: string; name: string | null; trust_raw: Record<string, unknown> | null } | null;
+  };
+  if (!proj) return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+  const oldNo = pfOwnerForProject(proj.code, proj.trust_raw?.projectNo as string | undefined);
+  const newCode = codeWithNumber(proj.code, next);
+  if (newCode === proj.code && oldNo === next) return NextResponse.json({ ok: true, unchanged: true });
+
+  // Project numbers are global in T-ERP: refuse one that is used anywhere else.
+  let used: Set<number>;
+  try { used = await usedProjectNumbers(admin); } catch (e) {
+    return NextResponse.json({ error: e instanceof ProjectNumberError ? e.message : 'Could not check the project number' }, { status: 503 });
+  }
+  if (used.has(Number(next))) return NextResponse.json({ error: `Project number ${next} is already used by another project` }, { status: 409 });
+  const { data: clash } = await admin.from('projects').select('id').eq('code', newCode).neq('id', id).limit(1);
+  if (clash?.length) return NextResponse.json({ error: `A project with the code ${newCode} already exists` }, { status: 409 });
+
+  const { error } = await admin.from('projects').update({
+    code: newCode, name: nameWithCode(proj.name, proj.code, newCode), updated_at: now(),
+    ...(proj.trust_raw && proj.trust_raw.projectNo != null ? { trust_raw: { ...proj.trust_raw, projectNo: next } } : {}),
+  }).eq('id', id);
+  if (error) return NextResponse.json({ error: 'Failed to change project number' }, { status: 500 });
+
+  // PF codes (trashed rows too: they hold their numbers), one row after another.
+  const { data: rows } = await admin.from('production_items').select('id, pf_code').eq('project_id', id).eq('source', 'project')
+    .like('pf_code', `%-${oldNo}-%`) as { data: { id: string; pf_code: string }[] | null };
+  let rewritten = 0;
+  for (const r of rows ?? []) {
+    const pf = rewritePfCode(r.pf_code, oldNo, next);
+    if (!pf) continue;
+    const { error: e } = await admin.from('production_items').update({ pf_code: pf, updated_at: now() }).eq('id', r.id);
+    if (!e) rewritten++;
+  }
+  await logAudit({
+    actorId, action: 'production.project_no_changed', projectId: id, resource: `project:${id}`,
+    oldValue: { code: proj.code, number: oldNo }, newValue: { code: newCode, number: next, pfCodesRewritten: rewritten },
+  });
+  return NextResponse.json({ ok: true, code: newCode, pfCodesRewritten: rewritten });
 }
 
 export async function DELETE(req: NextRequest, { params }: Params) {

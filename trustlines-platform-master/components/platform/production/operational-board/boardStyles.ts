@@ -19,7 +19,7 @@ export const WIDTHS: Partial<Record<ColumnKey, number>> = {
 export const MONEY_COLS: ColumnKey[] = ['pfUsd', 'pfTl', 'invoice', 'invoiceTl'];
 export const NO_ACCESS: ProductionAccess = {
   tabProjects: false, tabMissingExtra: false, tabDirectOrders: false, viewMoney: false, export: false, editStatus: false,
-  editRows: false, deleteRows: false, editProjects: false, deleteProjects: false, todo: false, groups: false, half: false,
+  editRows: false, deleteRows: false, editProjects: false, editProjectNo: false, deleteProjects: false, todo: false, groups: false, half: false,
   viewPf: false, viewPo: false, viewMultiplier: false,
 };
 // Figma "Projects table" (TRUST-LINES ERP 728:13023, colours 728:14366 / 14370 / 14374 / 14378): a
