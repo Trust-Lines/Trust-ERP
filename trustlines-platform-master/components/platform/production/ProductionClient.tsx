@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import Link from 'next/link';
 import { Filter, FolderOutput, Loader2, Maximize2, Pencil, Plus, Search, X } from 'lucide-react';
 import { useGrowFullscreen } from './useGrowFullscreen';
 import { toast } from 'sonner';
@@ -11,6 +10,10 @@ import {
   ManageGroupsModal, QUICK_LABEL, QuickChips, TodoModal, makeQuickMatcher, useProductionFlags, type QuickToken,
 } from './ProductionFlags';
 import { PageCrumbs } from '@/components/platform/shared/PageCrumbs';
+import { QuickProjectForm } from '@/components/platform/projects/QuickProjectForm';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import type { RequiredField } from '@/lib/settings/projectRequired';
+import { CreateBlockPanel } from './CreateBlockPanel';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu';
@@ -49,8 +52,11 @@ const halfLabel = (t: string) => (t === 'UNASSIGNED' ? 'Unassigned' : `${t.split
 const containerKey = (s: string | null | undefined) => String(s ?? '').trim().toLowerCase();
 const statusLabel = new Map(STATUS_OPTIONS.map(o => [o.value, o.label]));
 
-export function ProductionClient({ access, canAddProject = false, mode = 'production', canEditPayments = false }: {
-  access: ProductionAccess; canAddProject?: boolean;
+/** What + Add Project's side panel needs (T-ERP's new-project form); absent without "Open new projects". */
+export interface NewProjectSetup { required: RequiredField[]; currentUserId: string; tlinesPms: { id: string; name: string }[]; trustlinesPms: { id: string; name: string }[] }
+
+export function ProductionClient({ access, newProject, mode = 'production', canEditPayments = false }: {
+  access: ProductionAccess; newProject?: NewProjectSetup;
   /** Payments: may type into the accounting cells (Roles page → "Edit payments"). */
   canEditPayments?: boolean;
   /** 'payments': the Payments page — the same board, read only, with the accounting tables. */
@@ -60,6 +66,8 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
   // Tabs the role may open (Roles page → Production Board).
   const tabs = TABS.filter(t => (t === 'Projects' ? access.tabProjects : t === 'Missing Extra' ? access.tabMissingExtra : access.tabDirectOrders));
   const [activeTab, setActiveTab] = useState<Tab>(tabs[0] ?? 'Projects');
+  // + Add Project / + Create Missing/Extra / + Create Direct Order side panels.
+  const [creating, setCreating] = useState<null | 'project' | 'missing_extra' | 'direct_order'>(null);
   const [exporting, setExporting] = useState(false);
   const [data, setData]   = useState<BoardData | null>(null);
   const [search, setSearch] = useState('');
@@ -289,10 +297,11 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
             {exporting ? <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> : <FolderOutput size={16} aria-hidden />}
             Export Excel
           </button>}
-          {canAddProject && !payMode && (
-            <Link href="/projects/new" className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-ui-btn-accent px-6 text-[13px] font-medium text-ui-btn-accent-fg no-underline hover:brightness-95">
-              <Plus size={16} aria-hidden /> Add Project
-            </Link>
+          {!payMode && (activeTab === 'Projects' ? !!newProject : access.createCases) && (
+            <button type="button" onClick={() => setCreating(TAB_KIND[activeTab])}
+              className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border-0 bg-ui-btn-accent px-6 text-[13px] font-medium text-ui-btn-accent-fg hover:brightness-95">
+              <Plus size={16} aria-hidden /> {activeTab === 'Projects' ? 'Add Project' : activeTab === 'Missing Extra' ? 'Create Missing/Extra' : 'Create Direct Order'}
+            </button>
           )}
         </div>
       </div>
@@ -394,6 +403,23 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
         )}
       </div>
 
+      {newProject && !payMode && (
+        <Sheet open={creating === 'project'} onOpenChange={o => { if (!o) setCreating(null); }}>
+          <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
+            <SheetHeader><SheetTitle>Add Project</SheetTitle></SheetHeader>
+            <div className="px-4 pb-6">
+              {creating === 'project' && (
+                <QuickProjectForm from="board" required={newProject.required} currentUserId={newProject.currentUserId}
+                  tlinesPms={newProject.tlinesPms} trustlinesPms={newProject.trustlinesPms}
+                  onCancel={() => setCreating(null)} onDone={() => { setCreating(null); void load(); }} />
+              )}
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
+      {access.createCases && !payMode && (['missing_extra', 'direct_order'] as const).map(k => (
+        <CreateBlockPanel key={k} kind={k} open={creating === k} onOpenChange={o => setCreating(o ? k : null)} onCreated={() => void load()} />
+      ))}
       {projectsTab && <TodoModal open={todoOpen} onOpenChange={setTodoOpen} flags={pf.flags} projects={(data ?? EMPTY)['Projects']} onChanged={() => void pf.reload()} />}
       {projectsTab && <ManageGroupsModal open={groupsOpen} onOpenChange={setGroupsOpen} groups={pf.groups} canEdit={access.groups} onChanged={() => void pf.reload()} />}
 

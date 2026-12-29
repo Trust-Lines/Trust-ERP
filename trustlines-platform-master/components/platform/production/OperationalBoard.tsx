@@ -201,6 +201,11 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
           {cellValue(col, item)}
         </td>
       );
+      if (col === 'pfCode' && item.pfManual) return (
+        <EditableCell key={col} kind="text" value={item.pfCode} display={cellValue(col, item)} editable={canRows && !!item.id}
+          label={`PF code, ${item.type ?? ''}`} className="font-mono text-[13px] leading-[1.4]"
+          onSave={v => void actions.patchItem(item.id!, { pf_code: v }, { pfCode: v == null ? null : String(v).toUpperCase() }).catch(() => {})} />
+      );
       if (col === 'containerNo') return (
         <td key={col} {...dragData('container', item, canRows)} className={cn(TD, canRows && item.id && 'cursor-pointer select-none hover:bg-ui-hover-bg')}
           onClick={canRows && item.id ? e => setPicker({ kind: 'container', item, rect: e.currentTarget.getBoundingClientRect() }) : undefined}>

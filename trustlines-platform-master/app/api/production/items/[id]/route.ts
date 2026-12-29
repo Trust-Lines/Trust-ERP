@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
 const EDITABLE = new Set([
   'vendor_id', 'order_type', 'po_sign_status', 'pf_sign_status', 'status',
   'std', 'etd', 'rtr', 'rtd', 'ftd', 'po_usd', 'pf_usd', 'pf_tl', 'invoice', 'invoice_tl', 'expenses_usd', 'expenses_tl',
-  'payment_rule', 'container_no', 'container_date', 'status_note', 'price_notes',
+  'payment_rule', 'container_no', 'container_date', 'status_note', 'price_notes', 'pf_code',
   'assigned_to', 'priority', 'start_date', 'target_date',
 ]);
 const MONEY_FIELDS = new Set(['pf_usd', 'pf_tl', 'invoice', 'invoice_tl', 'expenses_usd', 'expenses_tl']);
@@ -34,7 +34,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
   const { user, role, admin, deny } = await requireProductionWrite(keys.size ? [...keys] : 'edit.production');
   if (deny) return deny;
-  if (NO_PF_ROLES.has(role) && sent.some(k => k === 'pf_sign_status' || k === 'po_usd' || k === 'price_notes' || MONEY_FIELDS.has(k))) {
+  if (NO_PF_ROLES.has(role) && sent.some(k => k === 'pf_sign_status' || k === 'po_usd' || k === 'price_notes' || k === 'pf_code' || MONEY_FIELDS.has(k))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
   const { id } = await params;
@@ -99,7 +99,24 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const eligible = !!nextVendorId && (isCase || PF_CODE_SIGN_STATUSES.has(String(nextPfSign ?? '')));
   const wasEligible = !!item.vendor_id && (isCase || PF_CODE_SIGN_STATUSES.has(String(item.pf_sign_status ?? '')));
 
-  if (!eligible) {
+  // Direct Order rows of a custom type: the PF code may be typed (Trust System §21). Changing the
+  // vendor / order type in the same request still works the code out below.
+  if ('pf_code' in update) {
+    let manualOk = false;
+    if (item.case_id && item.custom_type_code) {
+      const { data: c } = await admin.from('production_cases').select('kind').eq('id', item.case_id).maybeSingle() as { data: { kind: string } | null };
+      manualOk = c?.kind === 'direct_order';
+    }
+    if (!manualOk) return NextResponse.json({ error: 'The PF code is worked out by the system' }, { status: 400 });
+    const t = update.pf_code == null ? '' : String(update.pf_code).trim().toUpperCase();
+    if (t && !/^[A-Z0-9][A-Z0-9-]{0,39}$/.test(t)) return NextResponse.json({ error: 'PF code: letters, digits and dashes only' }, { status: 400 });
+    update.pf_code = t || null;
+  }
+  const manualPf = 'pf_code' in update && !('vendor_id' in update) && !('order_type' in update);
+
+  if (manualPf) {
+    // Typed by hand: kept as typed.
+  } else if (!eligible) {
     if (item.pf_code) update.pf_code = null;
   } else {
     const { data: vendor } = await admin.from('suppliers').select('*').eq('id', nextVendorId).single() as {

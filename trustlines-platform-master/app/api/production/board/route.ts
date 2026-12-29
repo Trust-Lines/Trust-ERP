@@ -208,7 +208,8 @@ export async function GET(req: Request) {
     isUrgent: c.is_urgent,
     halfOfYear: c.half_of_year, halfYear: c.half_year,
     containerDate: c.container_date,
-    items: (extraItems ?? []).filter(it => it.case_id === c.id).sort((a, b) => (a.sort_index ?? 0) - (b.sort_index ?? 0)).map(mapItem),
+    items: (extraItems ?? []).filter(it => it.case_id === c.id).sort((a, b) => (a.sort_index ?? 0) - (b.sort_index ?? 0))
+      .map(it => ({ ...mapItem(it), ...(kind === 'direct_order' && it.custom_type_code && acc.viewPf ? { pfManual: true } : {}) })),
   })).filter(p => p.items.length > 0);
 
   return NextResponse.json(

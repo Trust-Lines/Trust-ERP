@@ -18,13 +18,16 @@ import type { RequiredField } from '@/lib/settings/projectRequired';
 
 type Person = { id: string; name: string };
 
-export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trustlinesPms, from = 'projects', canSendToTrust = false }: {
+export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trustlinesPms, from = 'projects', canSendToTrust = false, onDone, onCancel }: {
+  /** Production Board side panel (from="board"): called after the project is open / on Cancel. */
+  onDone?: (project: { id: string; code: string }) => void; onCancel?: () => void;
   /** What an admin made required (Settings → Project form). Region and service line always are. */
   required?: RequiredField[]; currentUserId: string; tlinesPms: Person[]; trustlinesPms: Person[];
   /** Where the form was opened: the dashboard version asks where the project starts and goes back there. */
-  from?: 'projects' | 'dashboard'; canSendToTrust?: boolean;
+  from?: 'projects' | 'dashboard' | 'board'; canSendToTrust?: boolean;
 }) {
   const onBoard = from === 'dashboard';
+  const inPanel = from === 'board';
   const backHref = onBoard ? '/dashboard' : '/projects';
   const stages = START_STAGES.filter(s => s !== 'trust' || canSendToTrust);
   const [startStage, setStartStage] = useState<StartStage>('opportunity');
@@ -105,6 +108,7 @@ export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trus
       toast.success(`${body.project.code} is open`, {
         description: `${folders} Send it to Trust from the project page when you are ready.`,
       });
+      if (inPanel) { onDone?.(body.project); return; }
       router.push(`/projects/${body.project.id}`);
     } catch {
       toast.error('Could not reach the server — try again');
@@ -116,6 +120,7 @@ export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trus
   const label = 'form-label';
   return (
     <div style={{ maxWidth: 760 }}>
+      {!inPanel && <>
       <PageCrumbs items={[onBoard ? { label: 'Dashboard', href: '/dashboard' } : { label: 'Projects', href: '/projects' }, { label: 'New project' }]} />
       <h1 className="m-0 mt-2 text-[28px] font-semibold leading-[1.35] text-[var(--color-secondary-700)] dark:text-ui-heading">New project</h1>
       <p className="m-0 mb-5 text-[13px] text-ui-body">
@@ -123,6 +128,12 @@ export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trus
           ? <>Opens the project with the next free number and its Dropbox folders, on the dashboard. It goes to the Trust System only if you pick <strong>Send to Trust now</strong>.</>
           : <>Opens the project with the next free number and its Dropbox folders. It goes to the Trust System only when you press <strong>Send to Trust</strong> on the project page.</>}
       </p>
+      </>}
+      {inPanel && (
+        <p className="m-0 mb-4 text-[13px] text-ui-body">
+          Opens the project with the next free number and its Dropbox folders. It shows on the board with an empty row for each type.
+        </p>
+      )}
 
       <form
         onSubmit={e => { e.preventDefault(); void submit(); }}
@@ -227,7 +238,7 @@ export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trus
           <button type="submit" className="btn btn-primary" disabled={missing.length > 0 || busy}>
             {busy ? 'Opening the project…' : 'Open project'}
           </button>
-          <button type="button" className="btn btn-ghost" onClick={() => router.push(backHref)} disabled={busy}>Cancel</button>
+          <button type="button" className="btn btn-ghost" onClick={() => (inPanel ? onCancel?.() : router.push(backHref))} disabled={busy}>Cancel</button>
         </div>
       </form>
     </div>
