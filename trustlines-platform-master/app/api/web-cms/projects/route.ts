@@ -3,7 +3,7 @@ import { requireRole } from '@/lib/permissions/requireApi';
 import { MARKETING_MANAGE_ROLES, MARKETING_WRITE_ROLES, MARKETING_READ_ROLES } from '@/lib/marketing/roles';
 import { logAudit } from '@/lib/audit/log';
 import { parseProjectPayload } from '@/lib/web-cms/projectPayload';
-import { checkAccessCodes, parsePrivacy, setProjectCodes } from '@/lib/web-cms/accessCodes';
+import { checkAccessCodes, parsePrivacy, privacyAudit, privacyColumns, setProjectCodes } from '@/lib/web-cms/accessCodes';
 import { pingWebsite } from '@/lib/web-cms/revalidate';
 import { checkWorkTypes, parseWorkTypeSlugs } from '@/lib/web-cms/workTypes';
 
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { data: project, error } = await admin.from('web_projects')
-    .insert({ ...parsed.project, ...(wt.slugs ? { work_types: wt.slugs } : {}), ...(privacy ? { is_private: privacy.isPrivate } : {}) }).select('*').single();
+    .insert({ ...parsed.project, ...(wt.slugs ? { work_types: wt.slugs } : {}), ...privacyColumns(privacy) }).select('*').single();
   if (error) {
     const dup = error.code === '23505';
     return NextResponse.json({ error: dup ? 'That slug is already used by another project' : error.message }, { status: dup ? 409 : 500 });
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     if (e) return NextResponse.json({ error: `Project saved, access codes failed: ${e}`, id: pid }, { status: 500 });
   }
 
-  await logAudit({ actorId: user.id, action: 'web_project.created', resource: `web_project:${pid}`, newValue: { title: parsed.project.title, ...(privacy ? { is_private: privacy.isPrivate, access_code_ids: privacy.codeIds } : {}) } });
+  await logAudit({ actorId: user.id, action: 'web_project.created', resource: `web_project:${pid}`, newValue: { title: parsed.project.title, ...privacyAudit(privacy) } });
   const refreshed = await pingWebsite();
   return NextResponse.json({ project, refreshed }, { status: 201 });
 }

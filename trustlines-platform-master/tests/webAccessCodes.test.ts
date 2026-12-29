@@ -8,10 +8,10 @@ vi.mock('@/lib/permissions/requireApi', () => ({ requireRole }));
 vi.mock('@/lib/audit/log', () => ({ logAudit }));
 vi.mock('@/lib/web-cms/revalidate', () => ({ pingWebsite }));
 
-import { codeStatus, generateAccessCode, parseAccessCode, parsePrivacy, setCodeProjects } from '@/lib/web-cms/accessCodes';
+import { codeStatus, generateAccessCode, parseAccessCode, parsePrivacy, privacyColumns, setCodeProjects } from '@/lib/web-cms/accessCodes';
 import { POST } from '@/app/api/web-cms/access-codes/route';
 import { PUT as changeCode } from '@/app/api/web-cms/access-codes/[id]/code/route';
-import { PUT as saveProject } from '@/app/api/web-cms/projects/[id]/route';
+import { PATCH as patchProject, PUT as saveProject } from '@/app/api/web-cms/projects/[id]/route';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const [A, B, C] = ['a', 'b', 'c'].map(x => `${x.repeat(8)}-1111-4111-8111-111111111111`);
@@ -29,6 +29,7 @@ function fakeAdmin(rows: Record<string, unknown> = {}) {
       maybeSingle: async () => ({ data: (rows[table] as unknown[] | undefined)?.[0] ?? null, error: null }),
       in: (_c: string, ids: unknown) => { if (write) write.ids = ids; return q; },
     };
+    q.single = q.maybeSingle;
     for (const m of ['select', 'eq', 'order', 'limit']) q[m] = () => q;
     for (const op of ['delete', 'upsert', 'update', 'insert']) {
       q[op] = (value?: unknown) => { write = { table, op, value }; writes.push(write); return q; };
@@ -56,6 +57,15 @@ describe('access code helpers', () => {
   it('leaves privacy alone when it is not sent', () => {
     expect(parsePrivacy(undefined)).toEqual({ privacy: undefined });
     expect('error' in parsePrivacy({ isPrivate: true, codeIds: ['nope'] })).toBe(true);
+  });
+
+  it('keeps a region only on a private project', () => {
+    expect('error' in parsePrivacy({ isPrivate: true, codeIds: [], region: 'EAST' })).toBe(true);
+    expect(parsePrivacy({ isPrivate: true, codeIds: [], region: 'WEST' })).toEqual({ privacy: { isPrivate: true, codeIds: [], region: 'WEST' } });
+    expect(privacyColumns({ isPrivate: true, codeIds: [], region: 'NE' })).toEqual({ is_private: true, region: 'NE' });
+    expect(privacyColumns({ isPrivate: false, codeIds: [], region: 'NE' })).toEqual({ is_private: false, region: null });
+    expect(privacyColumns({ isPrivate: false, codeIds: [] }, true)).toEqual({ is_private: false, region: null });
+    expect(privacyColumns({ isPrivate: false, codeIds: [] })).toEqual({ is_private: false });
   });
 
   it('knows active, off and expired', () => {
@@ -108,6 +118,17 @@ describe('access code routes', () => {
     expect((await changeCode(req({ code: SECRET }), params(ID))).status).toBe(200);
     expect(rpc).toHaveBeenCalledWith('web_set_access_code', { p_id: ID, p_label: null, p_code: SECRET });
     expect(JSON.stringify(logAudit.mock.calls)).not.toContain(SECRET);
+  });
+
+  it('lets only the manage roles set a region', async () => {
+    const pr = allow('marketing_pr');
+    expect((await patchProject(req({ region: 'NE' }), params(ID))).status).toBe(403);
+    expect(pr.writes).toEqual([]);
+    const gm = allow('general_manager');
+    expect((await patchProject(req({ region: 'XX' }), params(ID))).status).toBe(400);
+    expect(gm.writes).toEqual([]);
+    expect((await patchProject(req({ region: 'NE' }), params(ID))).status).toBe(200);
+    expect(gm.writes).toEqual([{ table: 'web_projects', op: 'update', value: { region: 'NE' } }]);
   });
 
   it('does not let marketing_pr change a project\'s privacy', async () => {

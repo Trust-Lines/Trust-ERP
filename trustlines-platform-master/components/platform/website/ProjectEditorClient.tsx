@@ -29,7 +29,7 @@ export interface EditorProject {
 export interface EditorPhoto { image_url: string; alt: string }
 
 interface Props {
-  initial: { project: EditorProject; photos: EditorPhoto[]; sections: EditorSection[]; workTypes: string[]; isPrivate: boolean };
+  initial: { project: EditorProject; photos: EditorPhoto[]; sections: EditorSection[]; workTypes: string[]; isPrivate: boolean; region: string | null | undefined };
   canEdit: boolean;
   siteUrl: string;
   /** All types of work, or null when migration 123 is not applied yet (the picker is then hidden). */
@@ -55,6 +55,7 @@ export function ProjectEditorClient({ initial, canEdit, siteUrl, workTypes, acce
   const [sections, setSections] = useState(initial.sections);
   const [picked, setPicked] = useState<string[]>(initial.workTypes);
   const [isPrivate, setIsPrivate] = useState(initial.isPrivate);
+  const [region, setRegion] = useState(initial.region);
   const [codeIds, setCodeIds] = useState<string[]>(() =>
     (accessCodes ?? []).filter(c => initial.project.id && c.project_ids.includes(initial.project.id)).map(c => c.id));
   const [slugTouched, setSlugTouched] = useState(initial.project.id !== null);
@@ -89,7 +90,7 @@ export function ProjectEditorClient({ initial, canEdit, siteUrl, workTypes, acce
         photos, sections,
         // Only sent when the picker is available, so saving keeps working before migration 123.
         ...(workTypes ? { workTypes: picked } : {}),
-        ...(accessCodes && canManageAccess ? { privacy: { isPrivate, codeIds } } : {}),
+        ...(accessCodes && canManageAccess ? { privacy: { isPrivate, codeIds, region } } : {}),
       };
       const res = await fetch(isNew ? '/api/web-cms/projects' : `/api/web-cms/projects/${project.id}`, {
         method: isNew ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
@@ -232,7 +233,7 @@ export function ProjectEditorClient({ initial, canEdit, siteUrl, workTypes, acce
             {accessCodes && (
               <ProjectPrivacyFields
                 codes={accessCodes} isPrivate={isPrivate} onPrivateChange={setIsPrivate}
-                codeIds={codeIds} onCodeIdsChange={setCodeIds} isPublished={project.is_published} disabled={!canManageAccess}
+                codeIds={codeIds} onCodeIdsChange={setCodeIds} region={region} onRegionChange={setRegion} isPublished={project.is_published} disabled={!canManageAccess}
               />
             )}
             {label('URL slug')}
