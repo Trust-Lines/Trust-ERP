@@ -1295,8 +1295,8 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   canArchive?: boolean;
   /** Make a project Priority / change its step times (Roles page → "Set project deadlines"). */
   canEditTimeline?: boolean;
-  /** Dashboard card → Partial shipped (Roles page "Mark partial shipments"; never a T-Lines PM). */
-  canPartialShip?: boolean;
+  /** Dashboard card → Partial shipped: every project, or only the person's own (Roles page). */
+  canPartialShip?: 'all' | 'own' | false;
   /** Who may set a card's company in its popup: 'any' always, 'empty' only when it has none. */
   /** The viewer's id (task lists: an assignee may tick their own task done). */
   meId?: string | null;
