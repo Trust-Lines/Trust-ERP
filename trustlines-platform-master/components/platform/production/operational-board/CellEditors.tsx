@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { TD } from './boardStyles';
+import { NoteDot } from './BoardNotes';
 
 // Production Board cell editors (Trust System §7): STD / ETD / RTR / RTD / FTD and CONTAINER DATE
 // take a date, PF/USD · PF/TL · INV/USD · INV/TL a number, PAYMENT RULE a rule (pick a used one or
@@ -37,7 +38,8 @@ export function parseCell(kind: EditKind, text: string): string | number | null 
   return t;
 }
 
-export function EditableCell({ kind, value, display, editable, label, suggestions, className, onSave }: {
+export function EditableCell({ kind, value, display, editable, label, suggestions, className, onSave, note, data }: {
+  note?: string | null; data?: Record<string, string>;
   kind: EditKind; value: unknown; display: React.ReactNode; editable: boolean; label: string;
   /** PAYMENT RULE: the rules already used on the board, offered while typing. */
   suggestions?: string[];
@@ -58,7 +60,7 @@ export function EditableCell({ kind, value, display, editable, label, suggestion
     onSave(next);
   }
   return (
-    <td className={cn(TD, editing && 'overflow-visible px-1 py-1', editable && !editing && 'cursor-pointer hover:bg-ui-hover-bg', className)}
+    <td {...data} className={cn(TD, 'relative', editing && 'overflow-visible px-1 py-1', editable && !editing && 'cursor-pointer hover:bg-ui-hover-bg', className)}
       tabIndex={editable && !editing ? 0 : undefined}
       aria-label={editable && !editing ? `${label}: ${toText(kind, value) || 'empty'} — click to edit` : undefined}
       onClick={editing ? undefined : start}
@@ -84,6 +86,7 @@ export function EditableCell({ kind, value, display, editable, label, suggestion
           {listId && <datalist id={listId}>{suggestions!.map(s => <option key={s} value={s} />)}</datalist>}
         </span>
       ) : display}
+      {note && !editing && <NoteDot text={note} />}
     </td>
   );
 }

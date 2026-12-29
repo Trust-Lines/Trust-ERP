@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
 const EDITABLE = new Set([
   'vendor_id', 'order_type', 'po_sign_status', 'pf_sign_status', 'status',
   'std', 'etd', 'rtr', 'rtd', 'ftd', 'po_usd', 'pf_usd', 'pf_tl', 'invoice', 'invoice_tl', 'expenses_usd', 'expenses_tl',
-  'payment_rule', 'container_no', 'container_date',
+  'payment_rule', 'container_no', 'container_date', 'status_note', 'price_notes',
   'assigned_to', 'priority', 'start_date', 'target_date',
 ]);
 const MONEY_FIELDS = new Set(['pf_usd', 'pf_tl', 'invoice', 'invoice_tl', 'expenses_usd', 'expenses_tl']);
@@ -19,6 +19,7 @@ const MONEY_FIELDS = new Set(['pf_usd', 'pf_tl', 'invoice', 'invoice_tl', 'expen
 // only ever set by a status change.
 const DATE_FIELDS = new Set(['std', 'etd', 'rtr', 'rtd', 'ftd', 'container_date']);
 const TEXT_FIELDS = new Set(['payment_rule', 'container_no']);
+const PRICE_NOTE_KEYS = new Set(['pfUsd', 'pfTl', 'invoice', 'invoiceTl']);
 
 export async function PATCH(req: NextRequest, { params }: Params) {
   // Roles page → Production Board: status cells need "Change statuses", the other fields "Edit
@@ -28,12 +29,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const keys = new Set<string>();
   for (const k of sent) {
     keys.add(STATUS_FIELDS.has(k) ? PROD_KEYS.editStatus : PROD_KEYS.editRows);
-    if (MONEY_FIELDS.has(k)) keys.add(PROD_KEYS.viewMoney);
+    if (MONEY_FIELDS.has(k) || k === 'price_notes') keys.add(PROD_KEYS.viewMoney);
     if (k === 'po_usd') keys.add(PROD_KEYS.viewPo);
   }
   const { user, role, admin, deny } = await requireProductionWrite(keys.size ? [...keys] : 'edit.production');
   if (deny) return deny;
-  if (NO_PF_ROLES.has(role) && sent.some(k => k === 'pf_sign_status' || k === 'po_usd' || MONEY_FIELDS.has(k))) {
+  if (NO_PF_ROLES.has(role) && sent.some(k => k === 'pf_sign_status' || k === 'po_usd' || k === 'price_notes' || MONEY_FIELDS.has(k))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
   const { id } = await params;
@@ -68,6 +69,20 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     } else if (DATE_FIELDS.has(k)) {
       if (v === '' || v == null) update[k] = null;
       else if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) return NextResponse.json({ error: 'Dates must be YYYY-MM-DD' }, { status: 400 });
+    } else if (k === 'status_note') {
+      const t = v == null ? '' : String(v).trim();
+      if (t.length > 2000) return NextResponse.json({ error: 'Notes are limited to 2000 characters' }, { status: 400 });
+      update[k] = t || null;
+    } else if (k === 'price_notes') {
+      if (v != null && (typeof v !== 'object' || Array.isArray(v))) return NextResponse.json({ error: 'Invalid price notes' }, { status: 400 });
+      const out: Record<string, string> = {};
+      for (const [nk, nv] of Object.entries((v ?? {}) as Record<string, unknown>)) {
+        if (!PRICE_NOTE_KEYS.has(nk)) return NextResponse.json({ error: 'Invalid price notes' }, { status: 400 });
+        const t = nv == null ? '' : String(nv).trim();
+        if (t.length > 2000) return NextResponse.json({ error: 'Notes are limited to 2000 characters' }, { status: 400 });
+        if (t) out[nk] = t;
+      }
+      update[k] = Object.keys(out).length ? out : null;
     } else if (TEXT_FIELDS.has(k)) {
       const t = v == null ? '' : String(v).trim().slice(0, 200);
       update[k] = t || null;
@@ -146,7 +161,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     await maybeEmitItemsReady(admin, item.project_id, user.id);
   }
 
-  return NextResponse.json({ item: updated });
+  // Only what every role that may edit a row may see (no prices / PO / PF for roles without them):
+  // the board reloads its own role-filtered data after a save.
+  return NextResponse.json({ item: { id, ...(NO_PF_ROLES.has(role) ? {} : { pf_code: updated?.pf_code ?? null }) } });
 }
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
