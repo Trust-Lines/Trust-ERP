@@ -4,13 +4,16 @@ import { PageCrumbs } from '@/components/platform/shared/PageCrumbs';
 import { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Plus, Pencil, SquareArrowOutUpRight, Eye, EyeOff, AlertTriangle, Image as ImageIcon, Newspaper } from 'lucide-react';
+import { Plus, Pencil, SquareArrowOutUpRight, Eye, EyeOff, AlertTriangle, Image as ImageIcon, Newspaper, Lock } from 'lucide-react';
 import { BLOG_CATEGORIES, PROJECT_CATEGORIES, thumb, type ProjectsPageSettings } from '@/lib/web-cms/config';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 import { PageHeaderForm } from './PageHeaderForm';
 import { WebLeadsClient, type WebLeadRow } from './WebLeadsClient';
 import { CategoryViews } from './CategoryViews';
+import { AccessCodesClient } from './AccessCodesClient';
+import { Badge } from '@/components/ui/badge';
+import type { AccessCodeRow } from '@/lib/web-cms/accessCodes';
 import { WorkTypesClient } from './WorkTypesClient';
 import type { WorkTypeRow } from '@/lib/web-cms/workTypes';
 import { HEADING } from '@/components/platform/shared/panelStyles';
@@ -19,13 +22,15 @@ export interface WebProjectRow {
   id: string; slug: string; title: string; category: string; location: string;
   project_type: string | null; year_built: number | null; cover_image_url: string;
   is_published: boolean; sort_order: number; updated_at: string;
+  /** Missing where migration 193 is not applied. */
+  is_private?: boolean;
 }
 export interface WebPostRow {
   id: string; slug: string; title: string; category: string; author: string;
   cover_image_url: string; published_at: string; is_published: boolean;
 }
 
-export type HubTab = 'projects' | 'blog' | 'leads' | 'work_types' | 'projects_header' | 'blog_header';
+export type HubTab = 'projects' | 'access_codes' | 'blog' | 'leads' | 'work_types' | 'projects_header' | 'blog_header';
 
 interface Props {
   projects: WebProjectRow[];
@@ -34,6 +39,9 @@ interface Props {
   projectsPage: ProjectsPageSettings;
   blogPage: ProjectsPageSettings;
   canEdit: boolean;
+  /** null = could not be read (migration 193 not applied). */
+  accessCodes: AccessCodeRow[] | null;
+  canManageAccess: boolean;
   siteUrl: string;
   imageKitReady: boolean;
   projectsError: boolean;
@@ -74,16 +82,17 @@ function StatusChip({ status }: { status: keyof typeof STATUS_TONE }) {
 
 interface ContentCardProps {
   title: string; meta: string; coverUrl: string; status: keyof typeof STATUS_TONE;
-  editHref: string; canEdit: boolean; isPublished: boolean; liveUrl: string | null;
+  editHref: string; canEdit: boolean; isPublished: boolean; isPrivate?: boolean; liveUrl: string | null;
   onToggle: () => void;
 }
 
-function ContentCard({ title, meta, coverUrl, status, editHref, canEdit, isPublished, liveUrl, onToggle }: ContentCardProps) {
+function ContentCard({ title, meta, coverUrl, status, editHref, canEdit, isPublished, isPrivate, liveUrl, onToggle }: ContentCardProps) {
   return (
     <div className={cn('flex flex-col overflow-hidden rounded-[8px] border border-ui-divider bg-ui-page-bg', !isPublished && 'opacity-80')}>
       <Link href={editHref} aria-label={`Open ${title}`} className="relative block h-[278px] border-b border-ui-divider bg-ui-surface">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {coverUrl && <img src={thumb(coverUrl, 800)} alt={title} loading="lazy" className="absolute inset-0 size-full object-cover" />}
+        {isPrivate && <Badge tone="warning" size="lg" icon={<Lock aria-hidden />} className="absolute left-3 top-3 font-semibold">Private</Badge>}
       </Link>
       <div className="flex flex-1 flex-col gap-4 bg-ui-surface p-4">
         <div className="flex items-start gap-4">
@@ -125,13 +134,14 @@ function NotReady({ what, migration }: { what: string; migration: string }) {
 }
 
 export function WebsiteHubClient({
-  projects: initialProjects, posts: initialPosts, leads, workTypes, projectsPage, blogPage, canEdit, siteUrl, imageKitReady,
+  projects: initialProjects, posts: initialPosts, leads, workTypes, projectsPage, blogPage, canEdit, accessCodes, canManageAccess, siteUrl, imageKitReady,
   projectsError, blogError, leadsError, workTypesError, initialTab,
 }: Props) {
   const [tab, setTab] = useState<HubTab>(initialTab);
   const [projects, setProjects] = useState(initialProjects);
   const [posts, setPosts] = useState(initialPosts);
   const [projectFilter, setProjectFilter] = useState<string>('all');
+  const [codeCount, setCodeCount] = useState(accessCodes?.length ?? 0);
   const [postFilter, setPostFilter] = useState<string>('all');
 
   async function toggle(kind: 'projects' | 'posts', id: string, next: boolean) {
@@ -145,11 +155,13 @@ export function WebsiteHubClient({
     toast.success(next ? 'Published on the website' : 'Hidden from the website');
   }
 
-  const shownProjects = projects.filter(p => projectFilter === 'all' || p.category === projectFilter);
+  const privateProjects = projects.filter(p => p.is_private);
+  const shownProjects = projectFilter === 'private' ? privateProjects : projects.filter(p => projectFilter === 'all' || p.category === projectFilter);
   const shownPosts = posts.filter(p => postFilter === 'all' || p.category === postFilter);
   const projectViews = [
     { value: 'all', label: 'All', count: projects.length },
     ...PROJECT_CATEGORIES.map(c => ({ value: c.value as string, label: c.label as string, count: projects.filter(p => p.category === c.value).length })),
+    ...(accessCodes ? [{ value: 'private', label: 'Private', count: privateProjects.length }] : []),
   ];
   const postViews = [
     { value: 'all', label: 'All', count: posts.length },
@@ -159,6 +171,7 @@ export function WebsiteHubClient({
 
   const tabs: { key: HubTab; label: string }[] = [
     { key: 'projects', label: `Projects (${projects.length})` },
+    { key: 'access_codes', label: `Access codes${accessCodes ? ` (${codeCount})` : ''}` },
     { key: 'blog', label: `Blog & News (${posts.length})` },
     { key: 'leads', label: `Website Leads${newLeads > 0 ? ` (${newLeads} new)` : ''}` },
     { key: 'work_types', label: 'Work types' },
@@ -230,7 +243,7 @@ export function WebsiteHubClient({
           <div className="rounded-[8px] border border-ui-divider bg-ui-page-bg">
             <EmptyState
               icon={<ImageIcon />}
-              title={`No projects${projectFilter !== 'all' ? ' in this category' : ' yet'}`}
+              title={`No projects${projectFilter !== 'all' ? ' in this view' : ' yet'}`}
               description={canEdit ? 'Click "New Project" to add the first one.' : undefined}
             />
           </div>
@@ -246,7 +259,8 @@ export function WebsiteHubClient({
                 editHref={`/marketing/website/projects/${p.id}`}
                 canEdit={canEdit}
                 isPublished={p.is_published}
-                liveUrl={p.is_published ? `${siteUrl}/projects/${p.slug}` : null}
+                isPrivate={p.is_private}
+                liveUrl={p.is_published && !p.is_private ? `${siteUrl}/projects/${p.slug}` : null}
                 onToggle={() => toggle('projects', p.id, !p.is_published)}
               />
             ))}
@@ -285,6 +299,13 @@ export function WebsiteHubClient({
           </div>
         )
       ))}
+
+      {/* Kept mounted so edits survive a tab switch. */}
+      <div hidden={tab !== 'access_codes'}>
+        {accessCodes ? (
+          <AccessCodesClient initial={accessCodes} privateProjects={privateProjects} canManage={canManageAccess} onCountChange={setCodeCount} />
+        ) : <NotReady what="Access codes" migration="Migration 193 (web_access_codes)" />}
+      </div>
 
       {tab === 'work_types' && <WorkTypesClient initial={workTypes} canEdit={canEdit} siteUrl={siteUrl} loadError={workTypesError} />}
 

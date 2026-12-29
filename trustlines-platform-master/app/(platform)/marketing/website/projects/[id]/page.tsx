@@ -2,11 +2,12 @@ import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requirePage } from '@/lib/permissions/requirePage';
-import { MARKETING_WRITE_ROLES } from '@/lib/marketing/roles';
+import { MARKETING_MANAGE_ROLES, MARKETING_WRITE_ROLES } from '@/lib/marketing/roles';
 import {
   ProjectEditorClient, type EditorPhoto, type EditorProject, type EditorSection,
 } from '@/components/platform/website/ProjectEditorClient';
 import { WEBSITE_URL } from '@/lib/web-cms/config';
+import { loadAccessCodes } from '@/lib/web-cms/accessCodes';
 import type { WorkTypeRow } from '@/lib/web-cms/workTypes';
 
 export const dynamic = 'force-dynamic';
@@ -27,11 +28,14 @@ export default async function WebsiteProjectPage({ params }: { params: Promise<{
   const { data: profile } = await admin.from('profiles').select('role').eq('id', user!.id).single();
   const canEdit = MARKETING_WRITE_ROLES.includes(profile?.role ?? '');
 
-  const types = await admin.from('web_work_types').select('id, slug, label, icon_url, sort_order, is_active')
-    .order('sort_order', { ascending: true }).order('created_at', { ascending: true });
+  const [types, accessCodes] = await Promise.all([
+    admin.from('web_work_types').select('id, slug, label, icon_url, sort_order, is_active')
+      .order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
+    loadAccessCodes(admin),
+  ]);
   const workTypes = types.error ? null : (types.data ?? []) as WorkTypeRow[];
 
-  let initial = { project: EMPTY, photos: [] as EditorPhoto[], sections: [] as EditorSection[], workTypes: [] as string[] };
+  let initial = { project: EMPTY, photos: [] as EditorPhoto[], sections: [] as EditorSection[], workTypes: [] as string[], isPrivate: false };
 
   if (id === 'new') {
     if (!canEdit) notFound();
@@ -49,6 +53,7 @@ export default async function WebsiteProjectPage({ params }: { params: Promise<{
         cover_image_url: p.cover_image_url, cover_image_alt: p.cover_image_alt ?? '',
         is_published: p.is_published, sort_order: p.sort_order,
       },
+      isPrivate: p.is_private === true,
       workTypes: (p.work_types as string[] | null | undefined) ?? [],
       photos: (photos.data ?? []).map((x: { image_url: string; alt: string | null }) => ({ image_url: x.image_url, alt: x.alt ?? '' })),
       sections: (sections.data ?? []).map((x: { heading: string | null; body: string | null; image_url: string | null; image_alt: string | null }) => ({
@@ -59,7 +64,10 @@ export default async function WebsiteProjectPage({ params }: { params: Promise<{
 
   return (
     <div style={{ padding: '24px 32px' }}>
-      <ProjectEditorClient key={id} initial={initial} canEdit={canEdit} siteUrl={WEBSITE_URL} workTypes={workTypes} />
+      <ProjectEditorClient
+        key={id} initial={initial} canEdit={canEdit} siteUrl={WEBSITE_URL} workTypes={workTypes}
+        accessCodes={accessCodes} canManageAccess={MARKETING_MANAGE_ROLES.includes(profile?.role ?? '')}
+      />
     </div>
   );
 }

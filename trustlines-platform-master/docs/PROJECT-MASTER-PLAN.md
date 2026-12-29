@@ -1321,6 +1321,7 @@ Eksik küçük detaylarda mevcut mimariye ve bu dosyaya uygun en güvenli karar 
 
 ```text
 Project architecture:
+- Website private projects (2026-12-29): is_private + access codes, managed in Marketing → Website (migration 193, live).
 - Frontend refactor (2026-11-18): shared display helpers in lib/formatters.ts (initialsOf, initialsOrEmail, timeAgo,
   formatFileSize, isoDateToUS); the HEADING class comes from components/platform/shared/panelStyles.ts everywhere.
   Large screens split into parts: approvals (approvalsModel.ts, ApprovalChips.tsx), team (teamShared.ts,
@@ -2239,6 +2240,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-29 — Website private projects + access codes: a website project can be Private (badge and 'Private' view in the list) and is then shown only to visitors who type a linked code on the site's Projects page. New Marketing → Website → Access codes tab: create / change a code (only through the web_set_access_code RPC; the plain code is shown once and never stored, logged or audited), label, on/off, end date, linked private projects, delete. Writes need MARKETING_MANAGE_ROLES (marketing_pr sees them read-only). Migration 193_web_private_projects.sql is the website repo's file; its tables, column and RPC are already live. Files: lib/web-cms/accessCodes.ts, app/api/web-cms/access-codes/*, app/api/web-cms/projects/*, components/platform/website/{AccessCodesClient,AccessCodeDialogs,ProjectPrivacyFields,ProjectEditorClient,WebsiteHubClient}.tsx, tests/webAccessCodes.test.ts.
+
 2026-12-29 — Production Board create + custom types (Trust parity §6, §11.4, §15, §20, §21): + Add Project opens T-ERP's own new-project form in a side panel (next free number, Dropbox folders; the board seeds a row per type); + Create Missing/Extra (base project from T-ERP or a legacy number + name, Missing/Extra/Replacement, next free 440-EX-n or a typed free number) and + Create Direct Order (DO-nn, once per region) in side panels, one empty row per type (new Roles switch prod.create_cases, GM/ops until set). Custom types: a known name is reused with its code (no spelling twins), a new one asks for its PF short code (suggested initials / first 3 letters, must be free) — Edit Types and the new forms. Direct Order custom-type rows: PF code typed by hand. Removed the unused /api/production/extra route (it returned PF prices to any signed-in user).
 
 2026-12-29 — Production Board Half + Edit Project No (Trust parity §11, §19): Half toolbar always on (Select All, year quick pick last/this/next/+2 + Other, 'Assign to {year} First/Second Half', Clear Half, design-system buttons); project number shows a '2027 · 1st Half' badge and an 'Old duplicate' badge for _OLD_ codes. Project menu → Edit Project No (new Roles switch prod.edit_project_no, GM/ops until set): new number checked against every used project number (T-ERP, opportunities, Trust), code + name + PF codes rewritten (trashed rows too), audit production.project_no_changed; Dropbox folders are not renamed.

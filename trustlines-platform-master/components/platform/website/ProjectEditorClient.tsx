@@ -14,6 +14,8 @@ import { Select } from '@/components/platform/shared/Select';
 import { uploadMany } from './imagekitClient';
 import { WorkTypeTile } from './WorkTypeTile';
 import type { WorkTypeRow } from '@/lib/web-cms/workTypes';
+import type { AccessCodeRow } from '@/lib/web-cms/accessCodes';
+import { ProjectPrivacyFields } from './ProjectPrivacyFields';
 import { SectionsEditor, moveItem, type EditorSection } from './SectionsEditor';
 
 export type { EditorSection };
@@ -27,11 +29,15 @@ export interface EditorProject {
 export interface EditorPhoto { image_url: string; alt: string }
 
 interface Props {
-  initial: { project: EditorProject; photos: EditorPhoto[]; sections: EditorSection[]; workTypes: string[] };
+  initial: { project: EditorProject; photos: EditorPhoto[]; sections: EditorSection[]; workTypes: string[]; isPrivate: boolean };
   canEdit: boolean;
   siteUrl: string;
   /** All types of work, or null when migration 123 is not applied yet (the picker is then hidden). */
   workTypes: WorkTypeRow[] | null;
+  /** All access codes, or null when migration 193 is not applied yet (the Private option is then hidden). */
+  accessCodes: AccessCodeRow[] | null;
+  /** Marketing managers, GM and ops: may make a project private and pick its codes. */
+  canManageAccess: boolean;
 }
 
 const label = (t: string) => <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{t}</label>;
@@ -42,12 +48,15 @@ const sectionTitle = (t: string, hint?: string) => (
   </div>
 );
 
-export function ProjectEditorClient({ initial, canEdit, siteUrl, workTypes }: Props) {
+export function ProjectEditorClient({ initial, canEdit, siteUrl, workTypes, accessCodes, canManageAccess }: Props) {
   const router = useRouter();
   const [project, setProject] = useState(initial.project);
   const [photos, setPhotos] = useState(initial.photos);
   const [sections, setSections] = useState(initial.sections);
   const [picked, setPicked] = useState<string[]>(initial.workTypes);
+  const [isPrivate, setIsPrivate] = useState(initial.isPrivate);
+  const [codeIds, setCodeIds] = useState<string[]>(() =>
+    (accessCodes ?? []).filter(c => initial.project.id && c.project_ids.includes(initial.project.id)).map(c => c.id));
   const [slugTouched, setSlugTouched] = useState(initial.project.id !== null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -80,6 +89,7 @@ export function ProjectEditorClient({ initial, canEdit, siteUrl, workTypes }: Pr
         photos, sections,
         // Only sent when the picker is available, so saving keeps working before migration 123.
         ...(workTypes ? { workTypes: picked } : {}),
+        ...(accessCodes && canManageAccess ? { privacy: { isPrivate, codeIds } } : {}),
       };
       const res = await fetch(isNew ? '/api/web-cms/projects' : `/api/web-cms/projects/${project.id}`, {
         method: isNew ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
@@ -116,7 +126,7 @@ export function ProjectEditorClient({ initial, canEdit, siteUrl, workTypes }: Pr
           <h1 style={{ fontSize: 'var(--fs-h1)', fontWeight: 700, margin: 0 }}>{isNew ? 'New project' : project.title || 'Project'}</h1>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          {!isNew && project.is_published && (
+          {!isNew && project.is_published && !initial.isPrivate && (
             <a href={`${siteUrl}/projects/${project.slug}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
               <ExternalLink size={13} style={{ marginRight: 4 }} /> View on site
             </a>
@@ -219,6 +229,12 @@ export function ProjectEditorClient({ initial, canEdit, siteUrl, workTypes }: Pr
               <Checkbox disabled={ro} checked={project.is_published} onCheckedChange={v => set('is_published', !!v)} />
               {project.is_published ? 'Published on the website' : 'Draft — hidden from the website'}
             </label>
+            {accessCodes && (
+              <ProjectPrivacyFields
+                codes={accessCodes} isPrivate={isPrivate} onPrivateChange={setIsPrivate}
+                codeIds={codeIds} onCodeIdsChange={setCodeIds} isPublished={project.is_published} disabled={!canManageAccess}
+              />
+            )}
             {label('URL slug')}
             <input className="form-input" style={{ width: '100%' }} disabled={ro} value={project.slug}
               onChange={e => { setSlugTouched(true); set('slug', slugify(e.target.value)); }} />

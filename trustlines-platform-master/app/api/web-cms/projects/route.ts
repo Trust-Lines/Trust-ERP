@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireRole } from '@/lib/permissions/requireApi';
-import { MARKETING_WRITE_ROLES, MARKETING_READ_ROLES } from '@/lib/marketing/roles';
+import { MARKETING_MANAGE_ROLES, MARKETING_WRITE_ROLES, MARKETING_READ_ROLES } from '@/lib/marketing/roles';
 import { logAudit } from '@/lib/audit/log';
 import { parseProjectPayload } from '@/lib/web-cms/projectPayload';
+import { checkAccessCodes, parsePrivacy, setProjectCodes } from '@/lib/web-cms/accessCodes';
 import { pingWebsite } from '@/lib/web-cms/revalidate';
 import { checkWorkTypes, parseWorkTypeSlugs } from '@/lib/web-cms/workTypes';
 
@@ -16,7 +17,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const { user, admin, deny } = await requireRole(MARKETING_WRITE_ROLES);
+  const { user, role, admin, deny } = await requireRole(MARKETING_WRITE_ROLES);
   if (deny) return deny;
 
   const body = await req.json().catch(() => null);
@@ -31,8 +32,19 @@ export async function POST(req: NextRequest) {
     if (bad) return NextResponse.json({ error: bad }, { status: 400 });
   }
 
+  // privacy is optional: omitted = is_private and the code links stay as they are. marketing_pr edits
+  // project content but may not decide who sees a private project.
+  const pv = parsePrivacy((body as { privacy?: unknown } | null)?.privacy);
+  if ('error' in pv) return NextResponse.json({ error: pv.error }, { status: 400 });
+  const privacy = pv.privacy;
+  if (privacy) {
+    if (!MARKETING_MANAGE_ROLES.includes(role)) return NextResponse.json({ error: 'You cannot change who sees this project' }, { status: 403 });
+    const bad = privacy.isPrivate ? await checkAccessCodes(admin, privacy.codeIds) : null;
+    if (bad) return NextResponse.json({ error: bad }, { status: 400 });
+  }
+
   const { data: project, error } = await admin.from('web_projects')
-    .insert({ ...parsed.project, ...(wt.slugs ? { work_types: wt.slugs } : {}) }).select('*').single();
+    .insert({ ...parsed.project, ...(wt.slugs ? { work_types: wt.slugs } : {}), ...(privacy ? { is_private: privacy.isPrivate } : {}) }).select('*').single();
   if (error) {
     const dup = error.code === '23505';
     return NextResponse.json({ error: dup ? 'That slug is already used by another project' : error.message }, { status: dup ? 409 : 500 });
@@ -50,7 +62,12 @@ export async function POST(req: NextRequest) {
     if (e) return NextResponse.json({ error: `Project saved, sections failed: ${e.message}`, id: pid }, { status: 500 });
   }
 
-  await logAudit({ actorId: user.id, action: 'web_project.created', resource: `web_project:${pid}`, newValue: { title: parsed.project.title } });
+  if (privacy?.isPrivate) {
+    const e = await setProjectCodes(admin, pid, privacy.codeIds);
+    if (e) return NextResponse.json({ error: `Project saved, access codes failed: ${e}`, id: pid }, { status: 500 });
+  }
+
+  await logAudit({ actorId: user.id, action: 'web_project.created', resource: `web_project:${pid}`, newValue: { title: parsed.project.title, ...(privacy ? { is_private: privacy.isPrivate, access_code_ids: privacy.codeIds } : {}) } });
   const refreshed = await pingWebsite();
   return NextResponse.json({ project, refreshed }, { status: 201 });
 }
