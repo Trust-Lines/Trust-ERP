@@ -2239,6 +2239,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-29 — Production Board Half + Edit Project No (Trust parity §11, §19): Half toolbar always on (Select All, year quick pick last/this/next/+2 + Other, 'Assign to {year} First/Second Half', Clear Half, design-system buttons); project number shows a '2027 · 1st Half' badge and an 'Old duplicate' badge for _OLD_ codes. Project menu → Edit Project No (new Roles switch prod.edit_project_no, GM/ops until set): new number checked against every used project number (T-ERP, opportunities, Trust), code + name + PF codes rewritten (trashed rows too), audit production.project_no_changed; Dropbox folders are not renamed.
+
 2026-12-29 — Production Board notes, drag-to-fill, undo (Trust parity §10): right click STATUS / PF/USD / PF/TL / INV/USD / INV/TL to add, view, edit or delete a note (status_note / price_notes, dot on noted cells; price notes only with Money columns); drag over CONTAINER NO / PF SIGN / STATUS cells to fill several rows at once; Ctrl+Z / Cmd+Z undoes the last 3 board changes. PO/USD and multi-row picks save row by row, skip rows already at the value, one undo step. Item PATCH reply no longer returns the whole row (only id + PF code for roles that may see it).
 
 2026-12-29 — Production Board cell editors (Trust parity §7): STD/ETD/RTR/RTD/FTD and Container Date take a date (with clear), PF/USD, PF/TL, INV/USD, INV/TL a number, Payment Rule a rule (used rules offered, new ones typed), Container No a multi-select (CONTAINER 1-20 + used names, '23' -> 'CONTAINER 23'). Item PATCH accepts std/rtr/rtd/ftd and validates dates, amounts and text. RDY/SND stay status-driven.

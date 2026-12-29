@@ -227,6 +227,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: 'prod.edit_rows',         label: 'Edit rows', hint: 'Vendor, Order Type, the Edit Item panel and Add Item' },
       { key: 'prod.delete_rows',       label: 'Delete rows', hint: 'Right-click a row → Delete Row (goes to the trash)' },
       { key: 'prod.edit_projects',     label: 'Project menu', hint: 'Right-click a project: Urgent, Edit Name / Address / Types, Move Region' },
+      { key: 'prod.edit_project_no',   label: 'Edit Project No', hint: 'Project menu → Edit Project No: renumbers the project and its PF codes. General / ops manager until set separately.' },
       { key: 'prod.delete_projects',   label: 'Delete projects', hint: 'Project menu → Delete Project. General / ops manager until set separately.' },
       { key: 'prod.todo',              label: 'ToDo & Follow Up', hint: 'Edit → Today’s PFs & Follow Up: flag and unflag' },
       { key: 'prod.groups',            label: 'PF Groups', hint: 'Add to Group, Manage Groups (move, remove, delete)' },
@@ -353,6 +354,7 @@ export const PAGE_PARENT: Record<string, string> = {
   'prod.edit_rows': 'edit.production',
   'prod.delete_rows': 'edit.production',
   'prod.edit_projects': 'edit.production',
+  'prod.edit_project_no': 'edit.production',
   'prod.todo': 'edit.production',
   'prod.groups': 'edit.production',
   'prod.half': 'edit.production',
@@ -410,6 +412,8 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   'edit.installation': ['general_manager', 'ops_manager', 'tlines_pm', 'trustlines_pm'],
   // Deleting a whole project from the Production Board was these roles only.
   'prod.delete_projects': ['general_manager', 'ops_manager'],
+  // Renumbering a project (new switch): the same two roles until set separately.
+  'prod.edit_project_no': ['general_manager', 'ops_manager'],
   // ClickUp Review: the people who got the nightly sync's notification.
   'page.clickup_review': ['general_manager'],
   // IT tickets page is new: until a role is switched on in Roles & permissions, only the two

@@ -36,6 +36,27 @@ function MoneyTotalCells({ totals, span, style, cellClass, spanClass, lastClass,
   );
 }
 
+// Small badges under the project number, on the project colour (darkened / lightened by the theme).
+const BADGE = 'rounded-[4px] bg-black/15 px-1.5 py-[1px] text-[10px] font-semibold leading-[14px] whitespace-nowrap dark:bg-white/15';
+
+/** "2027 · 1st Half" when the project is assigned to a half (Half toolbar). */
+export function halfBadge(p: Pick<PProject, 'halfOfYear' | 'halfYear'>): { label: string; title: string } | null {
+  if (!p.halfYear || (p.halfOfYear !== 'FIRST_HALF' && p.halfOfYear !== 'SECOND_HALF')) return null;
+  const first = p.halfOfYear === 'FIRST_HALF';
+  return { label: `${p.halfYear} · ${first ? '1st' : '2nd'} Half`, title: `Assigned to ${p.halfYear} ${first ? 'First' : 'Second'} Half` };
+}
+
+/** "440_OLD_1767000000000" → the number and when it was renamed (epoch ms / s or a date). */
+export function oldDuplicate(no: string): { base: string; title: string } | null {
+  const m = no.match(/^(.*?)_OLD_(.+)$/);
+  if (!m) return null;
+  const t = m[2];
+  const n = Number(t);
+  const d = /^\d+$/.test(t) ? new Date(n < 1e12 ? n * 1000 : n) : new Date(t);
+  const when = Number.isNaN(d.getTime()) ? t : d.toLocaleDateString('en-GB');
+  return { base: m[1], title: `Renamed on ${when} when this code was recreated` };
+}
+
 /** Project # cell: a rounded box in the project's colour over all its rows, plus the Half checkbox. */
 export function ProjectNoCell({ project, rowCount, barStyle, selection, onContextMenu }: {
   project: PProject; rowCount: number; barStyle: React.CSSProperties; selection?: BoardSelection;
@@ -43,15 +64,23 @@ export function ProjectNoCell({ project, rowCount, barStyle, selection, onContex
 }) {
   // "P123" shows as "123" (Trust System). Long case codes ("STRAFORD-RE-1",
   // "344-EX-1") get a smaller size so they fit the box, even on a one-row project.
-  const no = String(project.projectNo).replace(/^P(?=\d+$)/, '');
-  const size = no.length <= 8 ? (rowCount > 1 ? 24 : 20) : no.length <= 11 ? 15 : 12;
+  const raw = String(project.projectNo).replace(/^P(?=\d+$)/, '');
+  // A code recreated elsewhere keeps the old one as "…_OLD_<time>" (Trust System Move Region).
+  const old = oldDuplicate(raw);
+  const no = old ? old.base : raw;
+  const half = halfBadge(project);
+  const base = no.length <= 8 ? (rowCount > 1 ? 24 : 20) : no.length <= 11 ? 15 : 12;
+  // A one-row project has little height: a smaller number leaves room for the badges.
+  const size = (half || old) && rowCount === 1 ? Math.min(base, 13) : base;
   return (
     <td rowSpan={rowCount} className={cn('sticky left-0 z-10 border-r border-ui-divider bg-ui-page-bg p-0', project.id && 'cursor-pointer')}
       onContextMenu={onContextMenu}>
       {/* A rounded box inside the cell: 7px page-colour margin, 12px corners. */}
-      <span title={no} className="absolute inset-[7px] flex items-center justify-center overflow-hidden rounded-[12px] px-1.5 text-center font-medium leading-[1.15] [overflow-wrap:anywhere]"
+      <span title={raw} className="absolute inset-[7px] flex flex-col items-center justify-center gap-1 overflow-hidden rounded-[12px] px-1.5 text-center font-medium leading-[1.15] [overflow-wrap:anywhere]"
         style={{ ...barStyle, fontSize: size }}>
         {no}
+        {half && <span title={half.title} className={BADGE}>{half.label}</span>}
+        {old && <span title={old.title} className={cn(BADGE, 'uppercase tracking-[0.02em]')}>Old duplicate</span>}
       </span>
       {/* Half selection: only selects, never opens the menu. */}
       {selection?.visible && project.id && (

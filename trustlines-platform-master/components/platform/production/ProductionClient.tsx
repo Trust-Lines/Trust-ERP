@@ -70,8 +70,10 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
   const [vendors, setVendors] = useState<{ id: string; code: string | null; name: string }[]>([]);
   // Half toolbar: selected projects / cases (by id), the year to assign.
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [selecting, setSelecting] = useState(false);
   const [year, setYear] = useState(() => new Date().getFullYear());
+  const [otherYear, setOtherYear] = useState('');
+  // Year quick pick (Trust System): last year, this year, next year, the year after; or Other.
+  const quickYears = useMemo(() => { const y = new Date().getFullYear(); return [y - 1, y, y + 1, y + 2]; }, []);
   const [halfBusy, setHalfBusy] = useState(false);
   const [halfError, setHalfError] = useState('');
   const pf = useProductionFlags();
@@ -248,7 +250,7 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
   const clearAll = () => { setSel(noFilters()); setQuick(new Set()); };
 
   // ── Half toolbar ──
-  useEffect(() => { setPicked(new Set()); setSelecting(false); setHalfError(''); }, [activeTab]);
+  useEffect(() => { setPicked(new Set()); setHalfError(''); }, [activeTab]);
   const allPicked = projectCount > 0 && visibleProjects.every(p => picked.has(p.id!));
   async function assignHalf(halfOfYear: 'FIRST_HALF' | 'SECOND_HALF' | null) {
     setHalfBusy(true); setHalfError('');
@@ -266,7 +268,6 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
 
   const fs = useGrowFullscreen<HTMLDivElement>();
 
-  const BAR_BTN = 'inline-flex h-8 cursor-pointer items-center rounded-[6px] border-0 px-3 text-[12px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-40';
 
   return (
     <div className="full-bleed-page flex w-full flex-col gap-[30px]" style={{ padding: '28px', boxSizing: 'border-box' }}>
@@ -364,8 +365,8 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
           </div>
         )}
 
-        {/* Half toolbar: only while selecting (right click a project → Select). */}
-        {access.half && selecting && (
+        {/* Half toolbar (Trust System): pick projects with the box on their number, a year, then a half. */}
+        {access.half && !payMode && (
           <div className="flex flex-wrap items-center gap-3 rounded-[6px] border border-ui-divider bg-ui-surface px-3 py-2 text-[12px] text-ui-body">
             <label className="inline-flex cursor-pointer items-center gap-1.5">
               <Checkbox checked={allPicked} disabled={!projectCount}
@@ -373,15 +374,22 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
               Select All ({projectCount})
             </label>
             <span className="text-ui-text-secondary">{picked.size} selected</span>
-            <label className="inline-flex items-center gap-1.5">Year
-              <input type="number" aria-label="Year" value={year} min={2000} max={2100} onChange={e => setYear(Number(e.target.value) || new Date().getFullYear())}
-                className="h-8 w-[76px] rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2 text-[12px] text-ui-heading" />
-            </label>
-            <button type="button" disabled={!picked.size || halfBusy} onClick={() => void assignHalf('FIRST_HALF')} className={cn(BAR_BTN, 'bg-[#2563eb]')}>Assign to First Half</button>
-            <button type="button" disabled={!picked.size || halfBusy} onClick={() => void assignHalf('SECOND_HALF')} className={cn(BAR_BTN, 'bg-[#16a34a]')}>Assign to Second Half</button>
-            <button type="button" disabled={!picked.size || halfBusy} onClick={() => void assignHalf(null)} className={cn(BAR_BTN, 'bg-[#dc2626]')}>Clear Half</button>
-            {halfError && <span className="text-error-normal">{halfError}</span>}
-            <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setPicked(new Set()); setSelecting(false); setHalfError(''); }}>Done</Button>
+            <span className="inline-flex items-center gap-1" role="group" aria-label="Year">
+              <span className="mr-1 text-ui-text-secondary">Year</span>
+              {quickYears.map(y => (
+                <Button key={y} size="sm" variant={year === y && !otherYear ? 'primary' : 'outline'} aria-pressed={year === y && !otherYear}
+                  onClick={() => { setYear(y); setOtherYear(''); }}>{y}</Button>
+              ))}
+              <input aria-label="Other year" placeholder="Other" inputMode="numeric" maxLength={4} value={otherYear}
+                onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); setOtherYear(v); if (v.length === 4) setYear(Number(v)); else if (!v) setYear(new Date().getFullYear()); }}
+                className={cn('h-8 w-[64px] rounded-[4px] border bg-ui-input-bg px-2 text-[12px] text-ui-heading outline-none focus-visible:outline-2 focus-visible:outline-ui-focus-ring',
+                  otherYear.length === 4 ? 'border-[var(--color-secondary-700)]' : 'border-[var(--ui-input-border)]')} />
+            </span>
+            <Button size="sm" disabled={!picked.size || halfBusy} onClick={() => void assignHalf('FIRST_HALF')}>Assign to {year} First Half</Button>
+            <Button size="sm" variant="secondary" disabled={!picked.size || halfBusy} onClick={() => void assignHalf('SECOND_HALF')}>Assign to {year} Second Half</Button>
+            <Button size="sm" variant="destructive" disabled={!picked.size || halfBusy} onClick={() => void assignHalf(null)}>Clear Half</Button>
+            {halfError && <span role="alert" className="text-error-normal">{halfError}</span>}
+            {picked.size > 0 && <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setPicked(new Set()); setHalfError(''); }}>Clear selection</Button>}
           </div>
         )}
       </div>
@@ -403,8 +411,8 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
             payments={payMode}
             payEdit={payMode && canEditPayments}
             selection={access.half ? {
-              selected: picked, visible: selecting,
-              toggle: id => { setSelecting(true); setPicked(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; }); },
+              selected: picked, visible: !payMode,
+              toggle: id => { setPicked(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; }); },
             } : undefined} />
         </div>
       )}

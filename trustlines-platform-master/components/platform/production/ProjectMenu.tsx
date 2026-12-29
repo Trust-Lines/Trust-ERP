@@ -23,7 +23,7 @@ const ITEM = 'flex w-full cursor-pointer items-center gap-2 border-0 bg-transpar
 const INPUT = 'h-8 w-full rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2.5 text-[13px] text-ui-heading outline-none placeholder:text-ui-text-secondary focus-visible:outline-2 focus-visible:outline-ui-focus-ring';
 const SEP = <div className="my-1 h-px bg-ui-divider" role="separator" />;
 
-type Mode = null | 'name' | 'address' | 'types' | 'region';
+type Mode = null | 'name' | 'projectNo' | 'address' | 'types' | 'region';
 
 export interface ProjectMenuProps {
   project: PProject;
@@ -64,6 +64,7 @@ export function ProjectMenu({ project, headKey, access, groups, onGroupsChanged,
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
   const [groupOpen, setGroupOpen] = useState(false);
+  const [noError, setNoError] = useState('');
 
   const anchor = useMemo(() => headAnchor(headKey), [headKey]);
   const [hasHead, setHasHead] = useState(() => !!headOf(headKey));
@@ -87,6 +88,22 @@ export function ProjectMenu({ project, headKey, access, groups, onGroupsChanged,
     setBusy(false);
     if (!res?.ok) { toast.error(b?.error ?? fail); return false; }
     toast.success(ok);
+    onSaved();
+    return true;
+  }
+
+  // Edit Project No: the error stays under the box (red), like the Trust System.
+  const currentNo = String(project.projectNo).match(/\d+(?!.*\d)/)?.[0] ?? '';
+  async function renumber(next: string): Promise<true | string> {
+    if (!project.id) return 'Failed to change project number';
+    setBusy(true);
+    const res = await fetch(`/api/production/blocks/${project.id}?kind=project`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectNo: next }),
+    }).catch(() => null);
+    const b = await res?.json().catch(() => ({}));
+    setBusy(false);
+    if (!res?.ok) return b?.error ?? 'Failed to change project number';
+    toast.success(b?.pfCodesRewritten ? `Project number changed · ${b.pfCodesRewritten} PF code${b.pfCodesRewritten === 1 ? '' : 's'} updated` : 'Project number changed');
     onSaved();
     return true;
   }
@@ -161,6 +178,26 @@ export function ProjectMenu({ project, headKey, access, groups, onGroupsChanged,
               </button>
             ))}
 
+            {kind === 'project' && access.editProjectNo && (mode === 'projectNo' ? (
+              <div className="flex flex-col gap-1 px-3 py-1.5">
+                <input autoFocus aria-label="Project number" inputMode="numeric" className={INPUT} value={text}
+                  aria-invalid={!!noError || undefined}
+                  onChange={e => { setText(e.target.value.replace(/\D/g, '')); setNoError(''); }}
+                  onKeyDown={async e => {
+                    if (e.key === 'Escape') { e.stopPropagation(); setMode(null); setNoError(''); }
+                    if (e.key === 'Enter' && text.trim()) {
+                      if (text.trim() === currentNo) { setMode(null); return; }
+                      const r = await renumber(text.trim());
+                      if (r === true) onClose(); else setNoError(r);
+                    }
+                  }} />
+                {noError
+                  ? <span role="alert" className="text-[11px] text-error-normal">{noError}</span>
+                  : <span className="text-[11px] text-ui-text-secondary">Press Enter to save · PF codes update too</span>}
+              </div>
+            ) : (
+              <button type="button" role="menuitem" className={ITEM} onClick={() => { setText(currentNo); setNoError(''); setMode('projectNo'); }}>Edit Project No</button>
+            ))}
             {mode === 'types'
               ? <TypesEditor project={project} busy={busy} onCancel={() => setMode(null)}
                   onSave={async (add, remove) => { if (await save({ types: { add, remove } }, 'Types saved', 'Could not save the types')) onClose(); }} />
