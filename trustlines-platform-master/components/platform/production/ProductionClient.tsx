@@ -314,7 +314,7 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
 
       {/* The filter bar and the board: a button opens them full screen (they grow from here; X or Esc puts them back). */}
       <div ref={fs.ref} role={fs.full ? 'dialog' : undefined} aria-modal={fs.full || undefined} aria-label={fs.full ? 'Production Board, full screen' : undefined}
-        className={cn('flex flex-col gap-[30px]', fs.full && 'fixed inset-0 z-[45] overflow-auto bg-ui-page-bg px-6 pb-6')}>
+        className={cn('flex flex-col gap-[30px]', fs.full && 'fixed inset-0 z-[45] overflow-hidden bg-ui-page-bg px-6 pb-4')}>
       {/* The filter bar stays on top while the page scrolls. */}
       <div className="sticky top-0 z-40 -my-3 flex flex-col gap-2 bg-ui-page-bg py-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -396,8 +396,8 @@ export function ProductionClient({ access, canAddProject = false, mode = 'produc
       ) : grouped && !pf.groups.length ? (
         <p className="m-0 rounded-[8px] border border-ui-divider p-8 text-center text-[13px] text-ui-text-secondary">No groups yet. Right-click a project number to create one.</p>
       ) : (
-        <div className="flex flex-col gap-4">
-          <OperationalBoard sections={sections} access={access}
+        <div className={cn('flex flex-col gap-4', fs.full && 'min-h-0 flex-1')}>
+          <OperationalBoard sections={sections} access={access} fill={fs.full}
             groups={pf.groups} onGroupsChanged={() => void pf.reload()} onSaved={() => void load()}
             groupRanks={grouped ? groupRanks : undefined}
             payments={payMode}

@@ -37,8 +37,10 @@ export { StatusChip } from './operational-board/StatusCells';
 
 type TypeGroup = TypeGroupRef & { items: PItem[] };
 
-export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], onGroupsChanged, onSaved, groupRanks, selection, payments = false, payEdit = false }: {
+export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], onGroupsChanged, onSaved, groupRanks, selection, payments = false, payEdit = false, fill = false }: {
   sections: PSection[];
+  /** Full screen: the table takes all the height its parent gives it (down to the bottom of the window). */
+  fill?: boolean;
   /** Payments: this role may type into the paid / date / invoice cells ("Edit payments"). */
   payEdit?: boolean;
   /** Payments page: the Accounting / Payments T Lines / Invoice & Receipt tables to the right. */
@@ -321,9 +323,9 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
   const tableWidth = cols.reduce((t, c) => t + width(c), 0) + (payments ? PAY_COLS.reduce((t, c) => t + c.w, 0) + PAY_GROUPS.length * GAP_W : 0);
 
   return (
-    <div className="relative">
+    <div className={cn('relative', fill && 'flex min-h-0 flex-1 flex-col')}>
     <div ref={scrollbar.boxRef} onScroll={scrollbar.onBoxScroll}
-      className={cn('overflow-auto', !payments && 'rounded-[8px] border border-ui-divider')} style={{ maxHeight: 'calc(100dvh - 220px)' }}>
+      className={cn('overflow-auto', fill && 'min-h-0 flex-1', !payments && 'rounded-[8px] border border-ui-divider')} style={fill ? undefined : { maxHeight: 'calc(100dvh - 220px)' }}>
       <table className="table-fixed border-separate border-spacing-0" style={{ width: `max(${tableWidth}px, 100%)` }}>
         <BoardColGroup cols={cols} width={width} payments={payments} />
         <BoardHead cols={cols} typeLeft={typeLeft} payments={payments} onResize={startResize} onFit={fit} />
