@@ -9,6 +9,8 @@ import type { TrustItem } from '@/lib/trust/board';
 
 /** Roles-page switch: mark part of a project shipped / arrived / join it again. */
 export const PARTIAL_SHIP_KEY = 'edit.board_partial_ship';
+/** Roles page: the same, only on projects where the person is the T-Lines PM. */
+export const PARTIAL_SHIP_OWN_KEY = 'edit.board_partial_ship_own';
 
 export interface PartialShipment {
   id: string;

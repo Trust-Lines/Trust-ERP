@@ -43,7 +43,8 @@ import { ownProjectsOnly, seesAllProjects } from '@/lib/permissions/ownProjects'
 import { BOARD_COMPANY_KEY, boardAssignAllowed, boardRightAllowed } from '@/lib/board/assignAccess';
 import { isInstalling as installingOn, loadStageSpells } from '@/lib/board/stageHistory';
 import { itemsLeft, itemsOf, siteFor, typesOnSite } from '@/lib/installations/split';
-import { PARTIAL_SHIP_KEY, loadPartialShipments, splitShipped, withItemKeys, type PartialInfo } from '@/lib/board/partialShip';
+import { rowToken } from '@/lib/board/partialShipToken';
+import { PARTIAL_SHIP_KEY, PARTIAL_SHIP_OWN_KEY, loadPartialShipments, splitShipped, withItemKeys, type PartialInfo } from '@/lib/board/partialShip';
 import { withDashboardOnly } from '@/lib/permissions/dashboardOnly';
 import { DataAlertsStrip } from '@/components/platform/dataAlerts/DataAlertsStrip';
 import type { StageSpell } from '@/lib/board/stageSpell';
@@ -359,10 +360,11 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // tlines_pm never receives PF fields (AGENTS.md §2): the cards' Trust types go out without the
   // PF code / PF sign status. Stages were already worked out from the full data above.
   const noPf = NO_PF_ROLES.has(userRole);
-  const cardItems = (items: TrustItem[] | null | undefined): TrustItem[] =>
-    (items ?? []).map(i => (noPf ? { ...i, pfCode: null, pfSignStatus: null, key: undefined } : i));
+  // (Partial shipped: a PF-blind person picks rows by an opaque token, never the PF-code key.)
+  const cardItems = (items: TrustItem[] | null | undefined, projectNo: string): TrustItem[] =>
+    (items ?? []).map(i => (noPf ? { ...i, pfCode: null, pfSignStatus: null, key: i.key ? rowToken(projectNo, i.key) : undefined } : i));
   // Keyed rows (partialShip withItemKeys): every card of the number can mark part of it shipped.
-  const trustByNo = new Map(trustProjects.map(p => [p.projectNo, cardItems(withItemKeys(p.items))]));
+  const trustByNo = new Map(trustProjects.map(p => [p.projectNo, cardItems(withItemKeys(p.items), p.projectNo)]));
   // A Trust System card only has a number: its company is that of our project / deal with the
   // same number (project: service_line or code prefix; deal: ClickUp Industry or code prefix).
   // Any deal with the number first (closed ones included), then an open deal, then our project wins.
@@ -428,7 +430,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       statuses: typeStatuses(p),
       statusChips: typeStatusChips(p),
       projectNo: p.projectNo,
-      trustItems: cardItems(p.items),
+      trustItems: cardItems(p.items, p.projectNo),
       closedISO: closedByNo.get(projectNumber(p.projectNo) ?? '') ?? null,
       source: 'Trust System (read live on every page load)',
     };
@@ -447,7 +449,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         assign: assignFor('trust', p.id, wholeStage, `#${p.projectNo}`, p.projectNo),
         statuses: typeStatuses(p0),
         statusChips: typeStatusChips(p0),
-        trustItems: cardItems(p0.items),
+        trustItems: cardItems(p0.items, p.projectNo),
         ...(ship.arrivedOn ? { dateISO: ship.arrivedOn, dateLabel: fmtDate(ship.arrivedOn) } : {}),
         source: 'Trust System — partly shipped first, now everything has shipped (one card again)',
       };
@@ -461,7 +463,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         note: null,
         statuses: typeStatuses(part),
         statusChips: typeStatusChips(part),
-        trustItems: cardItems(part.items),
+        trustItems: cardItems(part.items, p.projectNo),
         source: ship.arrivedOn ? 'Partial shipment — arrived (Dashboard → Partial shipped)' : 'Partial shipment (Dashboard → Partial shipped)',
         partial: { ...info, role: 'part', twinId: p.id },
       } });
@@ -1051,7 +1053,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       canSetInstallDate={maySetInstallDate}
       canArchive={pageAllowed(userRole, rolePerms, BOARD_ARCHIVE_KEY)}
       canEditTimeline={pageAllowed(userRole, rolePerms, BOARD_TIMELINE_KEY) || coordinator}
-      canPartialShip={!noPf && pageAllowed(userRole, rolePerms, PARTIAL_SHIP_KEY)}
+      // Partial shipped: every project (Roles page, or a Coordinator), or only own ones (T-Lines PMs).
+      canPartialShip={boardRightAllowed(PARTIAL_SHIP_KEY, userRole, myPerms, coordinator) ? 'all' : pageAllowed(userRole, rolePerms, PARTIAL_SHIP_OWN_KEY) ? 'own' : false}
       // A server element passed as a prop into a client component is checked like a list child in
       // dev (React 19 / Next 16) — the key only silences that false "unique key" warning.
       top={isDashboard

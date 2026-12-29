@@ -89,7 +89,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   onArchive?: (reason: string) => Promise<void>;
   /** Priority / step times on the Deadlines panel (Roles page → "Set project deadlines"). */
   canEditTimeline?: boolean;
-  canPartialShip?: boolean;
+  /** 'all' projects, or only 'own' ones (where this person is the card's T-Lines PM). */
+  canPartialShip?: 'all' | 'own' | false;
   /** Opens the other part of a partially shipped project. */
   onOpenTwin?: (id: string) => void;
   onClose: () => void;
@@ -340,7 +341,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
                 <span><b>On Hold</b> isn’t a board stage. {item.holdReason ?? 'It comes from where this card’s data comes from.'}</span>
               </p>
             )}
-            <PartialShipBar item={item} section={section} canEdit={canPartialShip} onOpenTwin={onOpenTwin} onDone={onClose} />
+            <PartialShipBar item={item} section={section}
+              canEdit={canPartialShip === 'all' || (canPartialShip === 'own' && !!meId && (item.assign?.tlinesUserId ?? item.tlinesPmId ?? null) === meId)} onOpenTwin={onOpenTwin} onDone={onClose} />
             <div className="flex items-center gap-2 text-[13px] text-ui-body">
               <span className="font-medium text-ui-text-secondary">Company:</span>
               {canSetCompany ? (

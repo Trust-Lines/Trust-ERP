@@ -105,8 +105,19 @@ function PickRows({ open, item, rows, onClose, onSaved }: {
   const [date, setDate] = React.useState(today());
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => { if (open) { setPicked(new Set()); setDate(today()); } }, [open]);
+  // PF codes come with the list when it opens (T-Lines PMs see them here only, not in the board's data).
+  const [pf, setPf] = React.useState<Record<string, string>>({});
+  React.useEffect(() => {
+    if (!open || !item.projectNo) return;
+    let live = true;
+    void fetch(`/api/tlines-dashboard/partial-ship?projectNo=${encodeURIComponent(item.projectNo)}`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null)).then(b => { if (live && b?.pfCodes) setPf(b.pfCodes); }).catch(() => {});
+    return () => { live = false; };
+  }, [open, item.projectNo]);
+  const pfOf = (r: TrustItem) => r.pfCode ?? (r.key ? pf[r.key] : undefined) ?? null;
   const flip = (k: string) => setPicked(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const all = picked.size === rows.length;
+  const showPf = rows.some(r => !!pfOf(r));
   const save = async () => {
     setBusy(true);
     try {
@@ -135,16 +146,16 @@ function PickRows({ open, item, rows, onClose, onSaved }: {
           <div className="max-h-[50vh] overflow-y-auto rounded-[8px] border border-solid border-ui-divider">
             <table className="w-full border-collapse text-[13px]">
               <thead className="sticky top-0 bg-ui-surface text-left text-[12px] text-ui-text-secondary">
-                <tr><th className="w-10 px-3 py-2" /><th className="px-3 py-2 font-medium">Type</th><th className="px-3 py-2 font-medium">PF code</th><th className="px-3 py-2 font-medium">Production status</th></tr>
+                <tr><th className="w-10 px-3 py-2" /><th className="px-3 py-2 font-medium">Type</th>{showPf && <th className="px-3 py-2 font-medium">PF code</th>}<th className="px-3 py-2 font-medium">Production status</th></tr>
               </thead>
               <tbody>
                 {rows.map(r => (
                   <tr key={r.key} className="cursor-pointer border-t border-ui-divider hover:bg-ui-hover-bg" onClick={() => flip(r.key!)}>
                     <td className="px-3 py-2" onClick={e => e.stopPropagation()}>
-                      <Checkbox aria-label={`${typeLabel(r.type) ?? 'Row'} ${r.pfCode ?? ''}`} checked={picked.has(r.key!)} onCheckedChange={() => flip(r.key!)} />
+                      <Checkbox aria-label={`${typeLabel(r.type) ?? 'Row'} ${pfOf(r) ?? ''}`} checked={picked.has(r.key!)} onCheckedChange={() => flip(r.key!)} />
                     </td>
                     <td className="px-3 py-2 font-semibold text-ui-heading">{typeLabel(r.type) ?? '—'}</td>
-                    <td className="px-3 py-2 text-ui-body">{r.pfCode ?? '—'}</td>
+                    {showPf && <td className="px-3 py-2 text-ui-body">{pfOf(r) ?? '—'}</td>}
                     <td className="px-3 py-2 text-ui-body">{statusWords(r.status)}</td>
                   </tr>
                 ))}
