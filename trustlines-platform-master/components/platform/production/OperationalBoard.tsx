@@ -31,6 +31,16 @@ import {
 import { BoardColGroup, BoardHead } from './operational-board/BoardHead';
 import { useBoardActions, type TypeGroupRef } from './operational-board/useBoardActions';
 import { useStickyScrollbar } from './operational-board/useStickyScrollbar';
+import { ContainerPicker, EditableCell, containerOptions, type EditKind } from './operational-board/CellEditors';
+
+// Cells typed in on the board (Trust System §7) and the field each one saves. RDY / SND follow the status.
+const EDIT_CELLS: Partial<Record<ColumnKey, { kind: EditKind; field: string }>> = {
+  std: { kind: 'date', field: 'std' }, etd: { kind: 'date', field: 'etd' }, rtr: { kind: 'date', field: 'rtr' },
+  rtd: { kind: 'date', field: 'rtd' }, ftd: { kind: 'date', field: 'ftd' }, containerDate: { kind: 'date', field: 'container_date' },
+  pfUsd: { kind: 'money', field: 'pf_usd' }, pfTl: { kind: 'money', field: 'pf_tl' },
+  invoice: { kind: 'money', field: 'invoice' }, invoiceTl: { kind: 'money', field: 'invoice_tl' },
+  paymentRule: { kind: 'text', field: 'payment_rule' },
+};
 
 // ProductionFlags imports the status chip from here.
 export { StatusChip } from './operational-board/StatusCells';
@@ -109,7 +119,10 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
   const actions = useBoardActions({ sections, canStatus, onSaved });
   const lists = useBoardLists();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [picker, setPicker] = useState<{ kind: 'vendor' | 'orderType'; item: PItem; rect: DOMRect } | null>(null);
+  const [picker, setPicker] = useState<{ kind: 'vendor' | 'orderType' | 'container'; item: PItem; rect: DOMRect } | null>(null);
+  // PAYMENT RULE and CONTAINER NO offer what is already used on the board.
+  const paymentRules = useMemo(() => [...new Set(allItems.map(i => (i.paymentRule ?? '').trim()).filter(Boolean))].sort(), [allItems]);
+  const containers = useMemo(() => containerOptions(allItems.map(i => i.containerNo)), [allItems]);
   const [panel, setPanel] = useState<{ key: string; point: { x: number; y: number } } | null>(null);
   const [rowMenu, setRowMenu] = useState<{ item: PItem; point: { x: number; y: number } } | null>(null);
   const [toDelete, setToDelete] = useState<PItem | null>(null);
@@ -171,6 +184,20 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
           onClick={canRows && item.id ? e => setPicker({ kind: 'vendor', item, rect: e.currentTarget.getBoundingClientRect() }) : undefined}>
           {cellValue(col, item)}
         </td>
+      );
+      if (col === 'containerNo') return (
+        <td key={col} className={cn(TD, canRows && item.id && 'cursor-pointer hover:bg-ui-hover-bg')}
+          onClick={canRows && item.id ? e => setPicker({ kind: 'container', item, rect: e.currentTarget.getBoundingClientRect() }) : undefined}>
+          {cellValue(col, item)}
+        </td>
+      );
+      const ed = EDIT_CELLS[col];
+      if (ed) return (
+        <EditableCell key={col} kind={ed.kind} value={(item as Record<string, unknown>)[col]} display={cellValue(col, item)}
+          editable={canRows && !!item.id} label={`${LABELS[col] ?? COLUMN_LABELS[col]}, ${item.pfCode || item.type || ''}`.trim()}
+          suggestions={col === 'paymentRule' ? paymentRules : undefined}
+          className={cn(isMoneyColumn(col) && 'text-[var(--color-secondary-700)] dark:text-ui-heading')}
+          onSave={v => void actions.patchItem(item.id!, { [ed.field]: v }, { [col]: v } as Partial<PItem>).catch(() => {})} />
       );
       if (col === 'pfSignStatus') return (
         <StatusCell key={col} opt={signStyle(item.pfSignStatus)} editable={canStatus && !!item.id}
@@ -306,7 +333,7 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
       </tbody>
     );
     return { body, groupsByKey };
-  }, [sections, actions.pending, collapsed, colWidthKey, typeLeft, access, selection, groupRanks, payments, payEdit, reload, moneyStart, afterMoney, mult, saveMult, savePo]);
+  }, [sections, actions.pending, collapsed, colWidthKey, typeLeft, access, selection, groupRanks, payments, payEdit, reload, moneyStart, afterMoney, mult, saveMult, savePo, paymentRules]);
 
   const scrollbar = useStickyScrollbar(nonEmpty.length);
 
@@ -340,6 +367,10 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
         <OrderTypePicker rect={picker.rect} current={picker.item.orderType ?? null} options={lists.orderTypes} onAdded={() => void lists.reloadOrderTypes()}
           onClose={() => setPicker(null)} onClear={() => { const it = picker.item; setPicker(null); void actions.pickOrderType(it, null); }}
           onPick={name => { const it = picker.item; setPicker(null); void actions.pickOrderType(it, name); }} />
+      )}
+      {picker?.kind === 'container' && (
+        <ContainerPicker rect={picker.rect} current={actions.view(picker.item).containerNo} options={containers} onClose={() => setPicker(null)}
+          onSave={v => void actions.patchItem(picker.item.id!, { container_no: v }, { containerNo: v }).catch(() => {})} />
       )}
       {panel && groupsByKey.get(panel.key) && (() => {
         const g = groupsByKey.get(panel.key)!;
