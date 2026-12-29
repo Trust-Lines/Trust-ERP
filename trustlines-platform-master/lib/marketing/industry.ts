@@ -12,8 +12,8 @@ export function normalizeIndustry(raw: string | null | undefined): Industry | nu
   if (!raw) return null;
   const s = raw.trim().toLowerCase();
   if (!s) return null;
-  if (s.startsWith('store maker')) return 'Store Maker';
-  if (s.includes('premuim') || s.includes('premium')) return 'Premium Store Fitout';
-  if (s.includes('design') && s.includes('build')) return 'Design & Build';
+  if (s === 'sm' || s.startsWith('store maker')) return 'Store Maker';
+  if (s === 'ps' || s.includes('premuim') || s.includes('premium')) return 'Premium Store Fitout';
+  if (s === 'db' || (s.includes('design') && s.includes('build'))) return 'Design & Build';
   return 'Other';
 }
