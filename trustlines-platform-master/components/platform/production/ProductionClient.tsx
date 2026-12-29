@@ -374,7 +374,7 @@ export function ProductionClient({ access, newProject, mode = 'production', canE
           </div>
         )}
 
-        {/* Half toolbar (Trust System): pick projects with the box on their number, a year, then a half. */}
+        {/* Half toolbar (Trust System): right-click a project number → Select (or Select All); the boxes show only while something is picked. */}
         {access.half && !payMode && (
           <div className="flex flex-wrap items-center gap-3 rounded-[6px] border border-ui-divider bg-ui-surface px-3 py-2 text-[12px] text-ui-body">
             <label className="inline-flex cursor-pointer items-center gap-1.5">
@@ -437,7 +437,7 @@ export function ProductionClient({ access, newProject, mode = 'production', canE
             payments={payMode}
             payEdit={payMode && canEditPayments}
             selection={access.half ? {
-              selected: picked, visible: !payMode,
+              selected: picked, visible: !payMode && picked.size > 0,
               toggle: id => { setPicked(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; }); },
             } : undefined} />
         </div>
