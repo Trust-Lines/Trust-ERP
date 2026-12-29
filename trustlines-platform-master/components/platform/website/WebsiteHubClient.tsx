@@ -1,7 +1,7 @@
 'use client';
 
 import { PageCrumbs } from '@/components/platform/shared/PageCrumbs';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Plus, Pencil, SquareArrowOutUpRight, Eye, EyeOff, AlertTriangle, Image as ImageIcon, Newspaper, Lock } from 'lucide-react';
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { PageHeaderForm } from './PageHeaderForm';
 import { WebLeadsClient, type WebLeadRow } from './WebLeadsClient';
 import { CategoryViews } from './CategoryViews';
+import { RegionSelect } from './RegionSelect';
 import { AccessCodesClient } from './AccessCodesClient';
 import { Badge } from '@/components/ui/badge';
 import type { AccessCodeRow } from '@/lib/web-cms/accessCodes';
@@ -24,6 +25,8 @@ export interface WebProjectRow {
   is_published: boolean; sort_order: number; updated_at: string;
   /** Missing where migration 193 is not applied. */
   is_private?: boolean;
+  /** Private projects only; missing where migration 194 is not applied. */
+  region?: string | null;
 }
 export interface WebPostRow {
   id: string; slug: string; title: string; category: string; author: string;
@@ -84,9 +87,11 @@ interface ContentCardProps {
   title: string; meta: string; coverUrl: string; status: keyof typeof STATUS_TONE;
   editHref: string; canEdit: boolean; isPublished: boolean; isPrivate?: boolean; liveUrl: string | null;
   onToggle: () => void;
+  /** Extra control above the buttons. */
+  children?: ReactNode;
 }
 
-function ContentCard({ title, meta, coverUrl, status, editHref, canEdit, isPublished, isPrivate, liveUrl, onToggle }: ContentCardProps) {
+function ContentCard({ title, meta, coverUrl, status, editHref, canEdit, isPublished, isPrivate, liveUrl, onToggle, children }: ContentCardProps) {
   return (
     <div className={cn('flex flex-col overflow-hidden rounded-[8px] border border-ui-divider bg-ui-page-bg', !isPublished && 'opacity-80')}>
       <Link href={editHref} aria-label={`Open ${title}`} className="relative block h-[278px] border-b border-ui-divider bg-ui-surface">
@@ -103,6 +108,7 @@ function ContentCard({ title, meta, coverUrl, status, editHref, canEdit, isPubli
           </div>
           <StatusChip status={status} />
         </div>
+        {children}
         <div className="flex items-start justify-between">
           <Link href={editHref} className={cn('inline-flex h-10 items-center gap-3 rounded-[6px] pl-3.5 pr-[21px] text-[13px] font-semibold no-underline transition-opacity hover:opacity-90', BTN_PRIMARY)}>
             <Pencil size={16} aria-hidden /> {canEdit ? 'Edit' : 'View'}
@@ -153,6 +159,19 @@ export function WebsiteHubClient({
     if (kind === 'projects') setProjects(prev => prev.map(x => (x.id === id ? { ...x, is_published: next } : x)));
     else setPosts(prev => prev.map(x => (x.id === id ? { ...x, is_published: next } : x)));
     toast.success(next ? 'Published on the website' : 'Hidden from the website');
+  }
+
+  async function saveRegion(id: string, region: string | null) {
+    const before = projects.find(p => p.id === id)?.region ?? null;
+    const show = (r: string | null) => setProjects(prev => prev.map(x => (x.id === id ? { ...x, region: r } : x)));
+    show(region);
+    const res = await fetch(`/api/web-cms/projects/${id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ region }),
+    }).catch(() => null);
+    if (res?.ok) { toast.success('Region saved'); return; }
+    show(before);
+    const b = await res?.json().catch(() => null);
+    toast.error(b?.error ?? 'Could not save the region');
   }
 
   const privateProjects = projects.filter(p => p.is_private);
@@ -262,7 +281,11 @@ export function WebsiteHubClient({
                 isPrivate={p.is_private}
                 liveUrl={p.is_published && !p.is_private ? `${siteUrl}/projects/${p.slug}` : null}
                 onToggle={() => toggle('projects', p.id, !p.is_published)}
-              />
+              >
+                {p.is_private && p.region !== undefined && (
+                  <RegionSelect label={`Region of ${p.title}`} value={p.region} disabled={!canManageAccess} onChange={r => saveRegion(p.id, r)} />
+                )}
+              </ContentCard>
             ))}
           </div>
         )

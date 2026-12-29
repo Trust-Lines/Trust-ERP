@@ -3,7 +3,8 @@ import { requireRole } from '@/lib/permissions/requireApi';
 import { MARKETING_MANAGE_ROLES, MARKETING_WRITE_ROLES, MARKETING_READ_ROLES } from '@/lib/marketing/roles';
 import { logAudit } from '@/lib/audit/log';
 import { parseProjectPayload } from '@/lib/web-cms/projectPayload';
-import { checkAccessCodes, parsePrivacy, setProjectCodes } from '@/lib/web-cms/accessCodes';
+import { checkAccessCodes, parsePrivacy, privacyAudit, privacyColumns, setProjectCodes } from '@/lib/web-cms/accessCodes';
+import { parseRegion } from '@/lib/web-cms/regions';
 import { pingWebsite } from '@/lib/web-cms/revalidate';
 import { checkWorkTypes, parseWorkTypeSlugs } from '@/lib/web-cms/workTypes';
 
@@ -59,7 +60,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   const { data: project, error } = await admin.from('web_projects')
-    .update({ ...parsed.project, ...(wt.slugs ? { work_types: wt.slugs } : {}), ...(privacy ? { is_private: privacy.isPrivate } : {}) }).eq('id', id).select('*').single();
+    .update({ ...parsed.project, ...(wt.slugs ? { work_types: wt.slugs } : {}), ...privacyColumns(privacy, 'region' in existing) }).eq('id', id).select('*').single();
   if (error) {
     const dup = error.code === '23505';
     return NextResponse.json({ error: dup ? 'That slug is already used by another project' : error.message }, { status: dup ? 409 : 500 });
@@ -84,23 +85,30 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (oldIds.length) await admin.from(table).delete().in('id', oldIds);
   }
 
-  await logAudit({ actorId: user.id, action: 'web_project.updated', resource: `web_project:${id}`, newValue: { title: parsed.project.title, is_published: parsed.project.is_published, ...(privacy ? { is_private: privacy.isPrivate, access_code_ids: privacy.codeIds } : {}) } });
+  await logAudit({ actorId: user.id, action: 'web_project.updated', resource: `web_project:${id}`, newValue: { title: parsed.project.title, is_published: parsed.project.is_published, ...privacyAudit(privacy) } });
   const refreshed = await pingWebsite();
   return NextResponse.json({ project, refreshed });
 }
 
-// Quick toggles from the list (publish / unpublish, sort order) without resending the whole project.
+// Quick toggles from the list (publish / unpublish, sort order, region) without resending the whole project.
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const { user, admin, deny } = await requireRole(MARKETING_WRITE_ROLES);
+  const { user, role, admin, deny } = await requireRole(MARKETING_WRITE_ROLES);
   if (deny) return deny;
   const { id } = await params;
-  const b = (await req.json().catch(() => null)) as { is_published?: unknown; sort_order?: unknown } | null;
+  const b = (await req.json().catch(() => null)) as { is_published?: unknown; sort_order?: unknown; region?: unknown } | null;
   const patch: Record<string, unknown> = {};
   if (typeof b?.is_published === 'boolean') patch.is_published = b.is_published;
   if (typeof b?.sort_order === 'number' && Number.isInteger(b.sort_order)) patch.sort_order = b.sort_order;
+  const rg = parseRegion(b?.region);
+  if ('error' in rg) return NextResponse.json({ error: rg.error }, { status: 400 });
+  if (rg.region !== undefined) {
+    if (!MARKETING_MANAGE_ROLES.includes(role)) return NextResponse.json({ error: 'You cannot change the region' }, { status: 403 });
+    patch.region = rg.region;
+  }
   if (!Object.keys(patch).length) return NextResponse.json({ error: 'No changes given' }, { status: 400 });
 
   const { data, error } = await admin.from('web_projects').update(patch).eq('id', id).select('*').single();
+  if (error?.code === '23514' && patch.region) return NextResponse.json({ error: 'Only private projects can have a region' }, { status: 400 });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   await logAudit({ actorId: user.id, action: 'web_project.updated', resource: `web_project:${id}`, newValue: patch });
   const refreshed = await pingWebsite();

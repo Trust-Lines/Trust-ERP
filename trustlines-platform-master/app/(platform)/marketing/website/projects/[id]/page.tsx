@@ -35,10 +35,13 @@ export default async function WebsiteProjectPage({ params }: { params: Promise<{
   ]);
   const workTypes = types.error ? null : (types.data ?? []) as WorkTypeRow[];
 
-  let initial = { project: EMPTY, photos: [] as EditorPhoto[], sections: [] as EditorSection[], workTypes: [] as string[], isPrivate: false };
+  let initial = { project: EMPTY, photos: [] as EditorPhoto[], sections: [] as EditorSection[], workTypes: [] as string[], isPrivate: false, region: undefined as string | null | undefined };
 
   if (id === 'new') {
     if (!canEdit) notFound();
+    // No region column before migration 194: the field stays hidden.
+    const { error } = await admin.from('web_projects').select('region').limit(1);
+    if (!error) initial.region = null;
   } else {
     const { data: p } = await admin.from('web_projects').select('*').eq('id', id).maybeSingle();
     if (!p) notFound();
@@ -54,6 +57,7 @@ export default async function WebsiteProjectPage({ params }: { params: Promise<{
         is_published: p.is_published, sort_order: p.sort_order,
       },
       isPrivate: p.is_private === true,
+      region: p.region as string | null | undefined,
       workTypes: (p.work_types as string[] | null | undefined) ?? [],
       photos: (photos.data ?? []).map((x: { image_url: string; alt: string | null }) => ({ image_url: x.image_url, alt: x.alt ?? '' })),
       sections: (sections.data ?? []).map((x: { heading: string | null; body: string | null; image_url: string | null; image_alt: string | null }) => ({

@@ -2,6 +2,8 @@
 // bcrypt hash: a code is never read back, logged or audited, only created or replaced through the
 // web_set_access_code RPC.
 
+import { parseRegion, type WebRegion } from './regions';
+
 export interface AccessCodeRow {
   id: string;
   label: string;
@@ -60,16 +62,36 @@ export function parseIds(raw: unknown): Failure | { ids: string[] } {
   return { ids: [...new Set(raw as string[])] };
 }
 
-export interface PrivacyInput { isPrivate: boolean; codeIds: string[] }
+export interface PrivacyInput {
+  isPrivate: boolean;
+  codeIds: string[];
+  /** Left out when not sent (e.g. migration 194 is not applied). */
+  region?: WebRegion | null;
+}
 
 /** The project form's optional privacy block. Omitted = leave is_private and the links untouched. */
 export function parsePrivacy(raw: unknown): Failure | { privacy: PrivacyInput | undefined } {
   if (raw === undefined) return { privacy: undefined };
-  const p = (raw ?? {}) as { isPrivate?: unknown; codeIds?: unknown };
+  const p = (raw ?? {}) as { isPrivate?: unknown; codeIds?: unknown; region?: unknown };
   if (typeof p.isPrivate !== 'boolean') return { error: 'isPrivate must be true or false' };
   const parsed = parseIds(p.codeIds);
   if ('error' in parsed) return parsed;
-  return { privacy: { isPrivate: p.isPrivate, codeIds: parsed.ids } };
+  const rg = parseRegion(p.region);
+  if ('error' in rg) return rg;
+  return { privacy: { isPrivate: p.isPrivate, codeIds: parsed.ids, ...(rg.region !== undefined ? { region: rg.region } : {}) } };
+}
+
+/** Project columns for a privacy block. A public project never keeps a region: only code holders may see it. */
+export function privacyColumns(p: PrivacyInput | undefined, hasRegionColumn = false): Record<string, unknown> {
+  if (!p) return {};
+  if (!p.isPrivate) return { is_private: false, ...(hasRegionColumn || p.region !== undefined ? { region: null } : {}) };
+  return { is_private: true, ...(p.region !== undefined ? { region: p.region } : {}) };
+}
+
+/** For the audit log. */
+export function privacyAudit(p: PrivacyInput | undefined): Record<string, unknown> {
+  if (!p) return {};
+  return { is_private: p.isPrivate, access_code_ids: p.codeIds, ...(p.isPrivate && p.region !== undefined ? { region: p.region } : {}) };
 }
 
 export type CodeStatus = 'active' | 'off' | 'expired';
