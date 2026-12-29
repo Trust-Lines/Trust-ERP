@@ -5,6 +5,7 @@ import { logAudit } from '@/lib/audit/log';
 import { pfOwnerForProject } from '@/lib/production/pfCode';
 import { codeWithNumber, nameWithCode, rewritePfCode } from '@/lib/production/renumber';
 import { ProjectNumberError, usedProjectNumbers } from '@/lib/projects/number';
+import { knownCustomTypes, resolveTypes } from '@/lib/production/customTypes';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,12 +21,9 @@ type Params = { params: Promise<{ id: string }> };
 const KINDS = ['project', 'direct_order', 'missing_extra'] as const;
 type Kind = typeof KINDS[number];
 const BUCKETS = new Set(['TLINES_NE', 'TLINES_SE', 'TLINES_NW', 'CVW', 'TLINES_HQ', 'TLINES_TC']);
-const BOARD_TYPES = ['Millwork', 'Shelving', 'Ceiling', 'Image', 'Furniture', 'Decoration'];
 
 const now = () => new Date().toISOString();
 const clean = (v: unknown, max = 300) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-/** A custom type's short code: its letters and digits, upper case, at most 10 (Trust System rule). */
-const customCode = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
 
 function kindOf(req: NextRequest): Kind | null {
   const k = req.nextUrl.searchParams.get('kind') ?? 'project';
@@ -63,12 +61,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (body.types && typeof body.types === 'object') {
     const t = body.types as { add?: { type?: string; customTypeCode?: string | null }[]; remove?: string[] };
     const remove = [...new Set((t.remove ?? []).map(x => clean(x, 80)).filter(Boolean))];
-    const add = (t.add ?? []).map(a => {
-      const type = clean(a.type, 80);
-      const std = BOARD_TYPES.find(b => b.toLowerCase() === type.toLowerCase());
-      return std ? { type: std, code: null } : { type, code: customCode(type) };
-    }).filter(a => a.type);
-    if (add.some(a => a.code === "")) return NextResponse.json({ error: 'Name needs at least one letter or digit' }, { status: 400 });
+    // Custom types: a known name keeps its code, a new one needs its own PF short code.
+    const resolved = resolveTypes(t.add ?? [], t.add?.length ? await knownCustomTypes(admin) : []);
+    if ('error' in resolved) return NextResponse.json({ error: resolved.error }, { status: resolved.status });
+    const add = resolved.types;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const scope = (q: any) => (kind === 'project' ? q.eq('project_id', id).eq('source', 'project') : q.eq('case_id', id));

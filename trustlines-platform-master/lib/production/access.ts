@@ -15,6 +15,7 @@ export const PROD_KEYS = {
   deleteRows: 'prod.delete_rows',
   editProjects: 'prod.edit_projects',
   editProjectNo: 'prod.edit_project_no',
+  createCases: 'prod.create_cases',
   deleteProjects: 'prod.delete_projects',
   todo: 'prod.todo',
   groups: 'prod.groups',

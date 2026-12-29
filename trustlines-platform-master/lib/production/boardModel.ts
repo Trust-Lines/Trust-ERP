@@ -134,6 +134,8 @@ export interface PItem {
   quickBook?: string | null; duePaid?: boolean | null;
   /** Notes (right click): on STATUS, and per price column (pfUsd / pfTl / invoice / invoiceTl). */
   statusNote?: string | null;
+  /** Direct Order rows of a custom type: the PF code is typed by hand (Trust System §21). */
+  pfManual?: boolean;
   priceNotes?: Record<string, string> | null;
 }
 

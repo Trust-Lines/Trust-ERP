@@ -11,6 +11,7 @@ import { Modal, ModalContent } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
 import { BUCKET_LABELS, TYPE_ORDER, type PProject } from '@/lib/production/boardModel';
 import type { PfGroup } from './ProductionFlags';
+import { CustomTypeInput, forgetKnownTypes, useKnownTypes, type AddedType } from './CustomTypeInput';
 import type { ProductionAccess } from '@/lib/production/access';
 
 // Production tracker project menu — Trust System ProjectMenu / AddToGroupModal behaviour on T-ERP
@@ -253,13 +254,14 @@ function typesOf(project: PProject): { type: string; custom: boolean; rows: numb
 
 function TypesEditor({ project, busy, onSave, onCancel }: {
   project: PProject; busy: boolean; onCancel: () => void;
-  onSave: (add: { type: string }[], remove: string[]) => void;
+  onSave: (add: { type: string; customTypeCode?: string | null }[], remove: string[]) => void;
 }) {
   const current = useMemo(() => typesOf(project), [project]);
+  const known = useKnownTypes();
   const [custom, setCustom] = useState<string[]>([]);
+  // New custom types' PF short codes (asked when the type is added).
+  const [codes, setCodes] = useState<Record<string, string | null>>({});
   const [checked, setChecked] = useState<Set<string>>(() => new Set(current.map(t => t.type)));
-  const [newType, setNewType] = useState('');
-  const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
 
   const all = [
@@ -271,14 +273,10 @@ function TypesEditor({ project, busy, onSave, onCancel }: {
   const added = [...checked].filter(t => !current.some(c => c.type === t));
   const losing = removed.filter(t => t.rows > 0);
 
-  function addCustom() {
-    const name = newType.replace(/\s+/g, ' ').trim();
-    if (!/[A-Za-z0-9]/.test(name)) { setError('Name needs at least one letter or digit'); return; }
-    const existing = all.find(t => t.type.toLowerCase() === name.toLowerCase());
-    if (existing && checked.has(existing.type)) { setError('This type already exists'); return; }
-    if (!existing) setCustom(c => [...c, name]);
-    setChecked(s => new Set(s).add(existing?.type ?? name));
-    setNewType(''); setError('');
+  function addCustom(t: AddedType) {
+    const existing = all.find(x => x.type.toLowerCase() === t.type.toLowerCase());
+    if (!existing) { setCustom(c => [...c, t.type]); setCodes(c => ({ ...c, [t.type]: t.customTypeCode })); }
+    setChecked(s => new Set(s).add(existing?.type ?? t.type));
   }
 
   return (
@@ -293,13 +291,7 @@ function TypesEditor({ project, busy, onSave, onCancel }: {
           {t.type}{t.custom && <span className="text-[11px] text-ui-text-secondary">(custom)</span>}
         </label>
       ))}
-      <div className="flex gap-1.5">
-        <input aria-label="New custom type" placeholder="New custom type" className={INPUT} value={newType}
-          onChange={e => { setNewType(e.target.value); setError(''); }}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } }} />
-        <Button size="sm" variant="secondary" onClick={addCustom}>Add</Button>
-      </div>
-      {error && <span className="text-[11px] text-error-normal">{error}</span>}
+      <CustomTypeInput known={known} taken={all.filter(t => checked.has(t.type)).map(t => t.type)} onAdd={addCustom} />
       {confirming && losing.length > 0 && (
         <p className="m-0 rounded-[4px] bg-error-light px-2 py-1.5 text-[12px] text-error-normal">
           {losing.map(t => `${t.type}: ${t.rows} row${t.rows > 1 ? 's' : ''}`).join(', ')} will go to the trash (restorable). Click again to confirm.
@@ -308,7 +300,8 @@ function TypesEditor({ project, busy, onSave, onCancel }: {
       <Button size="sm" disabled={busy || checked.size === 0 || (!removed.length && !added.length)}
         onClick={() => {
           if (losing.length && !confirming) { setConfirming(true); return; }
-          onSave(added.map(type => ({ type })), removed.map(t => t.type));
+          forgetKnownTypes();
+          onSave(added.map(type => ({ type, customTypeCode: codes[type] ?? null })), removed.map(t => t.type));
         }}>
         {busy ? 'Saving...' : confirming && losing.length ? 'Confirm & Save Types' : 'Save Types'}
       </Button>
