@@ -74,6 +74,16 @@ export function itemRow(it: Any, i: number, owner: { project_id: string | null; 
   };
 }
 
+/**
+ * The Trust copy read by this sync is OLDER than the one T-ERP already holds: a save on the board
+ * (lib/trust/writeBack) or a later sync stored a newer one while this sync was reading. Never write
+ * it back, or the user's change flips back for a moment (GM 2026-12-29). Unparseable stamps: not older.
+ */
+export function isOlderStamp(incoming: string | null | undefined, stored: string | null | undefined): boolean {
+  const a = Date.parse(String(incoming ?? '')), b = Date.parse(String(stored ?? ''));
+  return Number.isFinite(a) && Number.isFinite(b) && a < b;
+}
+
 interface Existing { id: string; trust_id: string; project_id: string | null; case_id: string | null; deleted_at: string | null; vendor_id: string | null; u: string | null }
 
 /** Which copied rows need writing: new, changed in Trust, moved, archived here, or a vendor found since. */
@@ -85,6 +95,7 @@ export function rowsToWrite<R extends { trust_id: string; project_id: string | n
   for (const r of rows) {
     const e = have.get(r.trust_id);
     if (!e) { inserts.push(r); continue; }
+    if (isOlderStamp(r.trust_raw?.updatedAt, e.u)) continue;
     const changed = full
       || (e.u ?? null) !== (r.trust_raw?.updatedAt ?? null)
       || e.project_id !== r.project_id || e.case_id !== r.case_id
@@ -204,6 +215,7 @@ export async function syncTrustProduction(db: Any, opts: { full?: boolean; dry?:
       if (m) {
         terpIdOf.set(tp.id, m.id);
         if (!opts.full && m.trust_project_id === tp.id && (m.u ?? null) === (tp.updatedAt ?? null)) continue;
+        if (m.trust_project_id === tp.id && isOlderStamp(tp.updatedAt, m.u)) continue;
         const { error } = await db.from('projects').update({ ...meta, ...(m.region ? {} : { region: bucket(tp.bucket) }) }).eq('id', m.id);
         if (error) throw new Error(`project ${m.code}: ${error.message}`);
         report.projects.updated++;
@@ -233,6 +245,7 @@ export async function syncTrustProduction(db: Any, opts: { full?: boolean; dry?:
     async function upsertCase(row: Any): Promise<string> {
       const e = caseHave.get(row.trust_id);
       if (e && !opts.full && !e.deleted_at && (e.u ?? null) === (row.trust_raw?.updatedAt ?? null)) return e.id;
+      if (e && !e.deleted_at && isOlderStamp(row.trust_raw?.updatedAt, e.u)) return e.id;
       const q = e
         ? db.from('production_cases').update(row).eq('id', e.id).select('id').single()
         : db.from('production_cases').insert(row).select('id').single();
@@ -299,7 +312,9 @@ export async function syncTrustProduction(db: Any, opts: { full?: boolean; dry?:
     for (const [col, list] of owners) {
       for (let i = 0; i < list.length; i += 100) {
         let q = db.from('production_items').select('id, trust_id').in(col, list.slice(i, i + 100))
-          .not('trust_id', 'is', null).is('deleted_at', null);
+          .not('trust_id', 'is', null).is('deleted_at', null)
+          // Rows added or saved after this sync began reading may not be in what it read.
+          .lt('updated_at', now);
         if (col === 'project_id') q = q.eq('source', 'project');
         const { data, error } = await q;
         if (error) throw new Error(`production_items gone lookup: ${error.message}`);

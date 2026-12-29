@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-29 fix(production): live Trust sync never writes back a Trust copy older than the one T-ERP holds (a board change flipped back when a sync read Trust just before the save landed); rows saved after a sync began are not archived by it; multi-row save errors show the server's reason
+
 Dashboard Partial shipped opened to T-Lines PMs: new Roles switch 'Mark partial shipments on own projects' (T-Lines PM until set) for projects where they are the T-Lines PM; Coordinators (Team) get every project. PF codes reach them only inside the Partial shipped list (fetched when it opens); the board data uses opaque row tokens.
 
 Two-way Trust System link for the Production Board: T-ERP edits (cells, notes, statuses, payments, half, add/delete rows, types, project/case rename, region, project no, delete, new Missing/Extra and Direct Orders) are written to the Trust System first through its API (lib/trust/writeBack.ts); Trust changes reach T-ERP within seconds via Trust's realtime channels (useTrustLive + /api/production/trust-live). Multipliers still one-way.
