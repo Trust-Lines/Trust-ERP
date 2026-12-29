@@ -6,6 +6,7 @@ import { pageAllowed } from '@/lib/permissions/catalog';
 import { NO_PF_ROLES } from '@/lib/production/access';
 import { cleanPaymentPatch } from '@/lib/production/paymentFields';
 import { logAudit } from '@/lib/audit/log';
+import { pushItemUpdate, trustFailure } from '@/lib/trust/writeBack';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -35,9 +36,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const fields = Object.keys(cleaned.update);
 
   const { data: before } = await admin.from('production_items')
-    .select(['id', 'project_id', 'type', 'pf_code', ...fields].join(', '))
+    .select(['id', 'trust_id', 'case_id', 'source', 'project_id', 'type', 'pf_code', ...fields].join(', '))
     .eq('id', id).is('deleted_at', null).maybeSingle() as { data: Record<string, unknown> | null };
   if (!before) return NextResponse.json({ error: 'Item not found' }, { status: 404 });
+  // Two-way Trust link: a Trust System row is changed there first (lib/trust/writeBack).
+  const failed = trustFailure(await pushItemUpdate(admin, before as { trust_id: string | null; source: string; case_id: string | null }, cleaned.update));
+  if (failed) return NextResponse.json({ error: failed.error }, { status: failed.status });
 
   const { data: after, error } = await admin.from('production_items')
     .update({ ...cleaned.update, updated_at: new Date().toISOString() })

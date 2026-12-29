@@ -3,7 +3,8 @@
 // it is retired: a Trust record overwrites its T-ERP copy. Rows made in T-ERP (no trust_id) are never
 // touched.
 //
-// Trust System: READ ONLY — GET requests only (about seven per run; the API allows 200/min).
+// Trust System: this file only reads it (about seven GETs per run; the API allows 200/min). Writes from
+// T-ERP go to Trust through lib/trust/writeBack.ts (two-way link, GM 2026-12-29).
 // T-ERP:
 //   • a Trust project that matches a T-ERP project (its trust id, else the same number) gets its Trust
 //     fields and rows; one T-ERP doesn't have yet becomes a T-ERP project (composeProjectCode), its
@@ -343,12 +344,17 @@ const STATE_ID = 'trust_production';
  * dropbox_sync_state is the lock: id 'trust_production', locked_until = next allowed run, cursor =
  * the last report). Writes one audit_log row when something changed.
  */
-export async function maybeSyncTrustProduction(db: Any, by: 'board' | 'cron'): Promise<TrustSyncReport | null> {
+export async function maybeSyncTrustProduction(db: Any, by: 'board' | 'cron' | 'live', minGapS?: number): Promise<TrustSyncReport | null> {
   const nowIso = new Date().toISOString();
   await db.from('dropbox_sync_state').upsert({ id: STATE_ID }, { onConflict: 'id', ignoreDuplicates: true });
-  const { data: got } = await db.from('dropbox_sync_state')
+  // 'live' (a change just made in Trust or through T-ERP): run unless one started in the last minGapS
+  // seconds, whatever the board's 45 s pace says.
+  let lock = db.from('dropbox_sync_state')
     .update({ locked_until: new Date(Date.now() + RUN_EVERY_S * 1000).toISOString(), updated_at: nowIso })
-    .eq('id', STATE_ID).or(`locked_until.is.null,locked_until.lt.${nowIso}`).select('id');
+    .eq('id', STATE_ID);
+  lock = minGapS === undefined ? lock.or(`locked_until.is.null,locked_until.lt.${nowIso}`)
+    : minGapS > 0 ? lock.lt('updated_at', new Date(Date.now() - minGapS * 1000).toISOString()) : lock;
+  const { data: got } = await lock.select('id');
   if (!got?.length) return null;
   const r = await syncTrustProduction(db);
   await db.from('dropbox_sync_state').update({ cursor: JSON.stringify({ at: nowIso, by, ...r }), updated_at: new Date().toISOString() }).eq('id', STATE_ID);

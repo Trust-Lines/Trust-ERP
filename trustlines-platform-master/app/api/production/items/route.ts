@@ -5,6 +5,7 @@ import { typesForCategories } from '@/lib/production/board';
 import { requireProductionWrite } from '@/lib/production/guard';
 import { PROD_KEYS } from '@/lib/production/access';
 import { logAudit } from '@/lib/audit/log';
+import { pushItemCreate, trustFailure } from '@/lib/trust/writeBack';
 
 export const dynamic = 'force-dynamic';
 
@@ -96,8 +97,17 @@ export async function POST(req: NextRequest) {
   const po = ['SIGNED', 'NEED_REVISION', 'WAITING_TLINES_TO_SIGN', 'WAITING_T_TO_SIGN'].find(v => groupPo.includes(v))
     ?? (groupPo.includes('READY_TO_SIGN') ? 'READY_TO_SIGN' : 'NOT_SIGNED');
 
+  // Two-way Trust link: a project / case the Trust System has gets the row there too, and the T-ERP
+  // row keeps its Trust id (lib/trust/writeBack).
+  const pushed = await pushItemCreate(admin, { project_id: projectId, case_id: caseId, source }, type, customTypeCode);
+  const failed = trustFailure(pushed);
+  if (failed) return NextResponse.json({ error: failed.error }, { status: failed.status });
+  const trust = 'ok' in pushed && pushed.ok && pushed.data?.id
+    ? { trust_id: pushed.data.id as string, trust_raw: pushed.data, trust_synced_at: new Date().toISOString(), pf_code: pushed.data.pfCode || null, po_sign_status: pushed.data.poSignStatus || po }
+    : {};
+
   const { data, error } = await admin.from('production_items')
-    .insert({ project_id: projectId, case_id: caseId, source, type, custom_type_code: customTypeCode, sort_index: nextSort, po_sign_status: po })
+    .insert({ project_id: projectId, case_id: caseId, source, type, custom_type_code: customTypeCode, sort_index: nextSort, po_sign_status: po, ...trust })
     .select(ITEM_COLS).single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 

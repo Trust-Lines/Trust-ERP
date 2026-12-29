@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+Two-way Trust System link for the Production Board: T-ERP edits (cells, notes, statuses, payments, half, add/delete rows, types, project/case rename, region, project no, delete, new Missing/Extra and Direct Orders) are written to the Trust System first through its API (lib/trust/writeBack.ts); Trust changes reach T-ERP within seconds via Trust's realtime channels (useTrustLive + /api/production/trust-live). Multipliers still one-way.
+
 Production board: project selection boxes are hidden until a project is picked (right-click → Select, or Select All); they go away again on Clear selection.
 
 Production board: drag-to-fill now opens the status / PF sign / container editor on release (the release click no longer closes it) and fills every row between start and pointer, upward too.
