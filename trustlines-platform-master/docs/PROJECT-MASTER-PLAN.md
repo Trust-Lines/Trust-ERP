@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+Production board: project selection boxes are hidden until a project is picked (right-click → Select, or Select All); they go away again on Clear selection.
+
 Production board: drag-to-fill now opens the status / PF sign / container editor on release (the release click no longer closes it) and fills every row between start and pointer, upward too.
 
 2026-12-29 — ClickUp deal sync fixed: NE deals are read from the whole list 901502417489 instead of the saved view dhdc7-54915 (it began returning 0 tasks without an error, so no NE deal had come in since 2026-10-30); a deal's contact is also read from the second relation field (Contacts SE / Contacts NW); ClickUp's shortened Industry names SM / DB / PS read as Store Maker / Design & Build / Premium Store Fitout instead of Other. The 17 deals missing from the CRM Board were brought in by hand (15 new, 2 linked to existing records). No migration. Files: lib/clickup/{dailySync,importOpportunitiesMapping}.ts, lib/marketing/industry.ts, lib/regions.ts, tests/clickupDealMapping.test.ts.
