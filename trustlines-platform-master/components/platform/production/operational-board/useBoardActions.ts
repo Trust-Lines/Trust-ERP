@@ -71,13 +71,16 @@ export function useBoardActions({ sections, canStatus, onSaved }: {
     setPending(p => ({ ...p, ...Object.fromEntries(ids.map(id => [id, { ...p[id], ...show(body) }])) }));
     const done: UndoStep['rows'] = [];
     let failed = 0;
+    let why: string | null = null;
     for (const [i, id] of ids.entries()) {
       const res = await fetch(`/api/production/items/${id}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       }).catch(() => null);
-      if (res?.ok) done.push(prevs[i]); else failed++;
+      if (res?.ok) { done.push(prevs[i]); continue; }
+      failed++;
+      why ??= ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? null;
     }
-    if (failed) toast.error(failed === ids.length ? 'Could not save' : `${failed} of ${ids.length} rows could not be saved`);
+    if (failed) toast.error(failed === ids.length ? (why ?? 'Could not save') : `${failed} of ${ids.length} rows could not be saved${why ? ` — ${why}` : ''}`);
     if (opts.undo !== false) record(label, done);
     onSaved?.();
     return failed;

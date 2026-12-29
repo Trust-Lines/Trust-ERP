@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rowsToWrite, codeSuffix, itemRow } from '@/lib/trust/productionSync';
+import { rowsToWrite, codeSuffix, itemRow, isOlderStamp } from '@/lib/trust/productionSync';
 
 const row = (trust_id: string, u: string, extra: Record<string, unknown> = {}) => ({
   trust_id, project_id: 'p1', case_id: null, deleted_at: null, vendor_id: 'v1', trust_raw: { updatedAt: u }, ...extra,
@@ -40,5 +40,18 @@ describe('trust production sync', () => {
   it('strips the service line and region from a code', () => {
     expect(codeSuffix('STNW 408 Market')).toBe('408 MARKET');
     expect(codeSuffix('STNE 440')).toBe('440');
+  });
+});
+
+describe('stale Trust copies', () => {
+  it('never writes a copy older than the one T-ERP holds', () => {
+    const h = new Map([have('a', '2026-12-29T18:52:26.000Z'), have('b', '2026-12-29T18:52:20.000Z')]);
+    const { updates } = rowsToWrite([row('a', '2026-12-29T18:52:20.000Z'), row('b', '2026-12-29T18:52:26.000Z')], h, true);
+    expect(updates.map(u => u.trust_id)).toEqual(['b']);
+  });
+  it('treats unparseable stamps as not older', () => {
+    expect(isOlderStamp('t1', 't2')).toBe(false);
+    expect(isOlderStamp(null, '2026-12-29T00:00:00Z')).toBe(false);
+    expect(isOlderStamp('2026-12-28T00:00:00Z', '2026-12-29T00:00:00Z')).toBe(true);
   });
 });
