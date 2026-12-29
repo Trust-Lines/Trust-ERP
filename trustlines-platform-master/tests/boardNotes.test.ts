@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isNoteField, noteBody, noteOf } from '@/components/platform/production/operational-board/BoardNotes';
-import { dragData } from '@/components/platform/production/operational-board/useDragFill';
+import { dragData, dragRange } from '@/components/platform/production/operational-board/useDragFill';
 
 describe('board notes', () => {
   const item = { id: 'a', statusNote: ' ', priceNotes: { pfUsd: 'est. price', invoice: 'paid half' } };
@@ -23,5 +23,16 @@ describe('board notes', () => {
     expect(dragData('status', { id: 'a' }, true)).toEqual({ 'data-drag-col': 'status', 'data-item-id': 'a' });
     expect(dragData('status', { id: 'a' }, false)).toBeUndefined();
     expect(dragData('pf', {}, true)).toBeUndefined();
+  });
+});
+
+
+describe('dragRange', () => {
+  const col = ['a', 'b', 'c', 'd', 'e'];
+  it('takes every cell between start and pointer, both directions', () => {
+    expect(dragRange(col, 1, 3)).toEqual(['b', 'c', 'd']);
+    expect(dragRange(col, 3, 1)).toEqual(['b', 'c', 'd']);
+    expect(dragRange(col, 2, 2)).toEqual(['c']);
+    expect(dragRange(col, -1, 2)).toEqual([]);
   });
 });
