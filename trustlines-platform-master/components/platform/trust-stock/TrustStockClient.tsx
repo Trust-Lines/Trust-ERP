@@ -6,22 +6,42 @@ import { Boxes, DownloadCloud, Loader2, Plus, Rows3, Search, Upload } from 'luci
 import { PageCrumbs } from '@/components/platform/shared/PageCrumbs';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
-import type { TrustStockItem } from './types';
-import { importFromTrust, stockTile, useTrustStocks } from './store';
+import { importFromTrust, reloadTrustStock, stockTile, useTrustStocks } from './store';
 import { ErrorState } from '@/components/ui/feedback-states';
 import { Button } from '@/components/ui/button';
 import { NewStockDialog } from './TrustStockForms';
 import { StockOverview } from './StockOverview';
-import { StockGrid } from './StockGrid';
+import { OperationalBoard } from '@/components/platform/production/OperationalBoard';
+import { BoardConfigContext, type BoardConfig } from '@/components/platform/production/operational-board/boardConfig';
+import { NO_ACCESS } from '@/components/platform/production/operational-board/boardStyles';
+import type { ColumnKey, PItem, PSection } from '@/lib/production/boardModel';
+import type { ProductionAccess } from '@/lib/production/access';
 import { PfPdfImportDialog, type ImportedResult } from './PfPdfImportDialog';
 import { HEADING } from '@/components/platform/shared/panelStyles';
 
-// Figma "Trust Stock" (node 598:22796): the stock lines (PF, vendor, dates, PF/INV amounts) and the
-// accounting for the same lines (payments, remaining, not ordered, invoice) as Excel-like sheets
-// (StockGrid). The Projects / Accounting buttons pick which show; both on → side by side, rows
-// lined up. Cells edit in place and save at once (/api/trust-stock, migration 195); "Import from
-// Trust System" brings in what changed there (lib/trust/stockSync.ts).
+// Trust Stock (GM 2026-12-30: "the Production Board's table, same design"): the stock lines are the
+// Production Board's own table (OperationalBoard) pointed at /api/trust-stock — each stock batch is a
+// "project" row group, the lines its rows; the Accounting button adds the board's Accounting card.
+// Cells edit in place and save at once (migration 195); "Import from Trust System" brings in what
+// changed there (lib/trust/stockSync.ts).
 // Internal only — PF and vendor prices must never reach tlines_pm (the page enforces it).
+
+const TRUST_STOCK_BOARD: BoardConfig = {
+  itemUrl: id => `/api/trust-stock/items/${id}`,
+  itemsUrl: '/api/trust-stock/items',
+  paymentUrl: id => `/api/trust-stock/items/${id}`,
+  payGroups: ['acc'],
+  title: 'Trust Stock',
+  grandLabel: 'Trust Stock\u2019s Total',
+  labels: { projectNo: 'Stock' },
+  widthsKey: 'trust-stock-widths',
+  emptyTitle: 'No stock lines yet',
+  emptyText: 'Import from the Trust System or create a stock batch.',
+};
+
+const COLUMNS: ColumnKey[] = ['projectNo', 'type', 'pfCode', 'vendor', 'orderNo', 'pfSignStatus', 'status', 'std', 'etd', 'rtr', 'rtd', 'pfUsd', 'pfTl', 'invoice', 'invoiceTl', 'paymentRule'];
+// The page is already limited to management (requireTrustStock), so its board edits everything.
+const ACCESS: ProductionAccess = { ...NO_ACCESS, viewMoney: true, viewPf: true, editStatus: true, editRows: true, deleteRows: true };
 
 /**
  * A PF saved through "Upload PF PDF" is in the Trust System now: import it from there, so the page
@@ -32,35 +52,33 @@ async function onImported({ stockCode, data }: ImportedResult) {
 }
 
 export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolean }) {
-  const { stocks, loaded, error, addStock, patchItem, removeItem } = useTrustStocks();
+  const { stocks, sections, loaded, error, addStock } = useTrustStocks();
   const [importing, setImporting] = useState(false);
   const runImport = async () => { setImporting(true); await importFromTrust(); setImporting(false); };
   const [pdfOpen, setPdfOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [newStock, setNewStock] = useState(false);
   const [overview, setOverview] = useState(false);
-  // Which sheets show: Projects by default; both on → side by side.
-  const [shown, setShown] = useState({ projects: true, accounting: false });
-  const toggle = (k: 'projects' | 'accounting') => setShown(v => {
-    const next = { ...v, [k]: !v[k] };
-    return next.projects || next.accounting ? next : v; // one always stays on
-  });
+  // The board's Accounting card (paid / remaining / not ordered) beside the lines.
+  const [accounting, setAccounting] = useState(false);
 
-  const visible = useMemo(() => {
+  const visible = useMemo<PSection[]>(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return stocks;
-    const hay = (code: string) => `stock ${stockTile(code).rest} ${code}`.toLowerCase();
-    return stocks
-      .map(s => hay(s.code).includes(q) ? s : {
-        ...s,
-        items: s.items.filter(i => `${i.type} ${i.pfCode} ${i.vendor} ${i.orderNo}`.toLowerCase().includes(q)),
-      })
-      .filter(s => s.items.length > 0 || hay(s.code).includes(q));
-  }, [stocks, query]);
+    if (!q) return sections;
+    const hay = (no: string | number | null | undefined) => { const code = String(no ?? ''); return `stock ${stockTile(code).rest} ${code}`.toLowerCase(); };
+    const vendor = (v: PItem['vendor']) => (typeof v === 'string' ? v : `${v?.code ?? ''} ${v?.name ?? ''}`);
+    return sections.map(sec => ({
+      ...sec,
+      projects: sec.projects
+        .map(p => hay(p.projectNo).includes(q) ? p : {
+          ...p,
+          items: (p.items ?? []).filter(i => `${i.type} ${i.pfCode ?? ''} ${vendor(i.vendor)} ${i.orderNo ?? ''}`.toLowerCase().includes(q)),
+        })
+        .filter(p => (p.items ?? []).length > 0 || hay(p.projectNo).includes(q)),
+    })).filter(sec => sec.projects.length > 0);
+  }, [sections, query]);
 
-  const allItems = useMemo(() => visible.flatMap(s => s.items), [visible]);
   const lines = stocks.reduce((n, s) => n + s.items.length, 0);
-  const patch = (stockId: string, item: TrustStockItem, p: Partial<TrustStockItem>) => { void patchItem(stockId, item, p); };
 
   return (
     <div className="flex flex-col gap-[30px]">
@@ -75,16 +93,14 @@ export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolea
       {/* ── Toolbar ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <div role="group" aria-label="Sheets" className="inline-flex h-9 gap-0.5 rounded-[6px] border border-ui-divider bg-ui-surface p-0.5">
-            {(['projects', 'accounting'] as const).map(v => (
-              <button
-                key={v} type="button" aria-pressed={shown[v]} onClick={() => toggle(v)}
-                className={cn('cursor-pointer rounded-[4px] border-0 px-4 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ui-focus-ring',
-                  shown[v] ? 'bg-[var(--color-secondary-700)] text-white dark:bg-primary-50 dark:text-primary-950' : 'bg-transparent text-ui-body hover:bg-ui-hover-bg')}
-              >
-                {v === 'projects' ? 'Projects' : 'Accounting'}
-              </button>
-            ))}
+          <div role="group" aria-label="Accounting" className="inline-flex h-9 gap-0.5 rounded-[6px] border border-ui-divider bg-ui-surface p-0.5">
+            <button
+              type="button" aria-pressed={accounting} onClick={() => setAccounting(v => !v)}
+              className={cn('cursor-pointer rounded-[4px] border-0 px-4 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ui-focus-ring',
+                accounting ? 'bg-[var(--color-secondary-700)] text-white dark:bg-primary-50 dark:text-primary-950' : 'bg-transparent text-ui-body hover:bg-ui-hover-bg')}
+            >
+              Accounting
+            </button>
           </div>
           <div className="relative w-[285px] max-w-full">
             <Search size={16} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ui-text-secondary" />
@@ -143,9 +159,10 @@ export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolea
       ) : visible.length === 0 ? (
         <EmptyState boxed icon={<Search />} title="No matching stock" description="Try another PF code, vendor, order or stock code." />
       ) : (
-        <div className="overflow-x-auto pb-2">
-          <StockGrid stocks={visible} allItems={allItems} shown={shown} onPatch={patch} onRemove={(stockId, item) => removeItem(stockId, item.id)} />
-        </div>
+        <BoardConfigContext.Provider value={TRUST_STOCK_BOARD}>
+          <OperationalBoard sections={visible} columns={COLUMNS} access={ACCESS} payments={accounting} payEdit
+            onSaved={() => void reloadTrustStock()} projectMenu={false} />
+        </BoardConfigContext.Provider>
       )}
 
       <StockOverview open={overview} onOpenChange={setOverview} stocks={stocks} />

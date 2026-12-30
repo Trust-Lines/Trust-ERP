@@ -8,6 +8,7 @@ import { BOARD_CSS } from '@/lib/production/boardColors';
 import { MoneyChip } from './BoardChips';
 import { FROZEN, FROZEN_TD, MONEY_COLS, TD, TYPE_TEXT, bandBg, headAddress, headName, regionTitle } from './boardStyles';
 import { PAY_GROUPS, PROJECT_CARD, PayBand, PayHeadBand, PayTotalCells, payTotals } from './payments';
+import { useBoardConfig } from './boardConfig';
 
 export type MoneyTotals = Partial<Record<ColumnKey, number>>;
 /** Where the four money columns sit, so full-width rows can line their chips up under them. */
@@ -197,12 +198,13 @@ export function SectionTotalRow({ label, totals, span, lead }: { label: string; 
 
 /** Payments page: "Project's Total" over every row, and the cards' grand totals beside it. */
 export function GrandTotalRow({ items, span }: { items: PItem[]; span: MoneySpan }) {
+  const { grandLabel } = useBoardConfig();
   const grand: MoneyTotals = {};
   for (const it of items) for (const col of MONEY_COLS) grand[col] = (grand[col] ?? 0) + toNumber((it as Record<string, unknown>)[col] as number);
   const pink = PROJECT_CARD.head;
   return (
     <tr>
-      <td colSpan={FROZEN} className={cn(FROZEN_TD, 'whitespace-nowrap border-y border-l border-ui-divider px-4 py-2.5 text-[14px] font-semibold')} style={pink}>Project&apos;s Total</td>
+      <td colSpan={FROZEN} className={cn(FROZEN_TD, 'whitespace-nowrap border-y border-l border-ui-divider px-4 py-2.5 text-[14px] font-semibold')} style={pink}>{grandLabel}</td>
       <MoneyTotalCells totals={grand} span={span} style={pink} cellClass="border-y border-ui-divider px-2 py-2.5"
         spanClass="border-y border-ui-divider" lastClass="border-y border-r border-ui-divider" />
       <PayTotalCells totals={payTotals(items)} labels styleOf={g => PAY_GROUPS.find(x => x.group === g)!.tone.head} />

@@ -23,7 +23,8 @@ import { NumberCell, NumberChip } from './operational-board/NumberCells';
 import { toast } from 'sonner';
 import { MULTIPLIER_TOTAL_KEY, formatMultiplier, multiplierKey, typePoUsd } from '@/lib/production/multiplier';
 import { StatusCell, StatusMenu } from './operational-board/StatusCells';
-import { GAP_W, PAY_COLS, PAY_GROUPS, PayCells, TITLE_H } from './operational-board/payments';
+import { GAP_W, PayCells, TITLE_H, payCols, payGroupsOf } from './operational-board/payments';
+import { useBoardConfig } from './operational-board/boardConfig';
 import {
   GrandTotalRow, ProjectHeadRow, ProjectNoCell, ProjectTotalRow, RegionBandRow, SectionTotalRow, TypeCell,
   type BoardSelection, type LeadCells, type MoneyTotals,
@@ -42,6 +43,8 @@ const EDIT_CELLS: Partial<Record<ColumnKey, { kind: EditKind; field: string }>> 
   pfUsd: { kind: 'money', field: 'pf_usd' }, pfTl: { kind: 'money', field: 'pf_tl' },
   invoice: { kind: 'money', field: 'invoice' }, invoiceTl: { kind: 'money', field: 'invoice_tl' },
   paymentRule: { kind: 'text', field: 'payment_rule' },
+  // Trust Stock only (its own PO / invoice number).
+  orderNo: { kind: 'text', field: 'order_no' },
 };
 
 // ProductionFlags imports the status chip from here.
@@ -49,8 +52,12 @@ export { StatusChip } from './operational-board/StatusCells';
 
 type TypeGroup = TypeGroupRef & { items: PItem[] };
 
-export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], onGroupsChanged, onSaved, groupRanks, selection, payments = false, payEdit = false, fill = false }: {
+export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], onGroupsChanged, onSaved, groupRanks, selection, payments = false, payEdit = false, fill = false, columns, projectMenu = true }: {
   sections: PSection[];
+  /** Columns in order (default: the Production Board's). Trust Stock passes its own list. */
+  columns?: ColumnKey[];
+  /** Right click on a project opens the Production project menu (not on Trust Stock). */
+  projectMenu?: boolean;
   /** Full screen: the table takes all the height its parent gives it (down to the bottom of the window). */
   fill?: boolean;
   /** Payments: this role may type into the paid / date / invoice cells ("Edit payments"). */
@@ -67,21 +74,23 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
 }) {
   // Column widths like the accounting sheet: fit the widest text, drag a header edge to resize,
   // double-click to fit again; remembered in this browser.
+  const config = useBoardConfig();
+  const baseCols = columns ?? COLS;
   const allItems = useMemo(() => sections.flatMap(s => s.projects.flatMap(p => p.items ?? [])), [sections]);
-  const sizing = useMemo<SizedColumn<PItem>[]>(() => COLS.map(col => ({
-    id: col, label: LABELS[col] ?? COLUMN_LABELS[col],
+  const sizing = useMemo<SizedColumn<PItem>[]>(() => baseCols.map(col => ({
+    id: col, label: config.labels?.[col] ?? LABELS[col] ?? COLUMN_LABELS[col],
     text: (it: PItem) => (col === 'projectNo' ? '' : col === 'pfSignStatus' ? signStyle(it.pfSignStatus).label
       : col === 'poSignStatus' ? signStyle(it.poSignStatus).label : col === 'status' ? statusStyle(it.status).label
       : String(cellValue(col, it) ?? '')),
     chip: col === 'orderType' || col === 'status' || col === 'pfSignStatus' || col === 'poSignStatus',
     min: WIDTHS[col] && (col === 'projectNo' || col === 'type') ? WIDTHS[col] : 64,
-  })), []);
-  const { width, startResize, fit } = useColumnWidths('production-tracker-widths', sizing, allItems);
+  })), [baseCols, config.labels]);
+  const { width, startResize, fit } = useColumnWidths(config.widthsKey, sizing, allItems);
   const typeLeft = width('projectNo');
   const canStatus = access.editStatus, canRows = access.editRows, canDelRows = access.deleteRows;
   // Without "Money columns" the four money columns and the TOTAL rows are left out.
   // PO / USD and MULTIPLIER are opt-in (Roles page → Production Board), like the Trust System.
-  const cols = COLS.filter(c => (access.viewMoney || !MONEY_COLS.includes(c)) && (access.viewPf || (c !== 'pfCode' && c !== 'pfSignStatus'))
+  const cols = baseCols.filter(c => (access.viewMoney || !MONEY_COLS.includes(c)) && (access.viewPf || (c !== 'pfCode' && c !== 'pfSignStatus'))
     && (access.viewPo || c !== 'poUsd') && (access.viewMultiplier || c !== 'multiplier'));
 
   // MULTIPLIER values (their own sensitive store, migration 174): project id → type key → value.
@@ -139,7 +148,7 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
   const [projMenu, setProjMenu] = useState<{ project: PProject; headKey: string } | null>(null);
   const [projToDelete, setProjToDelete] = useState<PProject | null>(null);
   const openProjMenu = (e: React.MouseEvent, project: PProject, headKey: string) => {
-    if (!project.id) return;
+    if (!project.id || !projectMenu) return;
     e.preventDefault();
     e.stopPropagation();
     setProjMenu(m => (m?.headKey === headKey ? null : { project, headKey }));
@@ -356,7 +365,7 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
       </tbody>
     );
     return { body, groupsByKey };
-  }, [sections, actions.pending, collapsed, colWidthKey, typeLeft, access, selection, groupRanks, payments, payEdit, reload, moneyStart, afterMoney, mult, saveMult, savePo, paymentRules]);
+  }, [sections, actions.pending, collapsed, colWidthKey, typeLeft, access, selection, groupRanks, payments, payEdit, reload, moneyStart, afterMoney, mult, saveMult, savePo, paymentRules, projectMenu]);
 
   const scrollbar = useStickyScrollbar(nonEmpty.length);
 
@@ -364,13 +373,13 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
     return (
       <EmptyState
         icon={<Factory />}
-        title="No production rows yet"
-        description="Projects with production items will appear here grouped by region."
+        title={config.emptyTitle}
+        description={config.emptyText}
       />
     );
   }
 
-  const tableWidth = cols.reduce((t, c) => t + width(c), 0) + (payments ? PAY_COLS.reduce((t, c) => t + c.w, 0) + PAY_GROUPS.length * GAP_W : 0);
+  const tableWidth = cols.reduce((t, c) => t + width(c), 0) + (payments ? payCols(config.payGroups).reduce((t, c) => t + c.w, 0) + payGroupsOf(config.payGroups).length * GAP_W : 0);
 
   return (
     <div className={cn('relative', fill && 'flex min-h-0 flex-1 flex-col')}>

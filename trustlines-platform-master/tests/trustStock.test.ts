@@ -48,3 +48,22 @@ describe('trust stock page model', () => {
     expect(partFromRow({ id: 'q', item_code: 'X', quantity: 5, received_quantity: null, target_quantity: null, reorder_pct: null }, []).reorderAt).toBe(25);
   });
 });
+
+describe('Trust Stock on the Production Board table', () => {
+  it('takes the board\'s snake_case saves and refuses bad values', async () => {
+    const { boardPatchToColumns } = await import('@/lib/trustStock/model');
+    expect(boardPatchToColumns({ pf_code: ' pf-1 ', paid_usd1: '12.345', status: 'in production', std: '2026-12-30' }))
+      .toEqual({ update: { pf_code: 'PF-1', paid_usd1: 12.35, status: 'IN_PRODUCTION', std: '2026-12-30' } });
+    expect(boardPatchToColumns({ std: '30/12/2026' })).toEqual({ error: 'Dates must be YYYY-MM-DD' });
+    expect(boardPatchToColumns({ vendor_id: 'x' })).toEqual({ error: 'Invalid vendor' });
+    expect(boardPatchToColumns({ project_id: 'nope' })).toEqual({ update: {} });
+  });
+  it('shows each stock batch as a project, naturally sorted', async () => {
+    const { boardItemFromRow, stockSections } = await import('@/lib/trustStock/model');
+    const it = boardItemFromRow({ id: 'i1', group_id: 'g2', type: 'Fabric', vendor_label: 'V1 - Vendor One', status: 'ORDERED' }, null);
+    expect(it.vendor).toEqual({ code: 'V1', name: 'Vendor One' });
+    const [sec] = stockSections([{ id: 'g2', code: 'TR-10', name: null }, { id: 'g1', code: 'TR-2', name: null }], [it]);
+    expect(sec.projects.map(p => p.projectNo)).toEqual(['TR-2', 'TR-10']);
+    expect(sec.projects[1].items).toHaveLength(1);
+  });
+});

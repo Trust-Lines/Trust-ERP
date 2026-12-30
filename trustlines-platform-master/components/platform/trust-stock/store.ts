@@ -3,14 +3,16 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import type { PartStatus, StockPart, TrustStock, TrustStockItem } from './types';
+import type { PSection } from '@/lib/production/boardModel';
 
 // Trust Stock lives in T-ERP's database (migration 195, /api/trust-stock), imported from the Trust
 // System (lib/trust/stockSync.ts). This store holds what the page shows; every change is saved
 // through the API at once and the page reloads from the server when one is refused.
 
-interface State { stocks: TrustStock[]; parts: Record<string, StockPart[]>; loaded: boolean; loading: boolean; error: string | null }
-let state: State = { stocks: [], parts: {}, loaded: false, loading: false, error: null };
-const SERVER: State = { stocks: [], parts: {}, loaded: false, loading: false, error: null };
+// sections: the same lines as the Production Board's table shows them (the page's board).
+interface State { stocks: TrustStock[]; parts: Record<string, StockPart[]>; sections: PSection[]; loaded: boolean; loading: boolean; error: string | null }
+let state: State = { stocks: [], parts: {}, sections: [], loaded: false, loading: false, error: null };
+const SERVER: State = { stocks: [], parts: {}, sections: [], loaded: false, loading: false, error: null };
 const listeners = new Set<() => void>();
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 const put = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach(fn => fn()); };
@@ -30,8 +32,8 @@ async function api<T = Record<string, unknown>>(url: string, method = 'GET', bod
 export async function reloadTrustStock() {
   put({ loading: true });
   try {
-    const d = await api<{ stocks: TrustStock[]; parts: Record<string, StockPart[]> }>('/api/trust-stock');
-    put({ stocks: d.stocks, parts: d.parts, loaded: true, loading: false, error: null });
+    const d = await api<{ stocks: TrustStock[]; parts: Record<string, StockPart[]>; sections: PSection[] }>('/api/trust-stock');
+    put({ stocks: d.stocks, parts: d.parts, sections: d.sections, loaded: true, loading: false, error: null });
   } catch (e) {
     put({ loaded: true, loading: false, error: e instanceof Error ? e.message : 'Could not load Trust Stock' });
   }
@@ -63,24 +65,12 @@ export function useTrustStocks() {
   const s = useSyncExternalStore(subscribe, () => state, () => SERVER);
   useEffect(() => { if (!state.loaded && !state.loading) void reloadTrustStock(); }, []);
   return {
-    stocks: s.stocks, loaded: s.loaded, loading: s.loading, error: s.error,
+    stocks: s.stocks, sections: s.sections, loaded: s.loaded, loading: s.loading, error: s.error,
     addStock: async (code: string) => {
       try {
-        const { stock } = await api<{ stock: { id: string; code: string } }>('/api/trust-stock/groups', 'POST', { code });
-        put({ stocks: [...state.stocks, { id: stock.id, code: stock.code, items: [] }] });
+        await api('/api/trust-stock/groups', 'POST', { code });
+        await reloadTrustStock();
       } catch (e) { refused(e); }
-    },
-    /** Change some fields of a line; the page shows them at once. */
-    patchItem: async (stockId: string, item: TrustStockItem, patch: Partial<TrustStockItem>) => {
-      put({ stocks: state.stocks.map(s => s.id !== stockId ? s : { ...s, items: s.items.map(i => (i.id === item.id ? { ...i, ...patch } : i)) }) });
-      try {
-        const { item: saved } = await api<{ item: TrustStockItem }>(`/api/trust-stock/items/${item.id}`, 'PATCH', patch);
-        put({ stocks: state.stocks.map(s => s.id !== stockId ? s : { ...s, items: s.items.map(i => (i.id === item.id ? saved : i)) }) });
-      } catch (e) { refused(e); }
-    },
-    removeItem: async (stockId: string, itemId: string) => {
-      put({ stocks: state.stocks.map(s => s.id !== stockId ? s : { ...s, items: s.items.filter(i => i.id !== itemId) }) });
-      try { await api(`/api/trust-stock/items/${itemId}`, 'DELETE'); } catch (e) { refused(e); }
     },
   };
 }
