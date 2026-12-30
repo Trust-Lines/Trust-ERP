@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+Stock Overview redesigned on the design system and the Production Board's table look: one quantity strip, status filters with counts (replace the coloured KPI blocks + tabs), folding bands per stock order with Add item / View PDF kept on screen, right-aligned numbers, one-line dimensions, remaining bar, ToneChip statuses (status tokens only); STOCK-STOCK double prefix fixed. Board dates (shortDate) now DD/MM/YYYY.
+
 Trust Stock View PDF is view only: the PF PDF streams inline through /api/trust-stock/items/:id/pdf (no Dropbox link) and opens in the canvas viewer (FileViewer viewOnly / ProtectedPdf) — no download, print or new tab.
 
 Trust Stock decisions (GM 2026-12-30): Roles page switches stock.view_prices / stock.edit / stock.delete (prices never sent without the switch); PF code must be unique across stock lines and Production Board; lines/products already used in projects can't be deleted; stock bought in USD/TL only (EUR removed from PF import); product suggestions from T-ERP without deleted products; PF PDFs read from Dropbox Supply/C-Production/.../TRUST LINES/MILLWORK/STOCK (migration 196 pdf_path + View PDF). Pending with their features: re-order atomic + warnings, restore-with-stock warning, Projects View PDF visibility.

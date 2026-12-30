@@ -60,9 +60,9 @@ export function money(col: ColumnKey, n: number): string {
   return `${sym} ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** A board date as DD/MM/YYYY (GM 2026-12-30: every date day / month / year). */
 export function shortDate(value: unknown): string {
-  const [d, m, y] = fmtDateCss(value).split('/');
-  return y ? `${Number(m)}/${Number(d)}/${y}` : '';
+  return fmtDateCss(value);
 }
 
 export function cellValue(col: ColumnKey, item: PItem): React.ReactNode {
