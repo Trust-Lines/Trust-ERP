@@ -105,6 +105,19 @@ export function jobKey(raw: string | null | undefined): string | null {
   return cleanPlacementCode(s.replace(PREFIX_RE, '')) ?? cleanPlacementCode(s);
 }
 
+/**
+ * Deals whose job is on the board already as an open Trust project card (exact number; Trust's
+ * leading "P" ignored: P12P-R = 12P-R): the New won deals list skips them. Pure.
+ */
+export function notOnBoardYet<D extends { external_project_code?: string | null }>(deals: D[], trustNos: (string | null | undefined)[]): D[] {
+  const keys = new Set<string>();
+  for (const n of trustNos) {
+    const k = jobKey(n); if (k) keys.add(k);
+    const p = jobKey(String(n ?? '').trim().replace(/^P(?=\d)/i, '')); if (p) keys.add(p);
+  }
+  return deals.filter(d => { const k = jobKey(d.external_project_code); return !k || !keys.has(k); });
+}
+
 /** Same job by its number: the Add-to-board window ticks these by itself (names are never changed). */
 export const sameJob = (a: string | null | undefined, b: string | null | undefined) => {
   const x = jobKey(a), y = jobKey(b);

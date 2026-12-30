@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPlacements, cleanPlacementCode, pendingPrompts, type Placement } from '@/lib/board/placements';
+import { applyPlacements, cleanPlacementCode, notOnBoardYet, pendingPrompts, type Placement } from '@/lib/board/placements';
 
 const pl = (over: Partial<Placement>): Placement => ({
   id: 'p1', dealKind: 'opportunity', dealId: 'd1', decision: 'placed', code: '12P-R', stage: 'installation',
@@ -86,5 +86,12 @@ describe('matching by number', () => {
     expect(g({ dealStage: 'closed_won', today, trust: [], installs: [{ status: 'Completed', plannedStart: null }] })).toBe('completed');
     expect(g({ dealStage: 'closed_won', today, trust: [{ status: 'PRE_PROJECT' }], installs: [] })).toBe('finalization');
     expect(g({ dealStage: 'sales_accepted', today, trust: [], installs: [] })).toBe('opportunity');
+  });
+});
+
+describe('notOnBoardYet', () => {
+  const deals = [{ external_project_code: '12P-R' }, { external_project_code: '12P-G' }, { external_project_code: 'STNE575' }, { external_project_code: 'STNE490' }, { external_project_code: null }];
+  it('skips deals whose job is an open Trust card (P prefix ignored), keeps the rest', () => {
+    expect(notOnBoardYet(deals, ['P12P-R', '575', '1200']).map(d => d.external_project_code)).toEqual(['12P-G', 'STNE490', null]);
   });
 });

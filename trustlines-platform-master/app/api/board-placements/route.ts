@@ -8,7 +8,7 @@ import { projectNumber } from '@/lib/keyClients/match';
 import { loadTrustProjects } from '@/lib/trust/board';
 import { BOARD_STAGE_LABEL, isBoardStage } from '@/lib/board/stageOverride';
 import {
-  BOARD_PLACEMENT_KEY, PLACEMENT_COLS, PROMPT_STAGES, cleanPlacementCode, loadPlacements, pendingPrompts, rowToPlacement, tableMissingMsg,
+  BOARD_PLACEMENT_KEY, PLACEMENT_COLS, PROMPT_STAGES, cleanPlacementCode, loadPlacements, notOnBoardYet, pendingPrompts, rowToPlacement, tableMissingMsg,
 } from '@/lib/board/placements';
 
 // Put a Sales deal on the T-Lines board as its own card (board_deal_placements, migration 197).
@@ -50,7 +50,9 @@ export async function GET(req: Request) {
     if (error) return missing(error) ? NextResponse.json({ deals: [], missingTable: true }) : NextResponse.json({ error: 'Could not read the deals' }, { status: 500 });
     const { list, missing: noTable } = await loadPlacements(admin);
     if (noTable) return NextResponse.json({ deals: [], missingTable: true });
-    const deals = pendingPrompts((data ?? []) as { id: string }[], list);
+    // Already on the board as an open Trust card (e.g. P12P-R, even split by a partial shipment): not asked.
+    const trust = await loadTrustProjects({});
+    const deals = notOnBoardYet(pendingPrompts((data ?? []) as { id: string; external_project_code: string | null }[], list), trust.projects.map(p => p.projectNo));
     return NextResponse.json({ deals: deals.slice(0, 100), total: deals.length });
   }
 
