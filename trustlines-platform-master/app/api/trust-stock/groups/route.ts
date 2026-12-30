@@ -4,7 +4,7 @@ import { logAudit } from '@/lib/audit/log';
 
 /** New stock batch ("STOCK-TR-06"). */
 export async function POST(req: NextRequest) {
-  const { user, admin, deny } = await requireTrustStock();
+  const { user, admin, deny } = await requireTrustStock('edit');
   if (deny) return deny;
   const body = await req.json().catch(() => ({})) as { code?: unknown };
   const code = String(body.code ?? '').trim().slice(0, 60);

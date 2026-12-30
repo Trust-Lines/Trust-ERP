@@ -69,20 +69,20 @@ const COLUMNS: { key: ColKey; label: ReactNode; text: string; w: number }[] = [
 
 interface Line { stock: TrustStock; line: TrustStockItem; parts: StockPart[] }
 
-export function StockOverview({ open, onOpenChange, stocks }: { open: boolean; onOpenChange: (open: boolean) => void; stocks: TrustStock[] }) {
+export function StockOverview({ open, onOpenChange, stocks, canEdit = false, canDelete = false }: { open: boolean; onOpenChange: (open: boolean) => void; stocks: TrustStock[]; canEdit?: boolean; canDelete?: boolean }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/70 transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0" />
         <DialogPrimitive.Popup className="fixed inset-2 z-50 flex flex-col gap-6 overflow-hidden rounded-[11px] bg-ui-page-bg p-5 font-ui text-ui-body shadow-04 outline-none transition-[scale,opacity] duration-150 data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:opacity-0 sm:inset-6 sm:p-8">
-          {open && <Body stocks={stocks} />}
+          {open && <Body stocks={stocks} canEdit={canEdit} canDelete={canDelete} />}
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );
 }
 
-function Body({ stocks }: { stocks: TrustStock[] }) {
+function Body({ stocks, canEdit, canDelete }: { stocks: TrustStock[]; canEdit: boolean; canDelete: boolean }) {
   const { parts, savePart, patchPart, removePart } = useStockParts();
   const [query, setQuery] = useState('');
   const [stockFilter, setStockFilter] = useState('');
@@ -223,16 +223,21 @@ function Body({ stocks }: { stocks: TrustStock[] }) {
                         {l.line.vendor && <span className="text-[14px] font-semibold">{l.line.vendor}</span>}
                         <span className="text-[12px]">{fmtDay(l.line.std)}</span>
                         <span className="ml-auto flex items-center gap-2">
-                          <button
+                          {canEdit && <button
                             type="button" onClick={() => setEditing({ lineId: l.line.id, part: null })}
                             className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-white bg-transparent px-3 text-[13px] font-medium text-white hover:bg-white/10"
                           >
                             <Plus size={14} aria-hidden /> Add item
-                          </button>
-                          {/* PDFs live in Dropbox; opening them here needs the backend. */}
-                          <button type="button" disabled title="PDF isn't connected yet" className="h-8 cursor-not-allowed rounded-[6px] border border-white bg-white px-4 text-[13px] font-medium text-[#3d3d43] opacity-60">
-                            View PDF
-                          </button>
+                          </button>}
+                          {/* The PF PDF in Dropbox (migration 196), opened read only in a new tab. */}
+                          {l.line.pdfPath ? (
+                            <a href={`/api/trust-stock/items/${l.line.id}/pdf`} target="_blank" rel="noopener noreferrer"
+                              className="inline-flex h-8 items-center rounded-[6px] border border-white bg-white px-4 text-[13px] font-medium text-[#3d3d43] no-underline hover:opacity-90">
+                              View PDF
+                            </a>
+                          ) : (
+                            <span title="No PDF linked to this line" className="inline-flex h-8 items-center rounded-[6px] border border-white bg-white px-4 text-[13px] font-medium text-[#3d3d43] opacity-60">No PDF</span>
+                          )}
                         </span>
                       </div>
                     </td>
@@ -241,8 +246,8 @@ function Body({ stocks }: { stocks: TrustStock[] }) {
                     <tr className="h-[52px] border-b border-ui-divider"><td colSpan={cols.length} className="px-4 text-[12px] text-ui-text-secondary">No items yet.</td></tr>
                   ) : l.parts.map(p => (
                     <PartRow key={p.id} part={p} stockCode={l.stock.code} cols={cols.map(c => c.key)}
-                      onPatch={patch => patchPart(l.line.id, p.id, patch)}
-                      onEdit={() => setEditing({ lineId: l.line.id, part: p })} />
+                      onPatch={patch => patchPart(l.line.id, p.id, patch)} canEdit={canEdit}
+                      onEdit={() => canEdit && setEditing({ lineId: l.line.id, part: p })} />
                   ))}
                 </tbody>
               ))}
@@ -257,7 +262,7 @@ function Body({ stocks }: { stocks: TrustStock[] }) {
         title={editingLine ? `STOCK-${editingLine.stock.code} · ${editingLine.line.orderNo || editingLine.line.pfCode}` : ''}
         part={editing?.part ?? null}
         onSave={p => editing && savePart(editing.lineId, p)}
-        onRemove={id => editing && removePart(editing.lineId, id)}
+        onRemove={canDelete ? (id => editing && removePart(editing.lineId, id)) : undefined}
       />
     </>
   );
@@ -284,11 +289,11 @@ function Kpi({ icon: Icon, label, note, value, tone, onClick }: {
     : <div className={cls} style={tone ? { background: tone } : undefined}>{content}</div>;
 }
 
-function NumberBox({ value, onChange, label, nullable }: { value: number | null; onChange: (v: number | null) => void; label: string; nullable?: boolean }) {
+function NumberBox({ value, onChange, label, nullable, disabled }: { value: number | null; onChange: (v: number | null) => void; label: string; nullable?: boolean; disabled?: boolean }) {
   return (
     <input
       type="number" min="0" inputMode="numeric" aria-label={label}
-      value={value ?? ''} placeholder={nullable ? '—' : '0'}
+      value={value ?? ''} placeholder={nullable ? '—' : '0'} disabled={disabled}
       onChange={e => onChange(e.target.value === '' ? (nullable ? null : 0) : Math.max(0, Number(e.target.value) || 0))}
       onClick={e => e.stopPropagation()}
       className="h-7 w-[48px] rounded-[4px] border border-ui-divider bg-ui-page-bg px-1.5 text-center text-[13px] text-ui-heading outline-none [appearance:textfield] focus-visible:outline-2 focus-visible:outline-ui-focus-ring [&::-webkit-inner-spin-button]:appearance-none"
@@ -296,8 +301,8 @@ function NumberBox({ value, onChange, label, nullable }: { value: number | null;
   );
 }
 
-function PartRow({ part: p, stockCode, cols, onPatch, onEdit }: {
-  part: StockPart; stockCode: string; cols: ColKey[]; onPatch: (patch: Partial<StockPart>) => void; onEdit: () => void;
+function PartRow({ part: p, stockCode, cols, onPatch, onEdit, canEdit }: {
+  part: StockPart; stockCode: string; cols: ColKey[]; onPatch: (patch: Partial<StockPart>) => void; onEdit: () => void; canEdit: boolean;
 }) {
   const st = STATUS[partStatus(p)];
   const order = toOrder(p);
@@ -305,7 +310,7 @@ function PartRow({ part: p, stockCode, cols, onPatch, onEdit }: {
     switch (k) {
       case 'stock': return <span className={cn('text-[12px] font-semibold leading-tight', HEADING)}>{stockTile(stockCode).head}<br />{stockTile(stockCode).rest}</span>;
       case 'itemCode': return (
-        <button type="button" onClick={onEdit} className={cn('cursor-pointer border-0 bg-transparent p-0 text-left text-[13px] font-semibold underline-offset-2 hover:underline', HEADING)} aria-label={`Edit ${p.itemCode}`}>
+        <button type="button" onClick={onEdit} disabled={!canEdit} className={cn('cursor-pointer border-0 disabled:cursor-default disabled:no-underline bg-transparent p-0 text-left text-[13px] font-semibold underline-offset-2 hover:underline', HEADING)} aria-label={`Edit ${p.itemCode}`}>
           {p.itemCode}
         </button>
       );
@@ -322,8 +327,8 @@ function PartRow({ part: p, stockCode, cols, onPatch, onEdit }: {
         );
       }
       case 'ordered': return p.ordered;
-      case 'received': return <NumberBox label={`Confirmed received for ${p.itemCode}`} value={p.received} nullable onChange={v => onPatch({ received: v })} />;
-      case 'target': return <NumberBox label={`Target stock for ${p.itemCode}`} value={p.target} onChange={v => onPatch({ target: v ?? 0 })} />;
+      case 'received': return <NumberBox label={`Confirmed received for ${p.itemCode}`} value={p.received} nullable disabled={!canEdit} onChange={v => onPatch({ received: v })} />;
+      case 'target': return <NumberBox label={`Target stock for ${p.itemCode}`} value={p.target} disabled={!canEdit} onChange={v => onPatch({ target: v ?? 0 })} />;
       case 'taken': return p.taken;
       case 'returned': return p.returned;
       case 'onHand': return onHand(p);
@@ -333,7 +338,7 @@ function PartRow({ part: p, stockCode, cols, onPatch, onEdit }: {
       case 'reorderAt': return (
         <span className="flex flex-col gap-0.5">
           <span className="flex items-center gap-1">
-            <NumberBox label={`Reorder at percent for ${p.itemCode}`} value={p.reorderAt} onChange={v => onPatch({ reorderAt: Math.min(100, v ?? 0) })} />
+            <NumberBox label={`Reorder at percent for ${p.itemCode}`} value={p.reorderAt} disabled={!canEdit} onChange={v => onPatch({ reorderAt: Math.min(100, v ?? 0) })} />
             <span className="text-[12px]">%</span>
           </span>
           <span className="text-[9px] text-ui-text-secondary">&lt; {reorderPcs(p)} PCS</span>
@@ -397,7 +402,7 @@ const blankPart = (): StockPart => ({
 
 function PartDialog({ open, onOpenChange, title, part, onSave, onRemove }: {
   open: boolean; onOpenChange: (open: boolean) => void; title: string; part: StockPart | null;
-  onSave: (p: StockPart) => void; onRemove: (id: string) => void;
+  onSave: (p: StockPart) => void; onRemove?: (id: string) => void;
 }) {
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
@@ -408,7 +413,7 @@ function PartDialog({ open, onOpenChange, title, part, onSave, onRemove }: {
   );
 }
 
-function PartForm({ part, onDone, onSave, onRemove }: { part: StockPart | null; onDone: () => void; onSave: (p: StockPart) => void; onRemove: (id: string) => void }) {
+function PartForm({ part, onDone, onSave, onRemove }: { part: StockPart | null; onDone: () => void; onSave: (p: StockPart) => void; onRemove?: (id: string) => void }) {
   const [v, setV] = useState<StockPart>(() => part ?? blankPart());
   const uid = useId();
   const put = <K extends keyof StockPart>(k: K, val: StockPart[K]) => setV(prev => ({ ...prev, [k]: val }));
@@ -470,7 +475,7 @@ function PartForm({ part, onDone, onSave, onRemove }: { part: StockPart | null; 
       </div>
       <div className="-mx-5 flex flex-wrap items-center justify-end gap-2 border-t border-ui-divider px-5 pt-4">
         <p className="m-0 mr-auto text-[11px] text-ui-text-secondary">Taken, returned and reserved follow the stock movements.</p>
-        {part && <Button type="button" variant="ghost-destructive" onClick={() => { onRemove(part.id); onDone(); }}>Remove item</Button>}
+        {part && onRemove && <Button type="button" variant="ghost-destructive" onClick={() => { onRemove(part.id); onDone(); }}>Remove item</Button>}
         <Button type="button" variant="secondary" className={modalSecondaryButtonClass} onClick={onDone}>Cancel</Button>
         <Button type="submit" disabled={!canSave}>{part ? 'Save' : 'Add item'}</Button>
       </div>

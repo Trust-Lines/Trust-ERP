@@ -26,6 +26,8 @@ export interface TrustStockItem {
   invTl: number;
   /** Payment rule, percent. */
   paymentRule: number | null;
+  /** The PF PDF in Dropbox (migration 196); View PDF opens it. */
+  pdfPath?: string | null;
   // ── Accounting ──
   paid1Usd: number;
   paid1UsdDate: string | null;

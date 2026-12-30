@@ -4,7 +4,7 @@ import { logAudit } from '@/lib/audit/log';
 
 /** Add Item on the board (Type cell panel): a new empty line of a type in a stock batch. */
 export async function POST(req: NextRequest) {
-  const { user, admin, deny } = await requireTrustStock();
+  const { user, admin, deny } = await requireTrustStock('edit');
   if (deny) return deny;
   const body = await req.json().catch(() => ({})) as { projectId?: unknown; type?: unknown; customTypeCode?: unknown };
   const groupId = typeof body.projectId === 'string' ? body.projectId : '';
