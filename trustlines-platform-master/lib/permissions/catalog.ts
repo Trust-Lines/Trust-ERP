@@ -205,6 +205,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: 'edit.sales_products', label: 'Manage standard products', hint: 'Deal window → Make an estimate → Standard products: add, change and remove the products and sale prices salespeople pick from. GM, ops and sales & marketing manager until set separately.' },
       { key: 'edit.board_timeline', label: 'Set project deadlines', hint: 'Dashboard card → Set deadline: make a project Priority (standard times from Finalization) and change any step’s days. Everyone who sees the card sees its deadline strip and warnings. GM until set separately; a person marked "Coordinator" on Team gets it too.' },
       { key: 'edit.board_partial_ship', label: 'Mark partial shipments', hint: 'Dashboard card → Partial shipped: pick the PF rows that left before the rest (they get their own card in Partial Shipped, then Ready For Installation when they arrive) and join the two cards when the rest arrives. Every project. A person marked "Coordinator" on Team gets it too. GM and ops manager until set separately.' },
+      { key: 'view.board_pf_codes', label: 'See PF codes in dashboard card tables', hint: 'Dashboard card → PO + PF / Production / Shipping: the PF code column (only the code — no vendor, PF signature or price), so the T-Lines side can tell which rows were sent. T-Lines PM, GM and ops manager until set separately; the Trust Lines side sees PF codes anyway.' },
       { key: 'edit.board_partial_ship_own', label: 'Mark partial shipments on own projects', hint: 'The same Partial shipped, only on projects where this person is the T-Lines PM. T-Lines PMs see the rows’ PF codes in this list only (nowhere else). T-Lines PM until set separately.' },
       { key: 'edit.task_owners', label: 'Choose task owners', hint: 'Settings → Task owners: pick the groups and people who handle each type (Millwork, Image, Ceiling …), T’s signature, holds and payments. My Tasks shows them that work. GM only until set separately.' },
       { key: 'edit.board_archive', label: 'Archive dashboard cards', hint: 'Dashboard card → Archive, and the board’s Archive list (see every archived project, restore it). The project leaves the board; all its board data is kept in the archive. GM only until set separately.' },
@@ -431,6 +432,8 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   'edit.won_deals': ['general_manager', 'ops_manager'],
   // Deals on the board as their own card (migration 197); Coordinators get it through Team.
   'edit.board_placement': ['general_manager', 'ops_manager'],
+  // PF code column in the dashboard card tables for the T-Lines side (GM decision 30/12/2026): code only, no price.
+  'view.board_pf_codes': ['general_manager', 'ops_manager', 'tlines_pm'],
   // Dashboard card years (migration 198); Coordinators get it through Team.
   'edit.board_year': ['general_manager', 'ops_manager'],
   // Who could edit the installation plan before it had its own switch (lib/installations/access).

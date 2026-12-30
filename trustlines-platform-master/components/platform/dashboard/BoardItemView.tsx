@@ -652,6 +652,27 @@ function RowDetailModal({ focus, onlyId, rows, money: level, onClose }: { focus:
   );
 }
 
+const DATE_COLS = ['std', 'etd', 'rtd', 'rtr', 'rdy', 'ftd', 'snd'] as const;
+type DateCol = (typeof DATE_COLS)[number] | 'target';
+const HIDDEN_DATES_KEY = 'tlines-board:hidden-date-cols';
+
+/** Which date columns this person hid in the card's Production table — their own choice, kept per browser. */
+function useHiddenDateCols(): [Set<DateCol>, (k: DateCol | 'hide_all' | 'show_all') => void] {
+  const [hidden, setHidden] = React.useState<Set<DateCol>>(() => new Set());
+  React.useEffect(() => {
+    try { const v = JSON.parse(localStorage.getItem(HIDDEN_DATES_KEY) ?? '[]'); if (Array.isArray(v)) setHidden(new Set(v as DateCol[])); } catch { /* none */ }
+  }, []);
+  const toggle = React.useCallback((k: DateCol | 'hide_all' | 'show_all') => {
+    setHidden(prev => {
+      const next = k === 'hide_all' ? new Set<DateCol>([...DATE_COLS, 'target']) : k === 'show_all' ? new Set<DateCol>() : new Set(prev);
+      if (k !== 'hide_all' && k !== 'show_all') { if (next.has(k)) next.delete(k); else next.add(k); }
+      try { localStorage.setItem(HIDDEN_DATES_KEY, JSON.stringify([...next])); } catch { /* private mode */ }
+      return next;
+    });
+  }, []);
+  return [hidden, toggle];
+}
+
 function RowsTable({ tab, rows, money, today, focus = null, onOpenRow, sent }: { tab: Extract<CardTab, { view: 'items' }>; rows: CardItemDetail[]; money: MoneyLevel; today: string; focus?: CardFocus | null; onOpenRow?: (r: CardItemDetail) => void; sent?: Set<string> }) {
   // Rows a status chip pointed at: highlighted, the first scrolled into view.
   const isFocus = (r: CardItemDetail) => !!focus && matchesFocus(focus, r);
@@ -660,6 +681,10 @@ function RowsTable({ tab, rows, money, today, focus = null, onOpenRow, sent }: {
   const pf = money === 'all' || money === 'pf';
   const po = money === 'all' || money === 'po';
   const has = (k: keyof CardItemDetail) => rows.some(r => r[k] !== undefined);
+  // The PF code alone for the T-Lines side (Roles page → See PF codes in dashboard card tables).
+  const pfCodes = !pf && has('pfCode');
+  const [hiddenDates, toggleDate] = useHiddenDateCols();
+  const sentCount = rows.filter(r => sent?.has(r.id)).length;
   type Col = { label: string; cell: (r: CardItemDetail) => React.ReactNode; num?: boolean; total?: (rs: CardItemDetail[]) => string };
   const sumOf = (k: 'pfUsd' | 'pfTl' | 'poUsd' | 'poTl' | 'expensesUsd' | 'paidUsd' | 'remainingUsd' | 'remainingTl', cur: string) =>
     (rs: CardItemDetail[]) => money_(rs.reduce((a, r) => a + (r[k] ?? 0), 0), cur);
@@ -670,7 +695,7 @@ function RowsTable({ tab, rows, money, today, focus = null, onOpenRow, sent }: {
         { label: 'Vendor', cell: (r: CardItemDetail) => r.vendor || '—' },
         { label: 'PF code', cell: (r: CardItemDetail) => r.pfCode || '—' },
         { label: 'PF signed', cell: (r: CardItemDetail) => typeLabel(r.pfSign ?? null) ?? '—' },
-      ] : []),
+      ] : pfCodes ? [{ label: 'PF code', cell: (r: CardItemDetail) => r.pfCode || '—' }] : []),
       { label: 'PO signed', cell: r => typeLabel(r.poSign) ?? '—' },
       ...(po && has('poGroupUsd') ? [
         { label: 'PO / USD (type)', num: true, cell: (r: CardItemDetail) => (r.poGroupUsd ? money_(r.poGroupUsd, 'USD') : ''), total: (rs: CardItemDetail[]) => money_(rs.reduce((a, r) => a + (r.poGroupUsd ?? 0), 0), 'USD') },
@@ -704,18 +729,12 @@ function RowsTable({ tab, rows, money, today, focus = null, onOpenRow, sent }: {
       ...(pf ? [
         { label: 'Vendor', cell: (r: CardItemDetail) => r.vendor || '—' },
         { label: 'PF code', cell: (r: CardItemDetail) => r.pfCode || '—' },
-      ] : []),
+      ] : pfCodes ? [{ label: 'PF code', cell: (r: CardItemDetail) => r.pfCode || '—' }] : []),
       { label: 'Status', cell: r => <StatusPill status={r.status} /> },
       { label: 'Note', cell: r => r.note || '—' },
-      { label: 'STD', cell: r => fmtDate(r.dates.std) ?? '—' },
-      { label: 'ETD', cell: r => fmtDate(r.dates.etd) ?? '—' },
-      { label: 'RTD', cell: r => fmtDate(r.dates.rtd) ?? '—' },
-      { label: 'RTR', cell: r => fmtDate(r.dates.rtr) ?? '—' },
-      { label: 'RDY', cell: r => fmtDate(r.dates.rdy) ?? '—' },
-      { label: 'FTD', cell: r => fmtDate(r.dates.ftd) ?? '—' },
-      { label: 'SND', cell: r => fmtDate(r.dates.snd) ?? '—' },
+      ...DATE_COLS.filter(k => !hiddenDates.has(k)).map(k => ({ label: k.toUpperCase(), cell: (r: CardItemDetail) => fmtDate(r.dates[k]) ?? '—' })),
       { label: 'Container', cell: r => (r.container?.no ? [r.container.no, fmtDate(r.container.departure)].filter(Boolean).join(' · ') : '—') },
-      ...(rows.some(r => r.dates.target) ? [{ label: 'Target', cell: (r: CardItemDetail) => fmtDate(r.dates.target) ?? '—' }] : []),
+      ...(rows.some(r => r.dates.target) && !hiddenDates.has('target') ? [{ label: 'Target', cell: (r: CardItemDetail) => fmtDate(r.dates.target) ?? '—' }] : []),
       ...(money === 'all' ? [
         ...(has('poGroupUsd') ? [{ label: 'PO / USD (type)', num: true, cell: (r: CardItemDetail) => (r.poGroupUsd ? money_(r.poGroupUsd, 'USD') : ''), total: (rs: CardItemDetail[]) => money_(rs.reduce((a, r) => a + (r.poGroupUsd ?? 0), 0), 'USD') }] : []),
         ...(has('pfUsd') ? [{ label: 'PF $', num: true, cell: (r: CardItemDetail) => money_(r.pfUsd, 'USD'), total: sumOf('pfUsd', 'USD') }] : []),
@@ -740,6 +759,28 @@ function RowsTable({ tab, rows, money, today, focus = null, onOpenRow, sent }: {
   const totals = cols.some(c => c.total);
   return (
     <Panel title={tab.title}>
+      {sentCount > 0 && (
+        <p className="m-0 rounded-[6px] px-3 py-2 text-[13px]" style={{ background: 'var(--status-t9-bg)', color: 'var(--status-t9-fg)' }}>
+          <strong>Part of this project was shipped early.</strong> The {sentCount} green row{sentCount === 1 ? '' : 's'} marked “Already shipped” left with that shipment — {sentCount === 1 ? 'it is' : 'they are'} on the Partial Shipped card and {sentCount === 1 ? 'is' : 'are'} done. The other rows are still to be shipped.
+        </p>
+      )}
+      {tab.key === 'production' && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-ui-text-secondary" role="group" aria-label="Date columns to show">
+          <span>Date columns (your choice, kept on this browser):</span>
+          {[...DATE_COLS, 'target' as const].map(k => {
+            const on = !hiddenDates.has(k);
+            return (
+              <button key={k} type="button" aria-pressed={on} onClick={() => toggleDate(k)}
+                className={`rounded-full border border-solid px-2 py-0.5 text-[11px] font-semibold ${on ? 'border-[var(--ui-btn-solid)] bg-[var(--ui-btn-solid)] text-[var(--ui-btn-solid-fg)]' : 'border-ui-divider bg-transparent text-ui-text-secondary line-through'}`}>
+                {k === 'target' ? 'Target' : k.toUpperCase()}
+              </button>
+            );
+          })}
+          <button type="button" onClick={() => toggleDate(hiddenDates.size ? 'show_all' : 'hide_all')} className="ml-1 text-[11px] font-semibold text-ui-link underline">
+            {hiddenDates.size ? 'Show all dates' : 'Hide all dates'}
+          </button>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-[8px] border border-solid border-ui-divider bg-ui-page-bg">
         <table className="w-full border-collapse text-left text-[13px]">
           <thead>
@@ -765,7 +806,7 @@ function RowsTable({ tab, rows, money, today, focus = null, onOpenRow, sent }: {
               >
                 <td className="px-4 py-2.5">
                   <span className="font-semibold">{typeLabel(r.type) ?? r.type}</span>
-                  {gone && <span className="ml-1.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: 'var(--status-t9-fg)', color: 'var(--status-t9-bg)' }} title="Left with the partial shipment — see the Partial Shipped card. Not counted as late.">Sent (partial)</span>}
+                  {gone && <span className="ml-1.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: 'var(--status-t9-fg)', color: 'var(--status-t9-bg)' }} title="This row already left with the partial shipment (see the Partial Shipped card). It is done — never counted as late.">Already shipped</span>}
                   {r.source && r.source !== 'project' && <span className="ml-1.5 text-[11px] text-ui-text-secondary">({typeLabel(r.source)})</span>}
                   {r.description && <span className="block max-w-[260px] truncate text-[11px] text-ui-text-secondary" title={r.description}>{r.description}</span>}
                 </td>
