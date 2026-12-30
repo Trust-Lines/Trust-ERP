@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-30 fix(production): the half strip (Select All / year / Assign to half) opens only once projects are picked, so it isn't mistaken for a filter; right-click a project number → Select or Select all projects
+
 2026-12-30 feat(shell): browser tab title is now ERP; T Holding mark (T + wing) as the tab icon and Apple touch icon
 
 2026-12-30 chore(nav): Customers shelved from the Operations menu and the dashboard module grid (T-Lines end customers, not Trust Lines'); /customers page and data kept

@@ -39,6 +39,8 @@ export interface ProjectMenuProps {
   onClose: () => void;
   /** "Select": puts the project in the Half selection (the selection boxes appear). */
   onSelect?: () => void;
+  /** Pick every project shown (the half strip then opens). */
+  onSelectAll?: () => void;
   selected?: boolean;
 }
 
@@ -59,7 +61,7 @@ function headAnchor(headKey: string) {
   };
 }
 
-export function ProjectMenu({ project, headKey, access, groups, onGroupsChanged, onSaved, onDelete, onClose, onSelect, selected }: ProjectMenuProps) {
+export function ProjectMenu({ project, headKey, access, groups, onGroupsChanged, onSaved, onDelete, onClose, onSelect, onSelectAll, selected }: ProjectMenuProps) {
   const kind = project.kind ?? 'project';
   const [mode, setMode] = useState<Mode>(null);
   const [busy, setBusy] = useState(false);
@@ -141,6 +143,11 @@ export function ProjectMenu({ project, headKey, access, groups, onGroupsChanged,
         {access.half && onSelect && (
           <button type="button" role="menuitem" className={ITEM} onClick={() => { onSelect(); onClose(); }}>
             <SquareCheck size={14} aria-hidden /> {selected ? 'Deselect' : 'Select'}
+          </button>
+        )}
+        {access.half && onSelectAll && (
+          <button type="button" role="menuitem" className={ITEM} onClick={() => { onSelectAll(); onClose(); }}>
+            <SquareCheck size={14} aria-hidden /> Select all projects
           </button>
         )}
 
