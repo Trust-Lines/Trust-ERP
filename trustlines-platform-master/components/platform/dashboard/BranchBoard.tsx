@@ -35,7 +35,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertWalker } from '@/components/platform/dataAlerts/AlertWalker';
 import { DashboardGantt } from './DashboardGantt';
 import {
-  AlarmClock, ArrowUpRight, BriefcaseBusiness, ChevronDown, ChevronRight, CircleCheck, Factory, MapPinOff, Pause, Plus, SplitSquareHorizontal, UserRound, Wrench,
+  AlarmClock, ArrowUpRight, BriefcaseBusiness, ChevronDown, ChevronRight, CircleCheck, Factory, MapPinOff, Pause, Plus, SplitSquareHorizontal, UserRound, UserRoundCheck, Wrench,
 } from 'lucide-react';
 import { StatTile } from './StatTile';
 import { Avatar } from '@/components/ui/avatar';
@@ -155,7 +155,7 @@ const TrustViewContext = React.createContext(false);
 /** The viewer is on the Trust Lines side: no T-Lines PM box, no T Lines Tasks (lib/dashboard/tlinesBoundary). */
 const HideTlinesContext = React.createContext(false);
 /** Steps T-Lines does before a project reaches Trust Lines: never shown in the Trust Lines PMs view. */
-const PRE_TRUST_STAGES = new Set(['opportunity', 'leads']);
+const PRE_TRUST_STAGES = new Set(['opportunity', 'active_opportunity', 'leads']);
 
 const MoveContext = React.createContext<{
   canMove: boolean;
@@ -166,7 +166,7 @@ const MoveContext = React.createContext<{
   move: (item: BoardCardItem, to: string) => void;
 }>({ canMove: false, dragging: null, setDragging: () => {}, move: () => {} });
 /** Stages a card can be dragged into (Leads is a list of other people's deals, not a step). */
-const MOVABLE_TO = new Set(['opportunity', 'finalization', 'technical', 'to_production', 'in_production', 'shipped', 'ready', 'installation', 'completed']);
+const MOVABLE_TO = new Set(['opportunity', 'active_opportunity', 'finalization', 'technical', 'to_production', 'in_production', 'shipped', 'ready', 'installation', 'completed']);
 
 const AssignContext = React.createContext<{
   /** Every user, to name whoever is already assigned. */
@@ -332,7 +332,7 @@ function Card({ item, section, onOpen }: {
       // Board search (BoardSearch): what the card can be found by — number, name, address.
       data-card-search={[item.badgeTop, item.badgeBottom, item.projectNo, item.title, item.subtitle].filter(Boolean).join(' ').toLowerCase()}
       // Clients Opportunity cards hold little (no Trust rows yet): a shorter, fixed height.
-      className={`flex w-full cursor-pointer items-stretch justify-between gap-2 overflow-hidden rounded-[4px] px-1.5 py-2.5 text-left ${section.key === 'opportunity' ? 'md:h-[min(190px,var(--board-card-h,284px))]' : 'md:h-[var(--board-card-h,284px)]'} transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 data-[flash]:animate-pulse data-[flash]:shadow-[0_0_0_4px_var(--status-t7-fg),0_0_18px_4px_var(--status-t7-fg)] hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring`}
+      className={`flex w-full cursor-pointer items-stretch justify-between gap-2 overflow-hidden rounded-[4px] px-1.5 py-2.5 text-left ${section.key === 'opportunity' || section.key === 'active_opportunity' ? 'md:h-[min(190px,var(--board-card-h,284px))]' : 'md:h-[var(--board-card-h,284px)]'} transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 data-[flash]:animate-pulse data-[flash]:shadow-[0_0_0_4px_var(--status-t7-fg),0_0_18px_4px_var(--status-t7-fg)] hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring`}
       style={{ background: item.onHold ? 'var(--board-hold-bg)' : tint, color: fg }}
       data-late={late ? '' : undefined}
       onClick={() => onOpen(item, section)}
@@ -899,6 +899,8 @@ type DateRange = ReturnType<typeof useDateRange>;
 const COUNT_TILES: { label: string; keys: string[]; icon: React.ReactNode; color: string; onColor: string; holdApart?: boolean }[] = [
   { label: 'Active Projects', keys: ['finalization', 'technical', 'to_production', 'in_production', 'partial_shipped', 'shipped', 'ready', 'installation'], icon: <BriefcaseBusiness strokeWidth={1.5} />, color: 'var(--ui-btn-solid)', onColor: 'var(--ui-surface-elevated)' },
   { label: 'Clients Opportunity', keys: ['opportunity'], holdApart: true, icon: <UserRound strokeWidth={1.5} />, color: 'var(--status-t4-fg)', onColor: 'var(--status-t4-bg)' },
+  // Open deals of customers with a closed deal (migration 200).
+  { label: 'Active Opportunity', keys: ['active_opportunity'], holdApart: true, icon: <UserRoundCheck strokeWidth={1.5} />, color: 'var(--board-active-opportunity-fg)', onColor: 'var(--board-active-opportunity-bg)' },
   { label: 'In Production', keys: ['to_production', 'in_production', 'partial_shipped', 'shipped'], icon: <Factory strokeWidth={1.5} />, color: 'var(--status-t9-fg)', onColor: 'var(--status-t9-bg)' },
   { label: 'Installation', keys: ['installation'], icon: <Wrench strokeWidth={1.5} />, color: 'var(--status-t6-fg)', onColor: 'var(--status-t6-bg)' },
   { label: 'Completed', keys: ['completed'], icon: <CircleCheck strokeWidth={1.5} />, color: 'var(--color-success-normal)', onColor: 'var(--color-success-light)' },

@@ -64,7 +64,7 @@ const BEFORE_SHIPPED: TimelinePhase[] = ['design_proposal', 'msci', 'technical',
 
 /** The board step a card is in → the plan step whose end is its deadline (null = no deadline). */
 export const STAGE_PHASE: Record<string, TimelinePhase | null> = {
-  opportunity: null, finalization: 'msci', technical: 'technical', to_production: 'production',
+  opportunity: null, active_opportunity: null, finalization: 'msci', technical: 'technical', to_production: 'production',
   in_production: 'production', partial_shipped: 'shipped', shipped: 'shipped', ready: null, installation: 'installation', completed: null,
 };
 /** Steps that count as "after Clients Opportunity" (a plan applies). */

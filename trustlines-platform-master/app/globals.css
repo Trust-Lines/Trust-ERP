@@ -324,6 +324,7 @@
   /* Dashboard board stages — Figma "General Manager" (818:12353). fg = text / dashed border /
      number badge, bg = stage bar + card tint. Dark mode swaps them (below). */
   --board-opportunity-fg: #662866;   --board-opportunity-bg: #DFB8DF;
+  --board-active-opportunity-fg: #4F2866; --board-active-opportunity-bg: #D3B8DF;
   --board-finalization-fg: #322866;  --board-finalization-bg: #BFB8DF;
   --board-technical-fg: #285166;     --board-technical-bg: #B8D2DF;
   --board-to-production-fg: #3D6628; --board-to-production-bg: #C5DFB8;
@@ -614,6 +615,7 @@
   --dash-hero-bg: #FF511A;
   --dash-hero-fg: #FFFFFF;
   --board-opportunity-fg: #DFB8DF;   --board-opportunity-bg: #662866;
+  --board-active-opportunity-fg: #D3B8DF; --board-active-opportunity-bg: #4F2866;
   --board-finalization-fg: #BFB8DF;  --board-finalization-bg: #322866;
   --board-technical-fg: #B8D2DF;     --board-technical-bg: #285166;
   --board-to-production-fg: #C5DFB8; --board-to-production-bg: #3D6628;

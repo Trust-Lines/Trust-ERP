@@ -1,5 +1,5 @@
 import { REGIONS } from '@/lib/regions';
-import { loadClientOpportunities } from '@/lib/keyClients/server';
+import { isActiveCustomerDeal, loadActiveCustomers, loadClientOpportunities } from '@/lib/keyClients/server';
 import { projectNumber } from '@/lib/keyClients/match';
 import { classifyTrustProject, loadTrustProjects } from '@/lib/trust/board';
 import type { StageSpell } from './stageSpell';
@@ -30,7 +30,7 @@ const addDays = (day: string, n: number) => utcDay(new Date(Date.parse(`${day}T0
  * delivered projects without an install yet, and the installation plan. Every region.
  */
 export async function currentStageEntries(admin: any, today = utcDay()): Promise<{ entries: StageEntry[]; trustError: string | null }> {
-  const [trust, opps, installs, delivered] = await Promise.all([
+  const [trust, opps, installs, delivered, active] = await Promise.all([
     loadTrustProjects(),
     loadClientOpportunities(admin, { includeLeads: true }).catch(() => ({ regions: {} as Record<string, any[]> })),
     admin.from('installations').select('*').limit(5000)
@@ -38,6 +38,7 @@ export async function currentStageEntries(admin: any, today = utcDay()): Promise
     admin.from('projects').select('id, code, region').eq('current_stage', 'delivered')
       .is('deleted_at', null).neq('is_archived', true).eq('is_draft', false).limit(5000)
       .then((r: { data: any[] | null }) => r.data ?? []),
+    loadActiveCustomers(admin),
   ]);
   const entries: StageEntry[] = [];
 
@@ -50,9 +51,10 @@ export async function currentStageEntries(admin: any, today = utcDay()): Promise
     const p = site ? { ...raw, items: left } : raw;
     entries.push({ itemKey: `trust:${p.id}`, stage: classifyTrustProject(p, today).stage, region: p.bucket, projectNo: projectNumber(p.projectNo) });
   }
-  for (const o of Object.values(opps.regions).flat() as { id: string; region: string | null; projectNo: string | null; isClient: boolean }[]) {
+  for (const o of Object.values(opps.regions).flat() as { id: string; region: string | null; projectNo: string | null; isClient: boolean; prospectId: string; keyClientId: string }[]) {
     if (!o.region || (!o.projectNo && o.isClient)) continue;   // same cut as the board
-    entries.push({ itemKey: `opportunity:${o.id}`, stage: o.isClient ? 'opportunity' : 'leads', region: o.region, projectNo: o.projectNo });
+    const stage = o.projectNo && isActiveCustomerDeal(o, active) ? 'active_opportunity' : o.isClient ? 'opportunity' : 'leads';
+    entries.push({ itemKey: `opportunity:${o.id}`, stage, region: o.region, projectNo: o.projectNo });
   }
   const regionOfBranch = new Map(REGIONS.map(r => [r.dropboxShort, r.code]));
   const installNos = new Map<string, Set<string>>();   // region → project numbers with an install on the board

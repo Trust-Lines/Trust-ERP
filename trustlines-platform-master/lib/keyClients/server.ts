@@ -24,6 +24,8 @@ export interface ClientOpportunityRow {
   id: string;                  // opportunity or potential id
   prospectId: string;
   keyClientId: string;         // '' for a lead (not a key client)
+  /** The board's Active Opportunity (a customer with a closed deal, 200); else Clients Opportunity. */
+  boardStage?: 'active_opportunity';
   client: string;              // key client name ("Teddy"); a lead's brand / contact name
   /** A key client's deal; false = a lead's (only with includeLeads). */
   isClient: boolean;
@@ -158,3 +160,32 @@ export function keyClientsMissing(e: unknown): boolean {
   return !!err && (err.code === '42P01' || /key_client|does not exist|schema cache/i.test(err.message ?? ''));
 }
 export const KEY_CLIENTS_NOT_READY = 'Key clients are not set up yet — run migration 134_key_clients.sql.';
+
+/**
+ * Customers with a deal that moved to Deal closed since migration 200 (opportunities.won_at): their
+ * open deals go to the board's Active Opportunity. By CRM account (prospect) and by key client.
+ * Bounded by the won_at index. Before 200: none.
+ */
+export async function loadActiveCustomers(admin: any): Promise<{ prospectIds: Set<string>; keyClientIds: Set<string> }> {
+  const out = { prospectIds: new Set<string>(), keyClientIds: new Set<string>() };
+  try {
+    const { data, error } = await admin.from('opportunities').select('id, prospect_id, brand')
+      .eq('stage', 'closed_won').not('won_at', 'is', null).is('deleted_at', null).limit(5000);
+    if (error || !data?.length) return out;
+    const { clients, links } = await loadKeyClients(admin);
+    const matcher = buildMatcher(clients, links);
+    const ids = [...new Set((data as any[]).map(d => d.prospect_id).filter(Boolean))];
+    const prospects = await fetchInChunks(ids, chunk => admin.from('prospects').select('id, organization_name, brand_name, display_name').in('id', chunk));
+    const namesOf = new Map((prospects as any[]).map(p => [p.id, [p.brand_name, p.organization_name, p.display_name]]));
+    for (const d of data as any[]) {
+      if (d.prospect_id) out.prospectIds.add(d.prospect_id);
+      const c = matcher.forOpportunity(d, namesOf.get(d.prospect_id) ?? []);
+      if (c) out.keyClientIds.add(c.id);
+    }
+  } catch { /* none */ }
+  return out;
+}
+
+/** An open deal of a customer with a closed deal (loadActiveCustomers): Active Opportunity. Pure. */
+export const isActiveCustomerDeal = (o: { prospectId: string; keyClientId: string }, a: { prospectIds: Set<string>; keyClientIds: Set<string> }) =>
+  a.prospectIds.has(o.prospectId) || (!!o.keyClientId && a.keyClientIds.has(o.keyClientId));

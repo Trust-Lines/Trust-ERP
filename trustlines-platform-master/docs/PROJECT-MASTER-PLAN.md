@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+T-Lines board: new stage Active Opportunity after Clients Opportunity. Migration 200: opportunities.won_at (trigger on closed_won, from now on only) + active_opportunity in the stage checks (166/172/197). Open deals of a customer with a deal closed since then (key client match or CRM account) show there, also non-key customers; cards move by hand between the two. Migration 200 to apply.
+
 Partial shipments follow a project renamed in the Trust System: migration 199 adds board_partial_shipments.trust_project_id; new shipments store it, the trust-sync cron links open ones by number and moves a renamed one to the new number + PF codes (audit board.partial_followed_rename). Migration 199 to apply.
 
 Dashboard: project search box (scroll to + flash the card, ‹ › between matches); Partial Shipped card opens on After Closed; New won deals skips jobs already on the board as an open Trust card (P prefix ignored).
