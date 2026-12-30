@@ -27,6 +27,8 @@ export async function PUT(req: Request) {
   if (!anyProject && !PM_ROLES.includes(role)) return NextResponse.json({ error: 'You can’t change dashboard stages' }, { status: 403 });
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  // A deal put on the board as its own card (board_deal_placements, 197): its own stage, not the number's.
+  if (typeof body?.placementId === 'string') return movePlacement(admin, user.id, anyProject, body.placementId, body?.stage);
   const projectNo = typeof body?.projectNo === 'string' ? body.projectNo.trim().replace(/^#/, '').toUpperCase() : '';
   // "507", or a T-series hotel job ("T1"; migration 171).
   if (!PROJECT_NO_RE.test(projectNo) || projectNo.length > 8) return NextResponse.json({ error: 'This card has no project number' }, { status: 400 });
@@ -77,4 +79,26 @@ export async function PUT(req: Request) {
   // A card moved: check the data again once the answer is out (lib/dataAlerts).
   after(() => runDataAlertsLogged(admin, 'board_stage'));
   return NextResponse.json({ ok: true, stage, handover });
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function movePlacement(admin: any, userId: string, anyProject: boolean, id: string, stage: unknown) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Pick a card' }, { status: 400 });
+  if (!isBoardStage(stage)) return NextResponse.json({ error: 'Pick a stage' }, { status: 400 });
+  const { data: before, error: readErr } = await admin.from('board_deal_placements').select('id, deal_kind, deal_id, code, stage').eq('id', id).eq('decision', 'placed').maybeSingle();
+  if (readErr) return NextResponse.json({ error: 'Run migration 197_board_deal_placements.sql in Supabase first.' }, { status: 503 });
+  if (!before) return NextResponse.json({ error: 'This card is not on the board any more' }, { status: 404 });
+  // A PM moves only cards they are the T-Lines PM of.
+  if (!anyProject) {
+    const { data: mine } = await admin.from('board_assignees').select('stage').eq('user_id', userId).eq('item_id', before.deal_id).like('stage', '%:tlines_pm').limit(1);
+    if (!(mine ?? []).length) return NextResponse.json({ error: 'Only this job’s T-Lines PM (or a dashboard manager) can move it' }, { status: 403 });
+  }
+  const { error } = await admin.from('board_deal_placements').update({ stage, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) return NextResponse.json({ error: 'Could not save the stage' }, { status: 500 });
+  await logAudit({
+    actorId: userId, action: 'board.stage_set', resource: `${before.deal_kind}:${before.deal_id}`,
+    oldValue: { code: before.code, stage: before.stage }, newValue: { code: before.code, stage, label: BOARD_STAGE_LABEL[stage] },
+  });
+  after(() => runDataAlertsLogged(admin, 'board_stage'));
+  return NextResponse.json({ ok: true, stage, handover: null });
 }

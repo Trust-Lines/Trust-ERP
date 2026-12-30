@@ -52,6 +52,7 @@ export const SALES_GUIDES: GuideMap = {
       t('Filter by assignee or region; pick which columns to show.', 'Sorumluya veya bölgeye göre filtreleyin; hangi sütunların görüneceğini seçin.'),
       t('Click a card to open the full opportunity. "Quick Deal" adds a deal in one step.', 'Fırsatın tamamını açmak için karta tıklayın. "Quick Deal" tek adımda anlaşma ekler.'),
       t('"Move to trash" needs a reason; trashed cards can be restored from the Trash.', '"Move to trash" için gerekçe gerekir; çöpe atılan kartlar Trash\'ten geri alınabilir.'),
+      t('A deal in Ready to start or Deal closed: open it and press "Add to T-Lines board" to give the job its own card on the dashboard. Pick its code (e.g. 12P-W-ST2), its stage, and the Trust projects / plan rows it stands for.', 'Ready to start veya Deal closed aşamasındaki fırsat: açıp "Add to T-Lines board" düğmesine basın, iş dashboard\'da kendi kartını alır. Kodunu (ör. 12P-W-ST2), aşamasını ve temsil ettiği Trust projelerini / plan satırlarını seçin.'),
     ],
     data: [
       t('Opportunities, contacts and tasks in the T-ERP CRM. Older deals were brought in from ClickUp.', 'T-ERP CRM\'indeki fırsatlar, kişiler ve görevler. Eski anlaşmalar ClickUp\'tan aktarıldı.'),

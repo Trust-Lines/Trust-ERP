@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { canEditInstallations } from '@/lib/installations/access';
 import { applyStageOverrides, loadStageOverrides } from '@/lib/board/stageOverride';
+import { BOARD_PLACEMENT_KEY, applyPlacements, loadPlacements, type PlacedCard } from '@/lib/board/placements';
+import { WonDealPrompts } from '@/components/platform/dashboard/WonDealPrompts';
 import { LiveRefresh } from '@/components/platform/shared/LiveRefresh';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -185,6 +187,9 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   const mayAssign = boardAssignAllowed(userRole, myPerms, coordinator);
   // Company on any card without one: Roles → "Set the company of any dashboard card", or a Coordinator.
   const mayCompanyAny = boardRightAllowed(BOARD_COMPANY_KEY, userRole, myPerms, coordinator);
+  // Deals moved to Ready to start / Deal closed ask to go on the board: Roles → "Add deals to the
+  // T-Lines board" (GM and ops manager until set), or a Coordinator (board_deal_placements, 197).
+  const prompts = boardRightAllowed(BOARD_PLACEMENT_KEY, userRole, myPerms, coordinator) ? <WonDealPrompts /> : null;
   const visibleRegions = REGIONS.filter(r => regionAllows(assignedRegions, r.code));
   const regionCodes = visibleRegions.map(r => r.code);
 
@@ -276,6 +281,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   const partialsP = start(regionCodes.length === 0 ? Promise.resolve(new Map()) : loadPartialShipments(admin));
   const later = view === 'tlines' ? {
     overrides: start(loadStageOverrides(admin)),
+    placements: start(loadPlacements(admin)),
     archived: start(loadArchivedKeys(admin)),
     spells: start(loadStageSpells(admin)),
     timeline: start(loadTimelineSettings(admin)),
@@ -849,11 +855,64 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     const day = tp.createdAt?.slice(0, 10);
     if (no && day && (!trustSinceByNo.has(no) || day < trustSinceByNo.get(no)!)) trustSinceByNo.set(no, day);
   }
+  // Sales deals put on the board as their own card (board_deal_placements, 197): one card per job —
+  // "12P-R" and "12P-W-ST2" are two cards — in the stage picked, standing for the Trust projects and
+  // installation plan rows it was linked to (their own cards leave). Added after the number-based
+  // moves above, so an override of the same digits never merges them.
+  const placements = (await later!.placements).list.filter(p => p.decision === 'placed' && p.code && p.stage);
+  let withPlacements = placed;
+  if (placements.length) {
+    type PDeal = { id: string; brand: string | null; title: string | null; region: string | null; external_project_code: string | null; industry_raw: string | null; external_created_at: string | null; created_at: string };
+    const cols = 'id, brand, title, region, external_project_code, industry_raw, external_created_at, created_at';
+    const idsOf = (k: string) => placements.filter(p => p.dealKind === k).map(p => p.dealId);
+    const [po, pp, pa] = await Promise.all([
+      fetchInChunks(idsOf('opportunity'), chunk => admin.from('opportunities').select(cols).in('id', chunk).is('deleted_at', null)),
+      fetchInChunks(idsOf('potential'), chunk => admin.from('prospect_potentials').select(cols).in('id', chunk).is('deleted_at', null)),
+      // Their "Assign to": not among the cards read above.
+      fetchInChunks(placements.map(p => p.dealId), chunk => admin.from('board_assignees').select('item_kind, item_id, stage, user_id').in('item_id', chunk)).catch(() => []),
+    ]) as [PDeal[], PDeal[], { item_kind: string; item_id: string; stage: string; user_id: string }[]];
+    for (const a of pa) {
+      assigneeOf.set(`${a.item_kind}:${a.item_id}:${a.stage}`, a.user_id);
+      if (a.stage.endsWith(':tlines_pm')) tlinesAnyStage.set(`${a.item_kind}:${a.item_id}`, a.user_id);
+    }
+    const dealOf = new Map([...po.map(d => [`opportunity:${d.id}`, d] as const), ...pp.map(d => [`potential:${d.id}`, d] as const)]);
+    const installById = new Map(planRows.map(i => [i.id, i]));
+    const trustByNoUpper = new Map([...trustByNo].map(([k, v]) => [k.toUpperCase(), v]));
+    const cards: PlacedCard<BoardCardItem>[] = [];
+    for (const pl of placements) {
+      const d = dealOf.get(`${pl.dealKind}:${pl.dealId}`);
+      const col = d ? placed.findIndex(c => c.regionCode === d.region) : -1;
+      if (!d || col < 0) continue;
+      const code = pl.code!, stage = pl.stage!;
+      const ins = pl.installIds.map(id => installById.get(id)).filter((i): i is InstallRow => !!i);
+      const rows = pl.trustProjectNos.flatMap(n => trustByNoUpper.get(n.toUpperCase()) ?? []);
+      const installDate = ins.filter(i => i.status !== 'Completed').map(i => i.planned_start).filter((v): v is string => !!v).sort()[0] ?? null;
+      const date = (d.external_created_at ?? d.created_at).slice(0, 10);
+      const title = dealNames.forDeal(pl.dealKind, d.id) ?? d.brand ?? d.title ?? `#${code}`;
+      const links = [...pl.trustProjectNos.map(n => `Trust ${n}`), ...ins.map(i => `plan ${i.project_no}`)];
+      cards.push({ placement: pl, col, item: {
+        id: d.id, kind: 'opportunity', badgeTop: `#${code}`, badgeBottom: '',
+        title, subtitle: d.title, account: accountOf(title, undefined, undefined, [d.title]),
+        company: serviceLineFromIndustry(d.industry_raw) ?? serviceLineFromCode(d.external_project_code),
+        category: ins.flatMap(i => i.types ?? []).map(typeLabel).filter(Boolean).join(', ') || null,
+        pmName: ins[0]?.pm_name ?? null, pmLabel: 'PM',
+        assign: assignFor(pl.dealKind, d.id, stage, `#${code}`, code),
+        onHold: ins.some(i => i.status === 'On Hold'), holdReason: ins.some(i => i.status === 'On Hold') ? 'The installation plan marks this install On Hold — change it on the Installations page.' : null,
+        dateISO: date, dateLabel: fmtDate(date), href: quickViewLink(pl.dealKind, d.id),
+        note: pl.note, statuses: [...new Set(ins.map(i => i.status).filter((s): s is string => !!s))],
+        projectNo: code, trustItems: rows.length ? rows : null, installDate,
+        closedISO: closedByNo.get(projectNumber(code) ?? '') ?? null,
+        source: `Its Sales deal, put on the board as ${code}${links.length ? ` (stands for ${links.join(', ')})` : ''}`,
+        placement: { id: pl.id, code },
+      } });
+    }
+    withPlacements = applyPlacements(placed, cards);
+  }
   // Archived projects (board_archive, 175) leave the board: every card of the number.
   const archived = await later!.archived;
-  const placedColumns = placed.map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, items: s.items.filter(it => !archived.has(archiveKey(it))).map(it => ({
+  const placedColumns = withPlacements.map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, items: s.items.filter(it => !archived.has(archiveKey(it))).map(it => ({
     ...it,
-    ...(it.projectNo ? { installDate: installDateByNo.get(it.projectNo) ?? null, regionCode: c.regionCode, trustSince: trustSinceByNo.get(projectNumber(it.projectNo) ?? it.projectNo) ?? null } : {}),
+    ...(it.projectNo ? { installDate: it.placement ? it.installDate ?? null : installDateByNo.get(it.projectNo) ?? null, regionCode: c.regionCode, trustSince: trustSinceByNo.get(projectNumber(it.projectNo) ?? it.projectNo) ?? null } : {}),
     // Its branch on the card, in the branch's board colour (stays when the columns are by PM).
     region: { short: c.logoCode ?? c.regionCode, color: c.headerColor },
   })) })) }));
@@ -1058,8 +1117,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       // A server element passed as a prop into a client component is checked like a list child in
       // dev (React 19 / Next 16) — the key only silences that false "unique key" warning.
       top={isDashboard
-        ? <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><DailyOverview fullName={profile?.full_name ?? ''} role={userRole} />{alertsStrip}</div>
-        : <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><TopSummaryRow fullName={profile?.full_name ?? ''} role={userRole} kpis={kpis} /></div>}
+        ? <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><DailyOverview fullName={profile?.full_name ?? ''} role={userRole} />{alertsStrip}{prompts}</div>
+        : <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><TopSummaryRow fullName={profile?.full_name ?? ''} role={userRole} kpis={kpis} />{prompts}</div>}
     />
   );
 }

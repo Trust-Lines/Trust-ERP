@@ -18,6 +18,7 @@ import { dealApiBase, useDealRecord, type DealKind } from './opportunity-quick-v
 import { useDealComments } from './opportunity-quick-view/useDealComments';
 import { useDealFiles } from './opportunity-quick-view/useDealFiles';
 import { QuickViewHeader } from './opportunity-quick-view/QuickViewHeader';
+import { AddToBoardButton } from '@/components/platform/dashboard/AddToBoardButton';
 import { ClickUpConflicts } from './opportunity-quick-view/ClickUpConflicts';
 import { DealFieldCards, POTENTIAL_STATUS_LABEL } from './opportunity-quick-view/DealFieldCards';
 import { FilesCard } from './opportunity-quick-view/FilesCard';
@@ -119,6 +120,7 @@ export function OpportunityQuickView({ opportunityId, kind = 'opportunity', assi
           tags={tags} tagOptions={rec.tagOptions} canEdit={canEdit} saving={rec.saving} converting={rec.converting}
           onTagsChange={next => saveField('tags', next)} onConvert={() => setAskConvert(true)} onClose={onClose}
           onMakeEstimate={kind === 'opportunity' && canEdit && canEstimate ? () => setEstimateRequest(n => n + 1) : undefined}
+          actions={opp ? <AddToBoardButton kind={kind} id={opportunityId} stage={String(opp.stage ?? '')} /> : null}
         />
 
         <div className="flex min-h-0 flex-1 gap-4">
