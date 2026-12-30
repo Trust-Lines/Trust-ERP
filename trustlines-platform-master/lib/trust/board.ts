@@ -34,6 +34,9 @@ export interface TrustProject {
   createdAt: string;
   deletedAt: string | null;
   items: TrustItem[] | null;
+  /** Which year / half the Trust Excel board puts the project in (2026, "SECOND_HALF"). */
+  halfYear?: number | string | null;
+  halfOfYear?: string | null;
 }
 
 export interface TrustBoardEntry {
