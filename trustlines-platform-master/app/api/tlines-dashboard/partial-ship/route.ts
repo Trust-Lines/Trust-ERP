@@ -90,9 +90,10 @@ export async function POST(req: Request) {
   if (!picked) return NextResponse.json({ error: 'Some rows changed in the Trust System — reload and pick again' }, { status: 409 });
   if (picked.length >= keys.size) return NextResponse.json({ error: 'Every row is picked — that is the whole project shipping, not a part' }, { status: 400 });
 
-  const { data, error } = await admin.from('board_partial_shipments')
-    .insert({ project_no: projectNo, items: picked, shipped_on: shippedOn, created_by: user.id, updated_by: user.id })
-    .select('id').single();
+  // The Trust project's id too (199), so a rename in Trust is followed; before 199 without it.
+  const row = { project_no: projectNo, items: picked, shipped_on: shippedOn, created_by: user.id, updated_by: user.id };
+  let { data, error } = await admin.from('board_partial_shipments').insert({ ...row, trust_project_id: project.id }).select('id').single();
+  if (error && (error.code === '42703' || error.code === 'PGRST204')) ({ data, error } = await admin.from('board_partial_shipments').insert(row).select('id').single());
   if (error?.code === '23505') return NextResponse.json({ error: 'Part of this project is already shipped — join or undo that one first' }, { status: 409 });
   if (error) return failed(error);
   await logAudit({ actorId: user.id, action: 'board.partial_shipped', resource: `project_no:${projectNo}`, newValue: { id: data.id, rows: picked.length, of: keys.size, shippedOn } });

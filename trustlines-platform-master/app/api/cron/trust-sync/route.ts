@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { maybeSyncTrustProduction } from '@/lib/trust/productionSync';
+import { loadTrustProjects } from '@/lib/trust/board';
+import { followTrustRenames } from '@/lib/board/partialShip';
+import { logAudit } from '@/lib/audit/log';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -15,9 +18,13 @@ async function run(req: NextRequest) {
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  const r = await maybeSyncTrustProduction(createAdminClient() as any, 'cron');
-  if (!r) return NextResponse.json({ ok: true, skipped: 'ran recently' });
-  return NextResponse.json(r, { status: r.ok ? 200 : 500 });
+  const admin = createAdminClient() as any;
+  // Partial shipments follow a project renamed in Trust (199). Cheap: open shipments only.
+  const trust = await loadTrustProjects({ includeDone: true, fresh: true });
+  const followed = trust.error ? null : await followTrustRenames(admin, trust.projects, p => logAudit({ actorId: null, ...p }));
+  const r = await maybeSyncTrustProduction(admin, 'cron');
+  if (!r) return NextResponse.json({ ok: true, skipped: 'ran recently', followed });
+  return NextResponse.json({ ...r, followed }, { status: r.ok ? 200 : 500 });
 }
 
 export const GET = run;

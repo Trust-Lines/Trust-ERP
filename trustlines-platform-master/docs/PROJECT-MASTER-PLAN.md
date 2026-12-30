@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+Partial shipments follow a project renamed in the Trust System: migration 199 adds board_partial_shipments.trust_project_id; new shipments store it, the trust-sync cron links open ones by number and moves a renamed one to the new number + PF codes (audit board.partial_followed_rename). Migration 199 to apply.
+
 Dashboard: project search box (scroll to + flash the card, ‹ › between matches); Partial Shipped card opens on After Closed; New won deals skips jobs already on the board as an open Trust card (P prefix ignored).
 
 2026-12-30 — Partial Shipped: the PF rows that left stay on the rest's card (its window lists them in green with 'Sent (partial)') instead of disappearing; they count for nothing in its stage or lateness. The Partial Shipped card still shows only the rows that left.
