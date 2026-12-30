@@ -377,8 +377,9 @@ export function ProductionClient({ access, newProject, mode = 'production', canE
           </div>
         )}
 
-        {/* Half toolbar (Trust System): right-click a project number → Select (or Select All); the boxes show only while something is picked. */}
-        {access.half && !payMode && (
+        {/* Half toolbar (Trust System): opens only once projects are picked (right-click a project number →
+            Select / Select all projects), so it isn't mistaken for a filter (GM 2026-12-30). */}
+        {access.half && !payMode && picked.size > 0 && (
           <div className="flex flex-wrap items-center gap-3 rounded-[6px] border border-ui-divider bg-ui-surface px-3 py-2 text-[12px] text-ui-body">
             <label className="inline-flex cursor-pointer items-center gap-1.5">
               <Checkbox checked={allPicked} disabled={!projectCount}
@@ -442,6 +443,7 @@ export function ProductionClient({ access, newProject, mode = 'production', canE
             selection={access.half ? {
               selected: picked, visible: !payMode && picked.size > 0,
               toggle: id => { setPicked(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; }); },
+              selectAll: () => setPicked(new Set(visibleProjects.map(p => p.id!))),
             } : undefined} />
         </div>
       )}

@@ -18,7 +18,7 @@ export interface MoneySpan {
 }
 /** What a TOTAL row shows under MULTIPLIER / PO / USD. */
 export type LeadCells = Partial<Record<ColumnKey, React.ReactNode>>;
-export type BoardSelection = { selected: Set<string>; toggle: (id: string) => void; visible: boolean };
+export type BoardSelection = { selected: Set<string>; toggle: (id: string) => void; visible: boolean; selectAll?: () => void };
 
 /** The money-column cells of a TOTAL row: blank span, one chip per money column, blank span. */
 function MoneyTotalCells({ totals, span, style, cellClass, spanClass, lastClass, lead }: {

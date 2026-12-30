@@ -412,7 +412,8 @@ export function OperationalBoard({ sections, access = NO_ACCESS, groups = [], on
           groups={groups} onGroupsChanged={() => onGroupsChanged?.()} onSaved={() => onSaved?.()}
           onDelete={() => setProjToDelete(projMenu.project)} onClose={() => setProjMenu(null)}
           onSelect={selection && projMenu.project.id ? () => selection.toggle(projMenu.project.id!) : undefined}
-          selected={!!projMenu.project.id && !!selection?.selected.has(projMenu.project.id)} />
+          selected={!!projMenu.project.id && !!selection?.selected.has(projMenu.project.id)}
+          onSelectAll={selection?.selectAll} />
       )}
       <ConfirmModal
         open={!!projToDelete} onOpenChange={o => { if (!o) setProjToDelete(null); }}
