@@ -16,10 +16,11 @@ import { PageHeading } from '@/components/platform/shared/PageHeading';
 import { Field } from '@/components/ui/field';
 import { SentEmails } from './SentEmails';
 import { CampaignList } from './CampaignList';
+import { DMY } from '@/lib/formatDate';
 
 interface Suppression { email: string; reason: string; note: string | null; created_at: string }
 
-const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const DAY = DMY;
 const REASON: Record<string, string> = { unsubscribed: 'Unsubscribed', bounced: 'Bounced', complaint: 'Marked as spam', manual: 'Added by hand' };
 const rateText = (v: number | null) => (v === null ? '—' : `${v}%`);
 const DAY_MS = 86_400_000;

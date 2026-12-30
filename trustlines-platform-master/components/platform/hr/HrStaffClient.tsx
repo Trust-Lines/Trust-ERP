@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { formatDay } from '@/lib/formatDate';
 
 // Figma "Staff Members" (node 565:13166, dark 570:23992): HR's list of everyone on the team. Name, email, role
 // and joined date are real (profiles). Birth date, vacation days and extra work hours have no
@@ -40,7 +41,7 @@ const NO_DATA = '—';
 const fmtDate = (iso: string | null) => {
   if (!iso) return NO_DATA;
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? NO_DATA : d.toLocaleDateString('en-US');
+  return Number.isNaN(d.getTime()) ? NO_DATA : formatDay(d);
 };
 const initials = (name: string) => name.split(/\s+/).map(p => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
 

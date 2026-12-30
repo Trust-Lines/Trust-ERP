@@ -17,6 +17,8 @@ import { ConfirmModal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
 import type { VendorWork } from '@/lib/suppliers/trustWork';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { DateInput } from '@/components/ui/date-input';
+import { formatDay } from '@/lib/formatDate';
 
 interface Props {
   supplier: Supplier;
@@ -371,7 +373,7 @@ function InvoicesSection({ supplierId, invoices, projById, canEdit, onChange }: 
         <div className="grid grid-cols-2 items-end gap-2 rounded-[6px] border border-ui-divider bg-ui-surface p-3 md:grid-cols-[1fr_1fr_90px_1fr_2fr_auto]">
           {editingId && <p className="col-span-full m-0 text-[12px] font-semibold text-ui-body">Editing invoice {f.invoice_number ? `#${f.invoice_number}` : ''}</p>}
           <label className={FORM_LABEL}>Invoice #<input className={FIELD} value={f.invoice_number} onChange={e => setF({ ...f, invoice_number: e.target.value })} /></label>
-          <label className={FORM_LABEL}>Date<input className={FIELD} type="date" value={f.invoice_date} onChange={e => setF({ ...f, invoice_date: e.target.value })} /></label>
+          <label className={FORM_LABEL}>Date<DateInput className={FIELD} type="date" value={f.invoice_date} onChange={e => setF({ ...f, invoice_date: e.target.value })} /></label>
           <label className={FORM_LABEL}>Cur.<Select className={FIELD} value={f.currency} onChange={e => setF({ ...f, currency: e.target.value })}>{CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}</Select></label>
           <label className={FORM_LABEL}>Amount<input className={FIELD} type="number" step="0.01" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} /></label>
           <label className={FORM_LABEL}>Description<input className={FIELD} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></label>
@@ -487,7 +489,7 @@ function PaymentsSection({ supplierId, payments, invoices, projById, canEdit, on
           <label className={FORM_LABEL}>Amount<input className={FIELD} type="number" step="0.01" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} /></label>
           <label className={FORM_LABEL}>Cur.<Select className={FIELD} value={f.currency} onChange={e => setF({ ...f, currency: e.target.value })}>{CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}</Select></label>
           <label className={FORM_LABEL}>Method<Select className={FIELD} value={f.method} onChange={e => setF({ ...f, method: e.target.value })}>{PAYMENT_METHODS.map(m => <option key={m} value={m}>{PAYMENT_METHOD_LABELS[m]}</option>)}</Select></label>
-          <label className={FORM_LABEL}>Date<input className={FIELD} type="date" value={f.paid_at} onChange={e => setF({ ...f, paid_at: e.target.value })} /></label>
+          <label className={FORM_LABEL}>Date<DateInput className={FIELD} type="date" value={f.paid_at} onChange={e => setF({ ...f, paid_at: e.target.value })} /></label>
           <label className={FORM_LABEL}>Against invoice<Select className={FIELD} value={f.invoice_id} onChange={e => setF({ ...f, invoice_id: e.target.value })}><option value="">On account</option>{invoices.map(inv => <option key={inv.id} value={inv.id}>{invLabel(inv)}</option>)}</Select></label>
           <div className="flex gap-2">
             <Button size="md" onClick={add} loading={saving}>Save</Button>
@@ -540,7 +542,7 @@ function PaymentsSection({ supplierId, payments, invoices, projById, canEdit, on
 // What we've worked on with this supplier in the Trust System (PR #70): every project type given
 // to it, when, and what was paid. PF amounts are what we owe it; paid = the item's paid USD/TL fields.
 function WorkSection({ work, error }: { work: VendorWork; error: string | null }) {
-  const d = (v: string | null) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString('en-US') : '—');
+  const d = (v: string | null) => (v ? formatDay(`${v}T00:00:00`) : '—');
   const money = (usd: number, tl: number) => [usd && `$${fmt(usd)}`, tl && `${fmt(tl)} TL`].filter(Boolean).join(' · ') || '—';
   const label = (s: string | null) => (s ? s.toLowerCase().replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()) : '—');
   const t = work.totals;

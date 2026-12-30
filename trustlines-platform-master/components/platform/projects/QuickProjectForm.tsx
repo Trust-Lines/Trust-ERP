@@ -15,6 +15,7 @@ import { REGIONS, SERVICE_LINES } from '@/lib/regions';
 import { US_STATES } from '@/lib/usStates';
 import { QUICK_TYPES, START_STAGES, START_STAGE_LABEL, type StartStage } from '@/lib/projects/quickOpenShared';
 import type { RequiredField } from '@/lib/settings/projectRequired';
+import { DateInput } from '@/components/ui/date-input';
 
 type Person = { id: string; name: string };
 
@@ -196,7 +197,7 @@ export function QuickProjectForm({ required = [], currentUserId, tlinesPms, trus
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div><label className={`${label}${req('estDeliveryDate')}`} htmlFor="qp-etd">Estimated delivery date</label>
-            <input id="qp-etd" className="form-input" type="date" value={estDelivery} onChange={e => setEstDelivery(e.target.value)} /></div>
+            <DateInput id="qp-etd" className="form-input" type="date" value={estDelivery} onChange={e => setEstDelivery(e.target.value)} /></div>
           <div><label className={`${label}${req('tlinesPm')}`} htmlFor="qp-tpm">T-Lines PM</label>
             <Select id="qp-tpm" className="form-input" value={tlinesPmId} onChange={e => setTlinesPmId(e.target.value)}>
               <option value="">—</option>

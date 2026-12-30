@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Modal, ModalClose, ModalContent, modalSecondaryButtonClass } from '@/components/ui/modal';
 import { Menu, MenuContent, MenuItem, MenuLinkItem, MenuTrigger } from '@/components/ui/menu';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { formatDay } from '@/lib/formatDate';
 
 export interface SalesRepRow {
   id: string;
@@ -49,7 +50,7 @@ const regionLabel = (c: RegionClient) => `${c.name}${c.code ? ` (${c.code})` : '
 const fmtDate = (iso: string | null) => {
   if (!iso) return '—';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-US');
+  return Number.isNaN(d.getTime()) ? '—' : formatDay(d);
 };
 
 export function SalesTeamClient({ reps, regionClients, nextNumber }: Props) {

@@ -18,6 +18,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmModal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { DateInput } from '@/components/ui/date-input';
 
 interface Proj { id: string; code: string; name: string }
 interface Sup { id: string; code: string | null; name: string }
@@ -160,7 +161,7 @@ export function ExpensesClient({ initialExpenses, totals, canEdit, projects, sup
           <label className={FORM_LABEL}>Category<Select className={FIELD} value={f.category} onChange={e => setF({ ...f, category: e.target.value })}>{EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{EXPENSE_CATEGORY_LABELS[c]}</option>)}</Select></label>
           <label className={FORM_LABEL}>Cur.<Select className={FIELD} value={f.currency} onChange={e => setF({ ...f, currency: e.target.value })}>{CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}</Select></label>
           <label className={FORM_LABEL}>Amount<input className={FIELD} type="number" step="0.01" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} /></label>
-          <label className={FORM_LABEL}>Date<input className={FIELD} type="date" value={f.expense_date} onChange={e => setF({ ...f, expense_date: e.target.value })} /></label>
+          <label className={FORM_LABEL}>Date<DateInput className={FIELD} type="date" value={f.expense_date} onChange={e => setF({ ...f, expense_date: e.target.value })} /></label>
           <label className={FORM_LABEL}>Project<Select className={FIELD} value={f.project_id} onChange={e => setF({ ...f, project_id: e.target.value })}><option value="">—</option>{projects.map(p => <option key={p.id} value={p.id}>{p.code}</option>)}</Select></label>
           <label className={FORM_LABEL}>Supplier<Select className={FIELD} value={f.supplier_id} onChange={e => setF({ ...f, supplier_id: e.target.value })}><option value="">—</option>{suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></label>
           <Button size="md" onClick={create} loading={saving}>Save</Button>

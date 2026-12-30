@@ -12,6 +12,7 @@ import { PageCrumbs } from '@/components/platform/shared/PageCrumbs';
 import { cn } from '@/lib/utils';
 import { CONTAINER_STATUS_TAG, statusLabel } from '@/lib/status/tags';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { DateInput } from '@/components/ui/date-input';
 
 export interface ContainerRow {
   id: string; container_no: string | null; booking_no: string | null; carrier: string | null;
@@ -148,7 +149,7 @@ function ContainerForm({ onSave, onCancel }: { onSave: (p: Record<string, unknow
         <div><label className="form-label" style={{ fontSize: 12 }}>Vessel</label><input className="form-input" value={f.vessel_name} onChange={set('vessel_name')} /></div>
         <div><label className="form-label" style={{ fontSize: 12 }}>Origin port</label><input className="form-input" value={f.origin_port} onChange={set('origin_port')} /></div>
         <div><label className="form-label" style={{ fontSize: 12 }}>Destination port</label><input className="form-input" value={f.destination_port} onChange={set('destination_port')} /></div>
-        <div><label className="form-label" style={{ fontSize: 12 }}>ETA</label><input type="date" className="form-input" value={f.estimated_arrival_date} onChange={set('estimated_arrival_date')} /></div>
+        <div><label className="form-label" style={{ fontSize: 12 }}>ETA</label><DateInput type="date" className="form-input" value={f.estimated_arrival_date} onChange={set('estimated_arrival_date')} /></div>
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
         <Button onClick={submit} loading={saving}>Create container</Button>

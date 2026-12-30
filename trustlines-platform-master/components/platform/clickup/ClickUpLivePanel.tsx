@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, Radio } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { formatDayTime } from '@/lib/formatDate';
 
 // ClickUp Review → Live updates (migration 167): connected or not, when ClickUp last called us and
 // when the last top-up ran; "Connect" registers the webhook in ClickUp (once).
@@ -15,7 +16,7 @@ interface Status {
   state?: { running_since: string | null; last_event_at: string | null; last_run_at: string | null } | null;
 }
 
-const fmt = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const fmt = (iso: string | null | undefined) => (iso ? formatDayTime(iso) : '—');
 
 export function ClickUpLivePanel() {
   const [status, setStatus] = useState<Status | null>(null);

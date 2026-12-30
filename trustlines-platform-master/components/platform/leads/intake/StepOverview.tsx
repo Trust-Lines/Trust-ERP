@@ -8,6 +8,7 @@ import { FOOTER_PRIMARY, FOOTER_SECONDARY } from './StepFooter';
 import { StandardItemCard } from './StandardItemCard';
 import { STANDARDS, TRADES, type Quantities } from './standards';
 import type { FormState } from './types';
+import { formatDay } from '@/lib/formatDate';
 
 const VALUE = 'm-0 break-words text-[13px] font-semibold leading-[1.5] tracking-[-0.286px] text-[var(--color-secondary-700)] dark:text-ui-heading';
 const PILL = 'inline-flex items-center rounded-[4px] px-4 py-[3px] text-[12px] font-medium leading-4';
@@ -44,7 +45,7 @@ export function StepOverview({ form, projectCode, assigneeName, qty, saving, onB
   const location = [form.street, form.city, US_STATES.find(s => s.abbr === form.state)?.name ?? form.state]
     .map(s => s.trim()).filter(Boolean).join(', ');
   const note = form.notes.client_special_request.trim() || form.notes.areas.trim();
-  const dueDate = form.follow_up_date ? new Date(`${form.follow_up_date}T00:00:00`).toLocaleDateString('en-US') : null;
+  const dueDate = form.follow_up_date ? formatDay(`${form.follow_up_date}T00:00:00`) : null;
   const estValue = form.deal_size ? Number(form.deal_size) : null;
 
   return (

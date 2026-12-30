@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { CalendarDays, CircleAlert, CircleCheck, RefreshCw, Unplug } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ConfirmModal } from '@/components/ui/modal';
+import { formatDayTime } from '@/lib/formatDate';
 
 // Settings → Google account: the person connects THEIR OWN Google account so their Calendar
 // meetings show in the ERP and they can schedule Google Meet meetings from it.
@@ -73,7 +74,7 @@ export function GoogleAccountCard() {
             <>
               <p className="m-0 text-[13px]">
                 <strong>{c.google_email}</strong>
-                {mounted && c.last_sync_at ? <span className="text-ui-text-secondary"> · last synced {new Date(c.last_sync_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span> : null}
+                {mounted && c.last_sync_at ? <span className="text-ui-text-secondary"> · last synced {formatDayTime(c.last_sync_at)}</span> : null}
               </p>
               {!c.recordings && <p className="m-0 text-[12px] text-ui-text-secondary">Meet recordings / transcripts weren’t allowed — reconnect and tick the Google Meet permission to get them.</p>}
               {c.last_error && (

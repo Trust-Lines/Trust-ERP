@@ -19,6 +19,7 @@ import { Select as FilterSelect } from '@/components/ui/select';
 import { Checkbox as UiCheckbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { TRUST_STAGE_LABEL, TRUST_STAGE_ORDER, type ListStage } from '@/lib/projects/listInfo';
+import { formatDay } from '@/lib/formatDate';
 
 interface Props {
   projects: ProjectRow[];
@@ -81,7 +82,7 @@ const TH_CLS = 'h-[46px] whitespace-nowrap px-2.5 text-left text-[12px] font-sem
 const PAGE_BTN = 'inline-flex h-[34px] items-center justify-center rounded-[6px] border border-ui-input-border bg-ui-input-bg px-[14px] text-[13px] font-semibold text-[var(--color-secondary-700)] disabled:opacity-50 dark:text-ui-heading';
 
 function formatDate(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return formatDay(`${iso}T00:00:00`);
 }
 
 function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {

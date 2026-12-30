@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ProjectSubpageHeader } from './ProjectSubpageHeader';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { formatDay } from '@/lib/formatDate';
 
 const CARD = 'flex min-w-0 flex-col rounded-[8px] border border-ui-divider bg-ui-page-bg px-5 pb-5 pt-4';
 const TITLE = cn('m-0 text-[20px] font-semibold leading-[1.45]', HEADING);
@@ -21,7 +22,7 @@ const SELECT = 'h-[42px] w-full rounded-[6px] border-ui-input-border bg-ui-input
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** '30 Oct 2026' like the frame. */
-const dMonY = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+const dMonY = (d: Date) => formatDay(d);
 const toISODate = (d: Date | null) => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : null;
 const parseISODate = (s: string | null | undefined) => { if (!s) return null; const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
 
@@ -219,7 +220,7 @@ export function DeliveryClient({
           {plan?.customer_accepted ? (
             <p className="m-0 flex flex-wrap items-center gap-2 text-[13px]" style={{ color: 'var(--status-t9-fg)' }}>
               <CheckCircle2 className="size-4" aria-hidden />
-              Accepted{plan.accepted_by ? ` by ${plan.accepted_by}` : ''}{plan.accepted_at ? ` on ${new Date(plan.accepted_at).toLocaleDateString()}` : ''}.
+              Accepted{plan.accepted_by ? ` by ${plan.accepted_by}` : ''}{plan.accepted_at ? ` on ${formatDay(plan.accepted_at)}` : ''}.
               {canEdit && <Button variant="ghost" size="sm" disabled={busy} onClick={() => patchPlan({ accept: false })}>Undo</Button>}
             </p>
           ) : !canEdit ? (

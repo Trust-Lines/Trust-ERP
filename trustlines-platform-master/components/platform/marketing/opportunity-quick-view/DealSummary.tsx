@@ -8,8 +8,9 @@ import { REGIONS } from '@/lib/regions';
 import type { EstimateSummary } from '@/components/platform/sales/DealDocuments';
 import type { Deal, ProspectInfo } from './types';
 import type { DealKind } from './useDealRecord';
+import { DMY } from '@/lib/formatDate';
 
-const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const DAY = DMY;
 const day = (v: unknown) => {
   const s = typeof v === 'string' ? v.slice(0, 10) : '';
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? DAY.format(new Date(`${s}T00:00:00`)) : null;

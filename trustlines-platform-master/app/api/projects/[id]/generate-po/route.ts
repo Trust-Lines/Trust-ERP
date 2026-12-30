@@ -12,6 +12,7 @@ import { blackLogoBase64 } from '@/lib/pdf/logo';
 import { resetCategoryPfs } from '@/lib/production/resetPf';
 import { logAudit } from '@/lib/audit/log';
 import React from 'react';
+import { formatDay } from '@/lib/formatDate';
 
 type Params = { params: Promise<{ id: string }> };
 const REGION_SHORT: Record<string, string> = { TLINES_NE: 'NE', TLINES_SE: 'SE', TLINES_NW: 'NW', CVW: 'CVW', TLINES_HQ: 'HQ', TLINES_TC: 'TC' };
@@ -88,7 +89,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const projectNo = projectNumberFromCode(project.code);
   const region = REGION_SHORT[bucketFromPath(project.dropbox_root_path)] ?? '';
   const poNumber = `${region}-P${projectNo}-${TYPE_LETTER[catUpper] ?? ''}`;
-  const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.');
+  const date = formatDay(new Date()).replace(/\//g, '.');
   const logoBase64 = blackLogoBase64();
 
   const meta = { catBadge: catUpper, clientName, poNumber, date, projectName: project.name, projectNumber: projectNo, typeLabel };

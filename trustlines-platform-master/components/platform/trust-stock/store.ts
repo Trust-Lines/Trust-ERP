@@ -106,7 +106,7 @@ export const tl = (n: number) => `₺ ${fmt.format(n || 0)}`;
 export function fmtDay(iso: string | null) {
   if (!iso) return '—';
   const [y, m, d] = iso.split('-').map(Number);
-  return y && m && d ? `${m}/${d}/${y}` : iso;
+  return y && m && d ? `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}` : iso;
 }
 
 export const remainingUsd = (i: TrustStockItem) => i.pfUsd - i.paid1Usd - i.paid2Usd;

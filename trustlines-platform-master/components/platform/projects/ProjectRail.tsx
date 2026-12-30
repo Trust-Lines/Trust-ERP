@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { formatDay } from '@/lib/formatDate';
 
 interface FullProject {
   id: string;
@@ -177,7 +178,7 @@ const STAGE_DISPLAY: Record<string, { label: string; num: number }> = {
 
 function StageTimelineCard({ stageHistory }: { stageHistory: StageTransitionRow[] }) {
   function fmtDate(d: string) {
-    return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase();
+    return formatDay(d).toUpperCase();
   }
 
   const rows = stageHistory.filter(t => t.to_stage && STAGE_DISPLAY[t.to_stage]);

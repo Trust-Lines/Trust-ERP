@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 'use client';
 
 const style: React.CSSProperties = {
@@ -11,7 +12,7 @@ export function InlineDateInput({ value, onChange, style: extra }: {
   style?: React.CSSProperties;
 }) {
   return (
-    <input
+    <DateInput
       type="date"
       value={value ?? ''}
       onChange={e => onChange(e.target.value || null)}

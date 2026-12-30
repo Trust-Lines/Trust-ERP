@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { CheckCircle2, RefreshCw, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LiveRefresh } from '@/components/platform/shared/LiveRefresh';
+import { formatDay } from '@/lib/formatDate';
 
 /** "3 min ago" — in the viewer's own clock. */
 function ago(iso: string, now: number): string {
@@ -14,7 +15,7 @@ function ago(iso: string, now: number): string {
   if (m < 1) return 'just now';
   if (m < 60) return `${m} min ago`;
   const h = Math.round(m / 60);
-  return h < 24 ? `${h} h ago` : new Date(iso).toLocaleDateString();
+  return h < 24 ? `${h} h ago` : formatDay(iso);
 }
 
 export function DataAlertsStripView({ high, medium, top, lastRunAt, lastRunFailed }: {

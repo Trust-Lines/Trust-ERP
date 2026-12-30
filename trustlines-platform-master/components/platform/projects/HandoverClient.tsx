@@ -12,6 +12,7 @@ import { ToneChip } from '@/components/ui/tone-chip';
 import { cn } from '@/lib/utils';
 import { ProjectSubpageHeader } from './ProjectSubpageHeader';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { DateInput } from '@/components/ui/date-input';
 
 const CARD = 'flex flex-col rounded-[8px] border border-ui-divider bg-ui-page-bg';
 
@@ -129,7 +130,7 @@ export function HandoverClient(props: Props) {
               <div className="flex flex-wrap items-center justify-end gap-4">
                 <label className="flex items-center gap-2">
                   <span className="text-[12px] font-medium leading-4 text-ui-body">Handover Meeting</span>
-                  <input
+                  <DateInput
                     type="datetime-local" disabled={!canEdit || busy}
                     defaultValue={handover?.meeting_at ? handover.meeting_at.slice(0, 16) : ''}
                     onChange={e => patch({ meeting_at: e.target.value ? new Date(e.target.value).toISOString() : null })}

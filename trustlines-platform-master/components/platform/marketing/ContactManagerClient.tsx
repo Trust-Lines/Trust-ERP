@@ -12,6 +12,7 @@ import { REGIONS } from '@/lib/regions';
 import { exportContactsWorkbook, type ContactExportRow } from '@/lib/excel/contactsExcelExport';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Checkbox } from '@/components/ui/checkbox';
+import { formatDay } from '@/lib/formatDate';
 
 // Deliberately NOT the query-builder Contacts page (2026-09-23's restriction — no browsing
 // without a criterion, campaign/survey/project-status filters). This is the one exception to
@@ -45,7 +46,7 @@ const PAGE_BTN = 'inline-flex h-[34px] items-center justify-center gap-1 rounded
 function fmtDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+  return Number.isNaN(d.getTime()) ? '—' : formatDay(d);
 }
 
 export function ContactManagerClient({ canEdit, initialOpenId = null }: { canEdit: boolean; initialOpenId?: string | null }) {

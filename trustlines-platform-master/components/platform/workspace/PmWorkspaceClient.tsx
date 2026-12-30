@@ -13,6 +13,7 @@ import { Select } from '@/components/platform/shared/Select';
 import { Button } from '@/components/ui/button';
 import { ToneChip } from '@/components/ui/tone-chip';
 import { Menu, MenuContent, MenuLinkItem, MenuTrigger } from '@/components/ui/menu';
+import { DMY } from '@/lib/formatDate';
 
 // Figma "PM" workspace (node 207:18326). Only what the lifecycle data really has is shown —
 // the design's date-range picker, "Create task", readiness % and "+N new" have no backing data.
@@ -27,7 +28,7 @@ const DAY_MS = 86_400_000;
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric' });
 const MON = new Intl.DateTimeFormat('en-GB', { month: 'short' });
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
-const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const DATE = DMY;
 
 const asDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };

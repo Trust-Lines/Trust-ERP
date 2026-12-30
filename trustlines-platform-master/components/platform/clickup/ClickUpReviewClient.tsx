@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState, LoadingState } from '@/components/ui/feedback-states';
 import { cn } from '@/lib/utils';
 import { ClickUpLivePanel } from './ClickUpLivePanel';
+import { formatDayTime } from '@/lib/formatDate';
 
 // Admin "ClickUp Review": what the nightly ClickUp sync held back. A held ClickUp contact looks like
 // a record someone added by hand (same email / phone); a skipped project waits for such a contact.
@@ -27,7 +28,7 @@ interface Data {
 }
 
 const REGION: Record<string, string> = { TLINES_NE: 'NE', TLINES_SE: 'SE', TLINES_NW: 'NW', CVW: 'West' };
-const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fmt = (iso: string) => formatDayTime(iso);
 const TH = 'px-3 py-2 text-left text-[12px] font-semibold uppercase tracking-[0.2px] text-ui-text-secondary';
 const TD = 'px-3 py-2.5 align-top text-[13px] text-ui-body';
 

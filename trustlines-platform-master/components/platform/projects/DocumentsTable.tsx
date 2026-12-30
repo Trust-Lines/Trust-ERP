@@ -7,6 +7,7 @@ import { DOC_STATUS_TAG } from '@/lib/status/tags';
 import { FilesEmptyState } from '@/components/platform/shared/FilesEmptyState';
 import { feedback } from '@/components/ui/feedback-toast';
 import { useDropboxLink } from '@/hooks/use-dropbox-link';
+import { formatDayMonth } from '@/lib/formatDate';
 
 export interface DocumentRow {
   id: string;
@@ -209,7 +210,7 @@ export function DocumentsTable({ documents, userRole, onUpload }: DocumentsTable
                           </span>
                         )}
                         {' · '}{doc.uploader?.full_name?.split(' ')[0] ?? '—'}
-                        {' · '}{new Date(doc.uploaded_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}
+                        {' · '}{formatDayMonth(doc.uploaded_at)}
                       </div>
                     </div>
 

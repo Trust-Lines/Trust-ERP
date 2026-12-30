@@ -17,6 +17,7 @@ import { Step7Checklist } from './intake/Step7Checklist';
 import { LeadSummary } from './intake/LeadSummary';
 import { StepOverview } from './intake/StepOverview';
 import type { Quantities } from './intake/standards';
+import { formatDay } from '@/lib/formatDate';
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 /** Review screen after Checklist — not a tab in the step nav. */
@@ -233,7 +234,7 @@ export function IntakeForm({ intakeId, assignees, leadName }: Props) {
     { label: 'Source', value: form.source || null },
     { label: 'Business Type', value: form.industry || null },
     { label: 'Assignee', value: assignees.find(a => a.id === form.assignee_id)?.full_name ?? null },
-    { label: 'Due Date', value: form.follow_up_date ? new Date(`${form.follow_up_date}T00:00:00`).toLocaleDateString('en-US') : null },
+    { label: 'Due Date', value: form.follow_up_date ? formatDay(`${form.follow_up_date}T00:00:00`) : null },
   ];
 
   // Figma "New lead" (node 290:36781): heading, six step tabs, form card + Lead Preview.

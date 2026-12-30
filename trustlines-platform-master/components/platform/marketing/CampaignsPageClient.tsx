@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Menu, MenuContent, MenuItem, MenuLinkItem, MenuTrigger } from '@/components/ui/menu';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DMY } from '@/lib/formatDate';
 
 export interface CampaignRow {
   id: string;
@@ -62,7 +63,7 @@ const FILTER_STYLE: React.CSSProperties = {
 const TH_CLS = 'h-[46px] whitespace-nowrap px-2.5 text-left text-[12px] font-semibold leading-[1.4] text-ui-body';
 const TD_CLS = 'px-2.5 py-2 text-[13px] text-ui-body';
 
-const DATE_UPPER = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const DATE_UPPER = DMY;
 function formatDate(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);

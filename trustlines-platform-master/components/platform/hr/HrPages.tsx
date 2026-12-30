@@ -9,6 +9,7 @@ import { HrActionButton, HrAgendaCard } from './HrCards';
 import { byDate, localAgenda, useHrContainers, useHrLocal } from './HrData';
 import { CreateEventDialog, NewOrderDialog } from './HrForms';
 import { KIND_TONE, daysLeftLabel, daysUntil, parseDay } from './tones';
+import { formatDay } from '@/lib/formatDate';
 
 // The HR group's other pages (sidebar "Human Resources (HR)"). Same page heading as the board.
 
@@ -95,7 +96,7 @@ export function HrOrdersPage() {
                     <tr key={o.id} className="border-b border-ui-divider last:border-b-0">
                       <td className="px-5 py-3 font-semibold text-ui-heading">{o.name}</td>
                       <td className="px-5 py-3 text-ui-body">{o.reference ?? '—'}</td>
-                      <td className="px-5 py-3 text-ui-body">{parseDay(o.dueDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                      <td className="px-5 py-3 text-ui-body">{formatDay(parseDay(o.dueDate))}</td>
                       <td className="px-5 py-3">
                         <span className="inline-flex h-[22px] items-center rounded-[4px] px-2.5 text-[12px]" style={{ background: tone.bg, color: tone.fg }}>{daysLeftLabel(days)}</span>
                       </td>

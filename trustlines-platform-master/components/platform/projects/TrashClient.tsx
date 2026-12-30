@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmModal } from '@/components/ui/modal';
+import { DMY_TIME, DMY } from '@/lib/formatDate';
 
 interface TrashedProject {
   id: string;
@@ -37,8 +38,8 @@ const TH_CLS = 'whitespace-nowrap px-2.5 py-2.5 text-left text-[12px] font-mediu
 const TD_CLS = 'px-2.5 py-3.5 align-middle text-[12px] leading-[1.45] text-ui-body first:pl-3 last:pr-3';
 // Platform checkbox (Figma Form Components › Checkbox), a touch smaller to fit the 12px rows.
 
-const DATE_TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
-const DATE_ONLY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const DATE_TIME = DMY_TIME;
+const DATE_ONLY = DMY;
 
 function daysLeft(deletedAt: string, purgeDays: number): number {
   return Math.max(0, purgeDays - Math.floor((Date.now() - new Date(deletedAt).getTime()) / 86_400_000));

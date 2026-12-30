@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import type { HrRequestFile, HrRequestStatus, HrSavedRequest } from './types';
 import { PRIORITY, PUNCH_LABEL, REASON, STATUS, initials, longDay, requestDays, shortDay } from './requestStyles';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { formatDay, formatDayTime } from '@/lib/formatDate';
 
 // Figma "Requests" → request detail (node 565:17594): the request on the left with Reject /
 // Approve and a decision note, the person and their leave numbers on the right, then the files
@@ -100,7 +101,7 @@ function Body({ request: r, vacationDaysUsed, onDecide, onCancel }: {
               {r.correction ? (
                 <div className="flex flex-col gap-1 font-semibold">
                   <p className="m-0 text-[16px]">{PUNCH_LABEL[r.correction.kind]}</p>
-                  <p className="m-0 text-[13px]">{new Date(r.correction.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</p>
+                  <p className="m-0 text-[13px]">{formatDayTime(r.correction.at)}</p>
                 </div>
               ) : (
                 <div className="flex flex-col gap-1 font-semibold">
@@ -167,7 +168,7 @@ function Body({ request: r, vacationDaysUsed, onDecide, onCancel }: {
               )}
             >
               {outcome
-                ? `${STATUS[outcome].label}${r.decidedByName ? ` by ${r.decidedByName}` : ''}${r.decidedAt ? ` · ${new Date(r.decidedAt).toLocaleDateString('en-US')}` : ''}`
+                ? `${STATUS[outcome].label}${r.decidedByName ? ` by ${r.decidedByName}` : ''}${r.decidedAt ? ` · ${formatDay(r.decidedAt)}` : ''}`
                 : busy ? 'Submitting…' : choice ? 'Sign and Submit' : 'Reject or approve first'}
             </button>
           </form>}
@@ -199,7 +200,7 @@ function Body({ request: r, vacationDaysUsed, onDecide, onCancel }: {
               <Stat label={`Vacation used ${r.date.slice(0, 4)}`} value={`${vacationDaysUsed} Day${vacationDaysUsed === 1 ? '' : 's'} Used`} />
               <Stat label="Vacation days Left" value={NO_DATA} />
               <Stat label="Extra Work Hours" value={NO_DATA} />
-              <Stat label="Joined Date" value={r.joinedAt ? new Date(r.joinedAt).toLocaleDateString('en-US') : NO_DATA} />
+              <Stat label="Joined Date" value={r.joinedAt ? formatDay(r.joinedAt) : NO_DATA} />
               <Stat label="Birth Date" value={NO_DATA} />
             </dl>
           </section>

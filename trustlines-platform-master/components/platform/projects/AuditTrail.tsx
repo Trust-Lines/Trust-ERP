@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 import { PersonFace } from '@/components/ui/avatar-directory';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { formatDayMonth } from '@/lib/formatDate';
 
 interface Props {
   events: AuditRow[];
@@ -54,7 +55,7 @@ function relativeTime(d: string): string {
   if (mins < 60)  return `${mins}m ago`;
   if (hours < 24) return `${hours}h ago`;
   if (days < 30)  return `${days}d ago`;
-  return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return formatDayMonth(d);
 }
 
 // Figma "Project Detail" › Activity (node 245:28820).

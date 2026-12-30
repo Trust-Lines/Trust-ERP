@@ -9,10 +9,14 @@ import { fieldBase, popupBase } from "@/components/ui/field-styles"
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
 
-/** Figma shows dates as d/M/yyyy, e.g. 22/5/2026. */
+const pad2 = (n: number) => String(n).padStart(2, "0")
+
+/** Dates read day / month / year everywhere (GM 2026-12-30), e.g. 22/05/2026. */
 function formatDate(d: Date) {
-  return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`
+  return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`
 }
+
+const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 
 function sameDay(a: Date | null | undefined, b: Date | null | undefined) {
   return !!a && !!b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
@@ -47,6 +51,13 @@ type DatePickerProps = {
   formatValue?: (d: Date) => string
   /** Calendar icon after the text instead of before it. */
   iconEnd?: boolean
+  /** Earliest / latest day that can be picked. */
+  min?: Date | null
+  max?: Date | null
+  /** Show a Clear button under the calendar (the field can be emptied). */
+  clearable?: boolean
+  style?: React.CSSProperties
+  onClick?: React.MouseEventHandler<HTMLButtonElement>
 }
 
 /**
@@ -63,8 +74,14 @@ function DatePicker({
   prefix,
   formatValue = formatDate,
   iconEnd,
+  min,
+  max,
+  clearable,
+  style,
+  onClick,
   ...aria
 }: DatePickerProps) {
+  const outside = (d: Date) => (!!min && dayStart(d) < dayStart(min)) || (!!max && dayStart(d) > dayStart(max))
   const [open, setOpen] = React.useState(false)
   const [focused, setFocused] = React.useState<Date>(() => value ?? new Date())
   const gridRef = React.useRef<HTMLDivElement>(null)
@@ -83,7 +100,8 @@ function DatePicker({
     return () => cancelAnimationFrame(id)
   }, [open, focused])
 
-  const pick = (d: Date) => {
+  const pick = (d: Date | null) => {
+    if (d && outside(d)) return
     onValueChange?.(d)
     setOpen(false)
   }
@@ -118,6 +136,8 @@ function DatePicker({
         data-slot="date-picker"
         aria-label={aria["aria-label"] ?? (value ? `Date: ${formatDate(value)}` : placeholder)}
         aria-invalid={aria["aria-invalid"]}
+        style={style}
+        onClick={onClick}
         className={cn(fieldBase, "flex h-8 w-[120px] items-center gap-2.5 text-left", className)}
       >
         {!iconEnd && <CalendarDaysIcon aria-hidden className="size-[18px] shrink-0" strokeWidth={1.5} />}
@@ -153,11 +173,13 @@ function DatePicker({
                     tabIndex={isFocused ? 0 : -1}
                     data-focused={isFocused}
                     aria-selected={selected}
+                    aria-disabled={outside(d) || undefined}
                     aria-label={d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
                     onClick={() => pick(d)}
                     className={cn(
                       "h-7 rounded-[4px] text-[11px] outline-none hover:bg-ui-hover-bg focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring",
                       !inMonth && "text-primary-300",
+                      outside(d) && "cursor-not-allowed text-primary-300 line-through hover:bg-transparent",
                       sameDay(d, today) && !selected && "font-semibold text-accent-600 dark:text-accent-200",
                       selected && "bg-primary-700 text-primary-50 hover:bg-primary-700"
                     )}
@@ -167,6 +189,12 @@ function DatePicker({
                 )
               })}
             </div>
+            {clearable && (
+              <div className="mt-2 flex justify-between border-t border-ui-divider pt-2">
+                <button type="button" onClick={() => pick(null)} className="rounded-[4px] px-2 py-1 text-[11px] font-medium text-ui-body hover:bg-ui-hover-bg focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring">Clear</button>
+                <button type="button" onClick={() => pick(new Date())} className="rounded-[4px] px-2 py-1 text-[11px] font-medium text-ui-body hover:bg-ui-hover-bg focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring">Today</button>
+              </div>
+            )}
           </PopoverPrimitive.Popup>
         </PopoverPrimitive.Positioner>
       </PopoverPrimitive.Portal>

@@ -7,6 +7,7 @@ import { Select as FilterSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { formatDayTime, formatDay } from '@/lib/formatDate';
 
 export interface AuditEntry {
   id: string;
@@ -48,14 +49,11 @@ export function fmtAction(action: string): string {
 
 // The design's Date column is the day only ("8/10/2026"); the full time stays in the cell's tooltip.
 function fmtDay(d: string) {
-  return new Date(d).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' });
+  return formatDay(d);
 }
 
 function fmtDate(d: string) {
-  return new Date(d).toLocaleString('en-US', {
-    month: 'numeric', day: 'numeric', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  });
+  return formatDayTime(d);
 }
 
 function DiffView({ old_value, new_value }: { old_value: unknown; new_value: unknown }) {

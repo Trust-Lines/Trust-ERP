@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { useDropboxLink } from '@/hooks/use-dropbox-link';
 import { errorText } from '@/lib/client/fetchJson';
 import { openLinkInNewTab } from '@/lib/client/openLink';
+import { formatDay } from '@/lib/formatDate';
 
 export interface DocSummary {
   id: string;
@@ -398,7 +399,7 @@ function StepRow({
         </span>
         {isDone && (stepRecord?.completed_at || stepRecord?.approved_at) && (
           <div style={{ fontSize: 11, color: 'var(--status-t9-fg)', marginTop: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
-            {new Date((stepRecord.approved_at ?? stepRecord.completed_at)!).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
+            {formatDay((stepRecord.approved_at ?? stepRecord.completed_at)!)}
             {stepRecord?.version_approved != null && (
               <span style={{ fontWeight: 700, color: 'var(--phase-done)', fontSize: 10 }}>V{stepRecord.version_approved}</span>
             )}
@@ -504,7 +505,7 @@ function stepState(rec: StepRecord | undefined): StepState {
   return 'pending';
 }
 const fmtStepDate = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '-';
+  iso ? formatDay(iso) : '-';
 
 // Horizontal stepper (Figma 1031:29703): 29px boxes on a 2px line, label + date under each.
 // Each box picks its step; the picked step's actions open underneath.

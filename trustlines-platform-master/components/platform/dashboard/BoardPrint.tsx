@@ -7,6 +7,7 @@ import { Modal, ModalContent, ModalTrigger } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { REPORT_FIELDS, type ReportColumn, type ReportFieldKey, type ReportPaper, type ReportStage } from '@/lib/pdf/BoardReportPdf';
+import { formatDay } from '@/lib/formatDate';
 
 // Dashboard → Print: a PROJECTS PROGRESS sheet of the board — its columns side by side, the picked
 // stages stacked in each, in the board's colours. Pick the stages and fields, preview (the real
@@ -64,7 +65,7 @@ export function BoardPrintButton({ getData, viewLabel }: { getData: () => Report
       try { localStorage.setItem(SAVED_KEY, JSON.stringify({ fields, paper, skipped })); } catch { /* ignore */ }
       // The PDF library loads only when a report is made.
       const [{ pdf }, { BoardReportPdf }] = await Promise.all([import('@react-pdf/renderer'), import('@/lib/pdf/BoardReportPdf')]);
-      const printedAt = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+      const printedAt = formatDay(new Date());
       const blob = await pdf(
         <BoardReportPdf title="PROJECTS PROGRESS" subtitle={`${viewLabel} · ${data.subtitle}`} printedAt={printedAt}
           fields={fields} paper={paper} stages={stages} columns={data.columns} />,

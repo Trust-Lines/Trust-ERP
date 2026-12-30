@@ -18,6 +18,7 @@ import { TO_DO_COLOR, SOURCE_COLOR, REQUEST_COLOR, PROJECT_TYPE_RAW_COLOR, PAYME
 import { StatusBadge } from '@/components/ui/status-badge';
 import { OPPORTUNITY_STATUS_TAG, TONE_HEX, opportunityTagTone, findStatusTag } from '@/lib/status/tags';
 import { CurrencyCell } from '@/components/platform/marketing/CurrencyCell';
+import { formatDay } from '@/lib/formatDate';
 
 // Status column picker: each CRM stage label renders as its mapped lead tag (T0–T10 tone + icon).
 const STATUS_TAG_COLORS: Record<string, string> = Object.fromEntries(
@@ -41,7 +42,7 @@ function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' });
+  return formatDay(d);
 }
 
 // Order + labels follow Figma "CRM Board" (node 280:25017); the extra ClickUp-era columns come

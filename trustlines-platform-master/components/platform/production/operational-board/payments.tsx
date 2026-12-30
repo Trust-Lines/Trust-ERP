@@ -8,6 +8,7 @@ import { remainderFor, rowAccounting, type RowAccounting } from '@/lib/productio
 import type { PayField } from '@/lib/production/paymentFields';
 import { shortDate } from './boardStyles';
 import { useBoardConfig } from './boardConfig';
+import { DateInput } from '@/components/ui/date-input';
 
 // ── Payments page (Figma TRUST-LINES ERP "Payments" 935:22284): four cards side by side, 32px
 // apart — Project (the board, T10 red), Accounting (T7), Payments Grand Total (T6) and Invoice &
@@ -143,7 +144,7 @@ function PayInput({ item, col, a, onSaved }: { item: PItem; col: PayCol; a: RowA
   }
   if (col.kind === 'date') {
     return (
-      <input type="date" aria-label={`${col.label} (${col.field})`} value={draft ?? shown} className={cn(INPUT, 'text-ui-text-secondary')}
+      <DateInput type="date" aria-label={`${col.label} (${col.field})`} value={draft ?? shown} className={cn(INPUT, 'text-ui-text-secondary')}
         onChange={e => setDraft(e.target.value)} onBlur={e => void commit(e.target.value)} />
     );
   }

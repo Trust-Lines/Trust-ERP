@@ -1,4 +1,5 @@
 import type { CampaignStats, EmailCampaignRow } from '@/lib/email/campaigns';
+import { DMY_TIME } from '@/lib/formatDate';
 
 export interface Option { value: string; label: string }
 export interface Recipient {
@@ -37,7 +38,7 @@ export const RECIPIENT_FILTERS: Option[] = [
   { value: '', label: 'Everyone' }, { value: 'sent', label: 'Delivered' }, { value: 'opened', label: 'Opened' }, { value: 'clicked', label: 'Clicked' },
   { value: 'unsubscribed', label: 'Unsubscribed' }, { value: 'failed', label: 'Failed' }, { value: 'queued', label: 'Waiting' }, { value: 'skipped', label: 'Skipped' },
 ];
-export const WHEN = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+export const WHEN = DMY_TIME;
 // Audience dropdowns: 40px tall, 14px text, 16px chevron (same as the other dialog dropdowns).
 export const AUDIENCE_SELECT = 'h-10 w-full px-3 text-[14px] rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg text-ui-heading [&_.ui-select-chevron]:size-4';
 export const RECIPIENTS_PER_PAGE = 50;

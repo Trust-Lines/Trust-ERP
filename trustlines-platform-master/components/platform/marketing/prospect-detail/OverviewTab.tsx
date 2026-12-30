@@ -8,6 +8,7 @@ import { NEED_CLASSIFICATION_LABEL, type Contact, type Need, type OpportunityRow
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { formatDay } from '@/lib/formatDate';
 
 // Figma "Prospect detail" overview (999:21021, dark 1025:12091): Profile card — one row per subject
 // (company, person, places, online, other contact, record), an icon then three fields, rows split by
@@ -117,8 +118,8 @@ export function OverviewTab({
               </ProfileRow>
             </div>
             <div className="flex flex-wrap gap-4 border-t border-ui-divider pt-3 text-[11.5px] text-ui-text-secondary">
-              <span>Created {new Date(prospect.external_created_at ?? prospect.created_at).toLocaleDateString('en-US')}</span>
-              <span>Last updated {new Date(prospect.updated_at).toLocaleDateString('en-US')}</span>
+              <span>Created {formatDay(prospect.external_created_at ?? prospect.created_at)}</span>
+              <span>Last updated {formatDay(prospect.updated_at)}</span>
             </div>
           </>
         )}

@@ -10,6 +10,7 @@ import { DropboxFileList } from '@/components/platform/shared/DropboxFileList';
 import { Card, FileIcon, FileRowShell, formatBytes } from './parts';
 import type { NeedFile, ProjectInfo } from './types';
 import type { DealFiles } from './useDealFiles';
+import { formatDay } from '@/lib/formatDate';
 
 /** Drop zone + upload list (in-flight, failed, done), then the project's Dropbox folder when there is one. */
 export function FilesCard({ files, project, canEdit, dealFiles, onRemove }: {
@@ -102,7 +103,7 @@ export function FilesCard({ files, project, canEdit, dealFiles, onRemove }: {
                       {f.file_name}
                     </button>
                     <span className="text-[12px] text-ui-text-secondary">
-                      {[f.uploaded_by_name, f.created_at ? new Date(f.created_at).toLocaleDateString('en-US') : null].filter(Boolean).join(' · ')}
+                      {[f.uploaded_by_name, f.created_at ? formatDay(f.created_at) : null].filter(Boolean).join(' · ')}
                     </span>
                   </div>
                   <ToneChip tone="t9" icon={CircleCheck}>Complete</ToneChip>

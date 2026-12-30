@@ -15,6 +15,7 @@ import {
 import { MASCOT_CONFIG } from './mascotConfig';
 import { HeaderMark } from './HeaderMark';
 import { useLiveTick, liveJitter, jitterPct } from '@/lib/demo/liveJitter';
+import { formatDay } from '@/lib/formatDate';
 
 const MascotViewer = dynamic(() => import('./MascotViewer'), { ssr: false });
 
@@ -35,7 +36,7 @@ function LiveClock() {
   if (!now) return null;
   return (
     <div style={{ textAlign: 'right', fontSize: 12.5, color: T.muted, fontVariantNumeric: 'tabular-nums' }}>
-      {now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+      {formatDay(now)}
       <span style={{ color: T.faint, margin: '0 6px' }}>·</span>
       {now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
     </div>

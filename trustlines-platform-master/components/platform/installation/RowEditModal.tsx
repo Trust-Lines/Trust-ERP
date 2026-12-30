@@ -11,6 +11,7 @@ import {
 import { AlertPill } from './shared';
 import { Field, INPUT } from './TeamsManagerTab';
 import { Select } from '@/components/ui/select';
+import { DateInput } from '@/components/ui/date-input';
 
 /** The platform Dropdown sized like the form's text inputs. */
 const SELECT = 'h-9 rounded-[6px] text-[13px] dark:rounded-[6px]';
@@ -98,9 +99,9 @@ export function RowEditModal({ open, row, teams, pmNames, today, onClose, onSave
             </Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Planned start"><input type="date" value={str(d.planned_start)} onChange={e => set('planned_start', e.target.value || null)} className={INPUT} /></Field>
+            <Field label="Planned start"><DateInput type="date" value={str(d.planned_start)} onChange={e => set('planned_start', e.target.value || null)} className={INPUT} /></Field>
             <Field label="Planned finish" hint={badDates ? undefined : d.planned_start && !d.planned_finish ? 'Needed for the duration and the Gantt' : undefined}>
-              <input type="date" value={str(d.planned_finish)} onChange={e => set('planned_finish', e.target.value || null)}
+              <DateInput type="date" value={str(d.planned_finish)} onChange={e => set('planned_finish', e.target.value || null)}
                 className={cn(INPUT, (badDates || (d.planned_start && !d.planned_finish)) && 'border-[var(--status-t10-fg)]')} />
               {badDates && <span className="text-[11px] font-semibold text-[var(--status-t10-fg)]">Finish is before start</span>}
             </Field>

@@ -1,4 +1,5 @@
 import { Clock, Pill, TreePalm, UserRound, type LucideIcon } from 'lucide-react';
+import { formatDay } from '@/lib/formatDate';
 import type { HrPunchKind, HrRequest, HrRequestPriority, HrRequestReason, HrRequestStatus } from './types';
 import { daysUntil, parseDay } from './tones';
 
@@ -37,7 +38,7 @@ export function longDay(iso: string) {
 /** "Mon 16/8/2026". */
 export function shortDay(iso: string) {
   const d = parseDay(iso);
-  return `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+  return `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${formatDay(d)}`;
 }
 
 /** Today / Tomorrow / Yesterday, else "16 OCT 2026". */

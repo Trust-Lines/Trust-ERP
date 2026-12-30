@@ -7,6 +7,7 @@ import {
   findStep,
 } from '@/lib/workflow/steps';
 import type { StepRecord, StepDef, CategoryGroup } from '@/lib/workflow/steps';
+import { formatDay } from '@/lib/formatDate';
 
 interface ProjectSnap {
   categories: string[];
@@ -118,7 +119,7 @@ function StepRow({ step }: { step: StepDisplay }) {
         </div>
         {isDone && record?.completed_at && (
           <div style={{ fontSize: 11, color: 'var(--fg-faint)', marginTop: 1 }}>
-            {new Date(record.completed_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
+            {formatDay(record.completed_at)}
           </div>
         )}
         {isCurrent && (

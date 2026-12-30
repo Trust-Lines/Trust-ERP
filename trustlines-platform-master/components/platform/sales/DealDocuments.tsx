@@ -15,6 +15,7 @@ import { CURRENCIES, estimateTotals, formatMoney, lineTotal, type LineItem } fro
 import { productLine, type SalesProduct } from '@/lib/sales/products';
 import { ProductPicker } from './StandardProducts';
 import type { SalesContract, SalesEstimate } from '@/types/database';
+import { DMY } from '@/lib/formatDate';
 
 // Deal panel → "Estimate & Contract": the two Sales steps between Design and Closed Deal.
 // Draft an estimate → send the customer a secure link → they accept it → draft the contract
@@ -28,7 +29,7 @@ type Contract = Pick<SalesContract,
   | 'id' | 'estimate_id' | 'number' | 'title' | 'currency' | 'amount' | 'terms' | 'customer_name' | 'signer_name' | 'signer_email'
   | 'status' | 'sent_at' | 'viewed_at' | 'signed_at' | 'signed_name' | 'signed_title' | 'declined_reason'>;
 
-const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const DAY = DMY;
 const when = (iso: string | null) => (iso ? DAY.format(new Date(iso)) : null);
 // Controls used to sit inside a font-medium <label> and inherit its weight; keep that.
 const field = 'font-medium';

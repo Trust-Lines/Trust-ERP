@@ -10,6 +10,7 @@ import { SOURCE_LABEL } from '@/lib/marketing/classification';
 import { REGIONS } from '@/lib/regions';
 import { feedback } from '@/components/ui/feedback-toast';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DMY_TIME, DMY_UTC } from '@/lib/formatDate';
 
 // Local to this filter only — REGIONS.label ("T-Lines North East") is the shared,
 // company-wide label used across Sales/Projects/PM too; Marketing asked for the short
@@ -126,9 +127,9 @@ const TD_CLS = 'px-2.5 py-2 text-[13px] text-ui-body first:pl-[18px]';
 // Shared with the Potentials tab (OpportunitiesPageClient) so both tabs read the same.
 const SUB_TD_CLS = 'px-2.5 py-2 text-[12px] text-ui-text-secondary';
 const PAGE_BTN = 'inline-flex h-[34px] items-center justify-center gap-1 rounded-[6px] border border-ui-input-border bg-ui-input-bg px-[14px] text-[13px] font-semibold text-[var(--color-secondary-700)] disabled:opacity-50 dark:text-ui-heading [&_svg]:size-3.5';
-const DATE_TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+const DATE_TIME = DMY_TIME;
 // UTC: target_contact_date is a DATE column — in a US time zone it would otherwise show a day early.
-const DATE_ONLY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const DATE_ONLY = DMY_UTC;
 
 function NotAssignedChip() {
   return (

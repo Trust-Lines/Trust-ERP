@@ -5,11 +5,12 @@ import { Check, MessageSquare, FolderOpen, PenTool, Flag, Circle, Activity } fro
 import { PROGRESS_STEPS, stageStep, type DealProgress, type TimelineEvent } from '@/lib/sales/dealProgress';
 import type { OpportunityStage } from '@/types/database';
 import { EmptyState } from '@/components/ui/empty-state';
+import { formatDayTime, formatDay } from '@/lib/formatDate';
 
 const fmtDate = (iso: string | null | undefined) => {
   if (!iso) return '—';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' });
+  return Number.isNaN(d.getTime()) ? '—' : formatDay(d);
 };
 
 function ago(iso: string | null | undefined): string {
@@ -140,7 +141,7 @@ export function DealProgressPanel({ stage, progress }: { stage: OpportunityStage
                       <div style={{ fontSize: 13.5, fontWeight: e.type === 'comment' ? 600 : 700, color: 'var(--fg-default)' }}>
                         {e.text}{e.by && <span style={{ fontWeight: 500, color: 'var(--fg-subtle)' }}> · {e.by}</span>}
                       </div>
-                      <div style={{ fontSize: 11.5, color: 'var(--fg-faint)', whiteSpace: 'nowrap' }} title={new Date(e.at).toLocaleString('en-US')}>{fmtDate(e.at)}</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--fg-faint)', whiteSpace: 'nowrap' }} title={formatDayTime(e.at)}>{fmtDate(e.at)}</div>
                     </div>
                     {e.detail && <div style={{ fontSize: 12.5, color: 'var(--fg-muted)', marginTop: 2, lineHeight: 1.45 }}>{e.detail}</div>}
                   </div>

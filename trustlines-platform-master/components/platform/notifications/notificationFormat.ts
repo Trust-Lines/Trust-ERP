@@ -2,6 +2,7 @@ import type React from 'react';
 import {
   CalendarClock, CircleCheck, ClipboardCheck, Clock, Handshake, MessagesSquare, Truck,
 } from 'lucide-react';
+import { DM, DMY } from '@/lib/formatDate';
 
 // Figma "Notifications" (node 168:25189).
 export const HEADING_TEXT = 'text-[var(--color-secondary-700)] dark:text-ui-heading';
@@ -17,8 +18,8 @@ export const DAY_MS = 86_400_000;
 
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZoneName: 'short' });
 const DAY_LONG = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const DAY_SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-const DATE_SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const DAY_SHORT = DM;
+const DATE_SHORT = DMY;
 
 export function startOfDay(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

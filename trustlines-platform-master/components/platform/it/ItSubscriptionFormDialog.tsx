@@ -68,8 +68,9 @@ export function usersHeading(users: SubscriptionUser[]) {
 /** "2026-01-05" ↔ Date (local). */
 const toDate = (iso: string) => (iso ? new Date(`${iso}T00:00:00`) : null);
 const toIso = (d: Date | null) => (d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '');
-/** "20 OCT 2023". */
-export const formatDay = (d: Date) => `${d.getDate()} ${d.toLocaleString('en-US', { month: 'short' }).toUpperCase()} ${d.getFullYear()}`;
+/** "20/10/2023" (day / month / year everywhere). */
+import { formatDay } from '@/lib/formatDate';
+export { formatDay };
 
 const STRONG = 'text-secondary-700 dark:text-secondary-50';
 const SECTION = 'flex flex-col gap-4 border-b border-dashed border-ui-divider pb-4';

@@ -9,6 +9,7 @@ import { todayISO, type Assignee, type FollowUp } from './types';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 import { AddButton, DetailCard, FORM_BOX, IconAction, RowList } from './ui';
+import { DateInput } from '@/components/ui/date-input';
 
 export function FollowUpsCard({ followUps, assignees, canEdit, onSave, onSetStatus, onDelete }: {
   followUps: FollowUp[];
@@ -98,7 +99,7 @@ function FollowUpForm({ assignees, onSave, onCancel }: {
         <div className="sm:col-span-2"><label className="form-label required" style={{ fontSize: 11 }}>Follow-up</label>
           <input className="form-input" style={{ fontSize: 13 }} placeholder="e.g. Call about layout approval" value={note} onChange={e => setNote(e.target.value)} autoFocus /></div>
         <div><label className="form-label required" style={{ fontSize: 11 }}>Due date</label>
-          <input type="date" className="form-input" style={{ fontSize: 13 }} value={dueDate} onChange={e => setDueDate(e.target.value)} /></div>
+          <DateInput type="date" className="form-input" style={{ fontSize: 13 }} value={dueDate} onChange={e => setDueDate(e.target.value)} /></div>
         <div><label className="form-label" style={{ fontSize: 11 }}>Assignee</label>
           <Select className="form-input" style={{ fontSize: 13 }} value={assigneeId} onChange={e => setAssigneeId(e.target.value)}>
             <option value="">— Unassigned</option>

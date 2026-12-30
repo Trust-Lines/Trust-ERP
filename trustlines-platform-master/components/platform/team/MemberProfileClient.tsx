@@ -15,6 +15,7 @@ import { REGIONS } from '@/lib/regions';
 import { cn } from '@/lib/utils';
 import { HEADING } from '@/components/platform/shared/panelStyles';
 import { initialsOrEmail } from '@/lib/formatters';
+import { formatDayTime, formatDay } from '@/lib/formatDate';
 
 export interface MemberProfile {
   id: string;
@@ -44,8 +45,8 @@ export interface MemberActivity {
 const BANNER_BG = 'radial-gradient(398px 241px at 168px 95px, rgba(31,37,45,.2) 0%, rgba(53,62,74,.2) 15%, rgba(76,87,103,.2) 30%, rgba(98,111,132,.2) 46%, rgba(120,136,161,.2) 61%), var(--color-secondary-700)';
 const FILTER = 'h-10 w-full max-w-[320px] rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg pl-9 pr-3 text-[13px] text-ui-heading outline-none placeholder:text-ui-text-disabled focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ui-focus-ring';
 
-const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString('en-US') : null);
-const fmtTime = (d: string) => new Date(d).toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtDate = (d: string | null) => (d ? formatDay(d) : null);
+const fmtTime = (d: string) => formatDayTime(d);
 
 export function MemberProfileClient({ profile, activity, canEditPhoto }: {
   profile: MemberProfile;

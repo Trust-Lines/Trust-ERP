@@ -10,6 +10,7 @@ import { BLOG_CATEGORIES, slugify } from '@/lib/web-cms/config';
 import { ImageField } from './ImageField';
 import { SectionsEditor, type EditorSection } from './SectionsEditor';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DateInput } from '@/components/ui/date-input';
 
 export interface EditorPost {
   id: string | null;
@@ -116,7 +117,7 @@ export function PostEditorClient({ initial, canEdit, siteUrl }: Props) {
             </label>
             {scheduled && <div style={{ fontSize: 12, color: '#d97706', marginBottom: 10 }}>Scheduled — appears on {post.published_at}.</div>}
             <div style={{ marginTop: 10 }}>{label('Date shown')}
-              <input className="form-input" style={{ width: '100%' }} type="date" disabled={ro} value={post.published_at} onChange={e => set('published_at', e.target.value)} />
+              <DateInput className="form-input" style={{ width: '100%' }} type="date" disabled={ro} value={post.published_at} onChange={e => set('published_at', e.target.value)} />
               <div style={{ fontSize: 11.5, color: 'var(--fg-subtle)', marginTop: 3 }}>A future date hides the post until then.</div>
             </div>
             <div style={{ marginTop: 14 }}>{label('Category')}

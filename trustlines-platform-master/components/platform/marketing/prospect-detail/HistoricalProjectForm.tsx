@@ -7,6 +7,7 @@ import { Select } from '@/components/platform/shared/Select';
 import { PROJECT_TYPE_LABEL, PROJECT_TYPES } from '@/lib/marketing/classification';
 import { REGIONS, SERVICE_LINES } from '@/lib/regions';
 import type { ProjectType } from '@/types/database';
+import { DateInput } from '@/components/ui/date-input';
 
 export function HistoricalProjectForm({ onSave, onCancel }: { onSave: (p: Record<string, unknown>) => Promise<boolean>; onCancel: () => void }) {
   const [title, setTitle] = useState('');
@@ -72,7 +73,7 @@ export function HistoricalProjectForm({ onSave, onCancel }: { onSave: (p: Record
       </div>
       <div style={{ marginBottom: 12, maxWidth: 220 }}>
         <label className="form-label" style={{ fontSize: 12 }}>Completed date</label>
-        <input className="form-input" type="date" value={completedDate} onChange={e => setCompletedDate(e.target.value)} />
+        <DateInput className="form-input" type="date" value={completedDate} onChange={e => setCompletedDate(e.target.value)} />
       </div>
     </FormShell>
   );

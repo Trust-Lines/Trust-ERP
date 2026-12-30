@@ -7,6 +7,7 @@ import { DocStatusBadge, DropboxIcon, type ILVer } from './shared';
 import { feedback } from '@/components/ui/feedback-toast';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
+import { formatDay } from '@/lib/formatDate';
 
 /** Left column: Dropbox sync, Item List → pricing shortcuts, version pills and the file list. */
 export function VersionsPanel({
@@ -164,7 +165,7 @@ export function VersionsPanel({
                         {doc.file_name}
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--fg-faint)' }}>
-                        {new Date(doc.uploaded_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                        {formatDay(doc.uploaded_at)}
                       </div>
                     </div>
                   </div>

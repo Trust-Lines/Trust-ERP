@@ -11,7 +11,7 @@ import { PageCrumbs } from '@/components/platform/shared/PageCrumbs';
 import { LiveRefresh } from '@/components/platform/shared/LiveRefresh';
 import { HEADING } from '@/components/platform/shared/panelStyles';
 import { CHECK_LABEL, type AlertDetail } from '@/lib/dataAlerts/checks';
-import { isoDateToUS as fmtDate } from '@/lib/formatters';
+import { isoDateToDMY as fmtDate } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 
 export interface AlertRow {

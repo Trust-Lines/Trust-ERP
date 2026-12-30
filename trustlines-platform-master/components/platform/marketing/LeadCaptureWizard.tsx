@@ -20,6 +20,7 @@ import { feedback } from '@/components/ui/feedback-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 // Shared wizard look (progress row, cards, chips, summary panel) with the New Project wizard.
 import { NEW_PROJECT_STYLES } from '@/components/platform/projects/new-project/styles';
+import { InputOrDate } from '@/components/ui/date-input';
 
 const STEPS = ['Source', 'Company', 'Contact', 'Project Need', 'Classification'] as const;
 const CONTACT_METHODS = ['Email', 'Phone', 'WhatsApp', 'Other'];
@@ -80,7 +81,7 @@ function TextField({ label, required, ...props }: { label: string; required?: bo
   return (
     <div>
       <label htmlFor={id} className={`form-label${required ? ' required' : ''}`} style={{ fontSize: 12 }}>{label}</label>
-      <input id={id} className="form-input" {...props} />
+      <InputOrDate id={id} className="form-input" {...props} />
     </div>
   );
 }

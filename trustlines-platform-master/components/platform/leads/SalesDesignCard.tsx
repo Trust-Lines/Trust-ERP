@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { EmptyState } from '@/components/ui/empty-state';
+import { formatDay } from '@/lib/formatDate';
 
 export interface DesignerOption { id: string; full_name: string; office: string | null }
 
@@ -257,7 +258,7 @@ export function SalesDesignCard({ initialJobs, initialVersions, designers: initi
                               <span style={{ fontWeight: 700, fontSize: 13 }}>V{v.version_no}</span>
                               <StatusPill status={v.status} />
                               {v.preview_link && <a href={v.preview_link} target="_blank" rel="noreferrer" style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 3 }}>Preview <ExternalLink size={11} /></a>}
-                              {v.presented_at && <span style={{ fontSize: 11, color: 'var(--fg-subtle)' }}>presented {new Date(v.presented_at).toLocaleDateString()}</span>}
+                              {v.presented_at && <span style={{ fontSize: 11, color: 'var(--fg-subtle)' }}>presented {formatDay(v.presented_at)}</span>}
                               <div style={{ flex: 1 }} />
                               {canManage && (
                                 <Select className="w-auto min-w-32 capitalize" value={v.status} disabled={busy}

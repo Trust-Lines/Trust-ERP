@@ -18,11 +18,12 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/compo
 import { findStatusTag, STATUS_TAGS } from '@/lib/status/tags';
 import type { CampaignStats, EmailCampaignRow } from '@/lib/email/campaigns';
 import { fmtNumber, sendJson } from '../pr/shared';
+import { DMY } from '@/lib/formatDate';
 
 // Figma "Email Campaigns" (990:15405, dark 1019:27897) — campaigns tab: search + status filter, then the
 // bordered table (grey heading row, 64px rows, row "…" menu, selection for bulk delete).
 
-const DAY = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+const DAY = DMY;
 const TH = 'h-[46px] whitespace-nowrap px-2.5 text-[12px] font-semibold leading-[1.4] text-ui-body';
 const TD = 'h-16 px-2.5 text-[13px] leading-[1.4] text-ui-body';
 const NUM = cn(TD, 'text-center tabular-nums');

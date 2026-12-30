@@ -34,9 +34,9 @@ export function formatFileSize(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** A `YYYY-MM-DD…` value as `MM/DD/YYYY`; `null` when empty, the raw value when it isn't a date. */
-export function isoDateToUS(d: string | null | undefined): string | null {
+/** A `YYYY-MM-DD…` value as `DD/MM/YYYY`; `null` when empty, the raw value when it isn't a date. */
+export function isoDateToDMY(d: string | null | undefined): string | null {
   if (!d) return null;
   const [y, m, day] = d.slice(0, 10).split('-');
-  return y && m && day ? `${m}/${day}/${y}` : d;
+  return y && m && day ? `${day}/${m}/${y}` : d;
 }

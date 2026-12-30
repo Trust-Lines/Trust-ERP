@@ -31,7 +31,7 @@ export const DAY_MS = 86400000;
 // ── dates ──────────────────────────────────────────────────────────────────────────────────────
 export const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 export const parseDay = (s: string) => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
-export const fmtDay = (d: Date) => `${d.getDate()} ${MON.format(d)} ${d.getFullYear()}`;
+export { formatDay as fmtDay } from '@/lib/formatDate';
 export const PRESETS = [
   { value: 'week', label: 'This week' }, { value: 'month', label: 'This month' },
   { value: 'quarter', label: 'This quarter' }, { value: 'year', label: 'This year' },

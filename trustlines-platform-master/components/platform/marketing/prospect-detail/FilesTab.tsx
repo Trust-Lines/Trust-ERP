@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { FileText, Paperclip, Trash2 } from 'lucide-react';
 import type { ProspectFile } from './types';
 import { FilesEmptyState } from '@/components/platform/shared/FilesEmptyState';
+import { formatDay } from '@/lib/formatDate';
 
 export function FilesTab({ files, canEdit, fileInputRef, uploadingFile, onUpload, onView, onDelete }: {
   files: ProspectFile[];
@@ -41,7 +42,7 @@ export function FilesTab({ files, canEdit, fileInputRef, uploadingFile, onUpload
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.file_name}</div>
                 <div style={{ fontSize: 11.5, color: 'var(--fg-subtle)' }}>
-                  {f.uploaded_by_name ?? 'Unknown'} · {new Date(f.created_at).toLocaleDateString('en-US')}
+                  {f.uploaded_by_name ?? 'Unknown'} · {formatDay(f.created_at)}
                 </div>
               </div>
               <button className="btn btn-ghost btn-sm" onClick={() => onView(f.dropbox_path)}>View</button>

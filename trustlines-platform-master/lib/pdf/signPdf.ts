@@ -6,6 +6,7 @@ import { PurchaseOrderDocument } from './PurchaseOrderPdf';
 import { uploadRevisionToDropbox } from '@/lib/dropbox/upload';
 import { approvalStagesFor } from '@/lib/approvals/stageConfig';
 import { blackLogoBase64 } from './logo';
+import { formatDay } from '@/lib/formatDate';
 
 const STAGE_BOX_PF: Record<number, string> = {
   1: 'Production Manager',
@@ -82,7 +83,7 @@ export async function applySignaturesToDocument(params: {
 
   const logoBase64 = blackLogoBase64();
 
-  const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.');
+  const date = formatDay(new Date()).replace(/\//g, '.');
   const catGroup = doc.cat_group ?? '';
   const catUpper = catGroup.charAt(0).toUpperCase() + catGroup.slice(1);
 

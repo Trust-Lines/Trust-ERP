@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Check, Ellipsis, ExternalLink, ListChecks, Plus, RefreshCw, RotateCcw, Search, UserRound } from 'lucide-react';
-import { formatDate } from '@/lib/formatDate';
+import { formatDate, formatDay } from '@/lib/formatDate';
 import { Select as FilterSelect, Select } from '@/components/ui/select';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Combobox } from '@/components/ui/combobox';
@@ -87,7 +87,7 @@ const fmt = (iso: string | null) => formatDate(iso);
 const fmtCrm = (iso: string | null) => {
   if (!iso) return '—';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' });
+  return Number.isNaN(d.getTime()) ? '—' : formatDay(d);
 };
 
 const taskApi = (t: TaskRow) =>

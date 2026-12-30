@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { formatDay, formatDayTime } from '@/lib/formatDate';
 
 // Admin "Dropbox Matching": every Trust project — its supply folder (Projects tab) or design folder (Design tab), the folder it points
 // to, and the folders on the projects Dropbox that could be it (scored by lib/dropbox/match). A
@@ -165,7 +166,7 @@ export function DropboxMatchingClient() {
         </div>
         <div className="text-[12px] text-ui-body">
           {s.folders ? <>{s.folders.toLocaleString()} folders scanned · <b>{s.projectLike.toLocaleString()}</b> project folders{s.remaining ? ` · ${s.remaining.toLocaleString()} to go` : ''}</> : 'Not scanned yet'}
-          {s.meta?.finishedAt && <span className="text-ui-text-secondary"> · finished {new Date(s.meta.finishedAt).toLocaleString()}</span>}
+          {s.meta?.finishedAt && <span className="text-ui-text-secondary"> · finished {formatDayTime(s.meta.finishedAt)}</span>}
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
           <Button size="sm" onClick={() => void scan(false)} disabled={scanning}>
@@ -215,7 +216,7 @@ export function DropboxMatchingClient() {
                   {r.link && (
                     <span className="inline-flex items-center gap-1 rounded-[4px] bg-ui-selected-bg px-2 py-0.5 text-[11px] text-ui-body">
                       {r.link.status === 'confirmed' ? <CheckCircle2 size={12} /> : <CircleSlash size={12} />}
-                      {r.link.status === 'confirmed' ? 'Confirmed' : 'No folder on this drive'} · {new Date(r.link.decided_at).toLocaleDateString()}
+                      {r.link.status === 'confirmed' ? 'Confirmed' : 'No folder on this drive'} · {formatDay(r.link.decided_at)}
                     </span>
                   )}
                   <span className="ml-auto flex gap-1.5">

@@ -1,6 +1,7 @@
 import { ListFilter, UserRound, CircleCheck } from 'lucide-react';
 import type { ComponentType } from 'react';
 import type { MyApproval } from '@/lib/approvals/mine';
+import { formatDayMonth } from '@/lib/formatDate';
 
 // Approvals list model: row shape, saved views, filters, density and the pure helpers that map
 // real approvals onto list rows. No React state here.
@@ -102,5 +103,5 @@ export function formatRelativeTime(dateStr: string): string {
   const timeStr = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
   if (isToday) return `Today, ${timeStr}`;
   if (isYesterday) return `Yesterday, ${timeStr}`;
-  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${timeStr}`;
+  return `${formatDayMonth(d)}, ${timeStr}`;
 }

@@ -1,3 +1,4 @@
+import { formatDate } from '@/lib/formatDate';
 // Installation plan — every number the old workbook calculated with formulas (Dashboard, alerts,
 // Suggested Status, Installer Double-Booking, Monthly tabs, Team Allocation), from the rows of
 // public.installations (migration 142). Pure functions of (rows, today) — shared by the page and
@@ -86,7 +87,7 @@ export function monthLabel(key: string, short = false) {
 export function fmtDate(iso: string | null) {
   if (!iso) return '';
   const d = new Date(toMs(iso));
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(/ /g, '-');
+  return formatDate(d).replace(/ /g, '-');
 }
 /** Every month from `from` to `to` inclusive ("2026-11" … "2027-12"). */
 export function monthsBetween(from: string, to: string): string[] {
