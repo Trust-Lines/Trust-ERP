@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-30 — Deals on the T-Lines board as their own card (migration 197 board_deal_placements + opportunities.board_prompt_at trigger). CRM deal window → Add to T-Lines board (code, stage, linked Trust projects / installation plan rows; their cards leave the board). Dashboard strip asks about every deal that moves to Ready to start / Deal closed from now on (Add to board / Not on the board). One card per job (12P-G, 12P-W, 12P-R, 12P-W-ST2), moves by itself. Roles switch edit.board_placement (GM, ops; Coordinators too). Won deals list skips placed deals. Guides EN/TR, tests.
+
 Supplier Total page (Operations, from the Trust System): every vendor's production, paid, due now (REMAINING) and due later (FUTURE) in USD and TL from the Production Board and Trust Stock; one 'Supplier Total' Roles switch for page, data and Excel (never tlines_pm); payment rule reads the first number, unreadable rules and overpayments listed in CHECK; vendors with no items hidden unless asked; Excel keeps the Trust layout plus a Check sheet; live with Trust.
 
 Page guides: a Guide button in the top bar opens the current page's user guide (what it is for, how to use it, where its data comes from) in English or Turkish; guides for every platform page in lib/guides, with a test that no page is left without one.

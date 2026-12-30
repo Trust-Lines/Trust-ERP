@@ -129,6 +129,8 @@ export interface BoardCardItem {
   stageSince?: string | null;
   /** yyyy-mm-dd the project went to Trust Lines: the day it was opened in the Trust System. */
   trustSince?: string | null;
+  /** A Sales deal put on the board as its own card (board_deal_placements, 197): moves by itself, not by number. */
+  placement?: { id: string; code: string };
 }
 
 /** Who a card is assigned to: its Trust PM, or its T-Lines PM. */
@@ -1360,11 +1362,11 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   const move = React.useCallback(async (item: BoardCardItem, to: string, from?: string) => {
     setDragging(null);
     // A move that opens the project in the Trust System is asked first, every time.
-    const openInTrust = item.kind !== 'trust' && opensInTrust(to, from);
+    const openInTrust = item.kind !== 'trust' && !item.placement && opensInTrust(to, from);
     if (openInTrust && !window.confirm(trustOpenWarning(item.projectNo, BOARD_STAGE_LABEL[to as keyof typeof BOARD_STAGE_LABEL] ?? to))) return;
     const res = await fetch('/api/tlines-dashboard/stage', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectNo: item.projectNo, stage: to, from, openInTrust }),
+      body: JSON.stringify({ projectNo: item.projectNo, stage: to, from, openInTrust, ...(item.placement ? { placementId: item.placement.id } : {}) }),
     }).catch(() => null);
     const b = res ? await res.json().catch(() => null) : null;
     if (!res?.ok) { toast.error(b?.error ?? 'Could not move the card'); return; }

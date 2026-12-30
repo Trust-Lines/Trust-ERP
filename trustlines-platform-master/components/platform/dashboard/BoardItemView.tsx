@@ -173,15 +173,15 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   const autoStageLabel = autoStageKey === 'none' ? 'not on the board' : autoStageKey && isBoardStage(autoStageKey) ? BOARD_STAGE_LABEL[autoStageKey] : section.label;
   const [savingStage, setSavingStage] = React.useState(false);
   async function saveStage(value: string) {
-    if (!stageNo || (value === 'auto' ? !item.override : value === item.override?.stage)) return;
+    if (!stageNo || (item.placement ? value === 'auto' || value === section.key : value === 'auto' ? !item.override : value === item.override?.stage)) return;
     // A move that opens the project in the Trust System is asked first, every time.
-    const openInTrust = value !== 'auto' && item.kind !== 'trust' && opensInTrust(value, section.key);
+    const openInTrust = value !== 'auto' && item.kind !== 'trust' && !item.placement && opensInTrust(value, section.key);
     if (openInTrust && !window.confirm(trustOpenWarning(stageNo, BOARD_STAGE_LABEL[value as keyof typeof BOARD_STAGE_LABEL] ?? value))) return;
     setSavingStage(true);
     try {
       const res = await fetch('/api/tlines-dashboard/stage', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectNo: stageNo, stage: value === 'auto' ? null : value, from: section.key, openInTrust }),
+        body: JSON.stringify({ projectNo: stageNo, stage: value === 'auto' ? null : value, from: section.key, openInTrust, ...(item.placement ? { placementId: item.placement.id } : {}) }),
       });
       const b = await res.json().catch(() => null);
       if (!res.ok) throw new Error(b?.error ?? 'Could not save the stage');
@@ -316,8 +316,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
               {canSetStage && stageNo ? (
                 <FilterSelect
                   aria-label="Board stage"
-                  options={[{ value: 'auto', label: `Automatic — ${autoStageLabel}` }, ...BOARD_STAGES.map(s => ({ value: s, label: BOARD_STAGE_LABEL[s] }))]}
-                  value={item.override?.stage ?? 'auto'}
+                  options={[...(item.placement ? [] : [{ value: 'auto', label: `Automatic — ${autoStageLabel}` }]), ...BOARD_STAGES.map(s => ({ value: s, label: BOARD_STAGE_LABEL[s] }))]}
+                  value={item.placement ? section.key : item.override?.stage ?? 'auto'}
                   disabled={savingStage}
                   onValueChange={v => void saveStage(v ?? 'auto')}
                   className="h-8 w-[260px] text-[13px]"

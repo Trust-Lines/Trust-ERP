@@ -8,6 +8,7 @@
 import { loadTrustProjects } from '@/lib/trust/board';
 import { projectNumber } from '@/lib/keyClients/match';
 import { isBoardStage, type BoardStage } from '@/lib/board/stageOverride';
+import { loadPlacements } from '@/lib/board/placements';
 
 export interface WonDeal {
   id: string; title: string; brand: string | null; client: string | null; region: string | null;
@@ -66,6 +67,8 @@ export async function loadWonDeals(admin: any): Promise<WonDealsData> {
     loadTrustProjects({ includeDone: true }),
     admin.from('won_deal_decisions').select('project_no, decision, stage, note, decided_by, decided_at').limit(5000),
   ]);
+  // A deal already put on the board as its own card, or kept off it (board_deal_placements, 197), is decided.
+  const placedDeals = new Set((await loadPlacements(admin)).list.filter(p => p.dealKind === 'opportunity').map(p => p.dealId));
   if (trust.error) throw new Error(`The Trust System couldn't be read (${trust.error}) — try again in a moment.`);
 
   const known = new Set<string>([
@@ -85,7 +88,7 @@ export async function loadWonDeals(admin: any): Promise<WonDealsData> {
     decidedByName: r.decided_by ? nameOf.get(r.decided_by) ?? null : null, decidedAt: r.decided_at,
   } satisfies WonDecision]));
 
-  const deals: WonDeal[] = won.map((o: any) => ({
+  const deals: WonDeal[] = won.filter((o: any) => !placedDeals.has(o.id)).map((o: any) => ({
     id: o.id, title: String(o.title ?? '').replace(/\s+/g, ' ').trim() || 'Untitled deal', brand: o.brand ?? null,
     client: o.prospects?.organization_name || o.prospects?.display_name || null, region: o.region ?? null,
     code: o.external_project_code ?? null, closedAt: o.closed_at ?? null,

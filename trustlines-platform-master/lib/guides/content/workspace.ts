@@ -14,11 +14,13 @@ export const WORKSPACE_GUIDES: GuideMap = {
       t('Click a card to open its details: one tab per stage the project has reached, plus its tasks.', 'Bir karta tıklayınca detayı açılır: projenin ulaştığı her aşama için bir sekme ve görevleri.'),
       t('From a card you can set the PM, the install date, put it on hold or archive it.', 'Karttan PM atayabilir, montaj tarihini girebilir, projeyi beklemeye alabilir veya arşivleyebilirsiniz.'),
       t('"New project" opens a quick form that registers the job and sends it to the Trust System.', '"New project" işi kaydeden ve Trust System\'e gönderen hızlı formu açar.'),
+      t('A deal that moves to Ready to start or Deal closed on the CRM Board shows in a strip on top: "Add to board" gives the job its own card (pick its code, stage and the Trust projects / plan rows it stands for); "Not on the board" stops the question.', 'CRM Panosunda Ready to start veya Deal closed aşamasına geçen fırsat üstteki şeritte görünür: "Add to board" işe kendi kartını verir (kodunu, aşamasını ve temsil ettiği Trust projelerini / plan satırlarını seçersiniz); "Not on the board" soruyu kapatır.'),
     ],
     data: [
       t('Projects and their stages come from T-ERP projects, the Production Board and the CRM (opportunities).', 'Projeler ve aşamaları T-ERP projelerinden, Production Board\'dan ve CRM\'den (fırsatlar) gelir.'),
       t('Production and shipping status is read from the Production Board, which is linked live with the Trust System.', 'Üretim ve sevkiyat durumu, Trust System ile canlı bağlı olan Production Board\'dan okunur.'),
       t('Installation dates come from the Installation Plan. The warning badge comes from Data Alerts.', 'Montaj tarihleri Installation Plan\'dan gelir. Uyarı rozeti Data Alerts\'ten gelir.'),
+      t('Deals added to the board by hand are kept in T-ERP (one card per job, e.g. 12P-R and 12P-W-ST2 separately); the Trust System and the plan are not changed.', 'Panoya elle eklenen fırsatlar T-ERP\'de tutulur (her iş için bir kart, ör. 12P-R ve 12P-W-ST2 ayrı ayrı); Trust System ve plan değişmez.'),
     ],
     tips: [
       t('You only see the side of the business your role is allowed to see; amounts appear only with the right permission.', 'Yalnızca rolünüzün görmesine izin verilen tarafı görürsünüz; tutarlar yalnızca ilgili yetkiyle görünür.'),
