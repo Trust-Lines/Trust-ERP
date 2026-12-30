@@ -55,3 +55,14 @@ describe('pendingPrompts', () => {
       .toEqual([{ id: 'd3' }]);
   });
 });
+
+describe('sortPrompts', () => {
+  it('Deal closed first, then branch, then code', async () => {
+    const { sortPrompts } = await import('@/components/platform/dashboard/WonDealPrompts');
+    const d = (id: string, stage: string, region: string, code: string | null) => ({ id, stage, region, external_project_code: code, title: null, brand: null });
+    expect(sortPrompts([
+      d('a', 'sales_accepted', 'TLINES_NE', '575'), d('b', 'closed_won', 'TLINES_SE', '273-SE'),
+      d('c', 'closed_won', 'TLINES_NE', 'STNE490'), d('e', 'closed_won', 'TLINES_SE', '12P-G'), d('f', 'closed_won', 'TLINES_SE', null),
+    ]).map(x => x.id)).toEqual(['c', 'e', 'b', 'f', 'a']);
+  });
+});
