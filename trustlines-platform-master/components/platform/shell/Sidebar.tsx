@@ -19,7 +19,6 @@ import {
   Truck,
   Building,
   Building2,
-  Contact,
   Palette,
   Users,
   ScrollText,
@@ -158,7 +157,6 @@ const IT_NAV: NavItem[] = [
   { label: 'Phone Numbers', href: '/it/phones', icon: Phone, perm: 'page.it' },
 ];
 
-const CUSTOMERS_ITEM: NavItem ={ label: 'Customers', href: '/customers', icon: Contact, perm: 'page.customers' };
 // Design: the jobs workspace plus the shared library around it.
 const DESIGN_NAV: NavItem[] = [
   { label: 'Projects',          href: '/design',           icon: Palette,            perm: 'page.design' },
@@ -184,8 +182,8 @@ const DESIGN_NAV: NavItem[] = [
 const OPERATIONS_NAV: (NavItem & { internal?: boolean })[] = [
   { label: 'Projects',    href: '/projects',    icon: FolderKanban,   perm: 'page.projects' },
   { label: 'Folder matching', href: '/projects/folders', icon: FolderSync, perm: 'page.supply_folders', internal: true },
-  // Customers = the real end customer, after a project is won (addresses, meetings, handover).
-  CUSTOMERS_ITEM,
+  // Customers (T-Lines' end customers, not Trust Lines') shelved from the menu (GM 2026-12-30):
+  // /customers and its data stay; only the menu entry is gone.
   { label: 'Approvals',   href: '/approvals',   icon: CheckSquare,    perm: 'page.approvals' },
   // Not "internal": a role sees it when the Roles page gives it the Production board (tlines_pm
   // too — the board then leaves out PF fields and money for them, lib/production/access.ts).
