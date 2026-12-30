@@ -105,3 +105,60 @@ export function sentEarlyIds<R extends { id: string; type: string | null; pfCode
   const sentTypes = new Set(sent.map(i => norm(i.type)).filter(t => t && !stayingTypes.has(t)));
   return new Set(rows.filter(r => (norm(r.pfCode) ? pfs.has(norm(r.pfCode)) : sentTypes.has(norm(r.type)))).map(r => r.id));
 }
+
+/**
+ * A shipped row's key after its project number changed in the Trust System: the number inside a PF
+ * code ("pf:BTM-P12P-R-C01" → "pf:BTM-12P-R-C01", as a whole "-" part only). Type keys
+ * ("CEILING#1") have no number and stay. Pure.
+ */
+export function remapItemKeys(items: readonly string[], oldNo: string, newNo: string): string[] {
+  const from = norm(oldNo), to = norm(newNo);
+  if (!from || !to || from === to) return [...items];
+  return items.map(k => {
+    if (!k.startsWith('pf:')) return k;
+    const parts = k.slice(3).split('-');
+    const out: string[] = [];
+    const want = from.split('-');
+    for (let i = 0; i < parts.length;) {
+      if (want.every((w, j) => norm(parts[i + j]) === w)) { out.push(to); i += want.length; }
+      else { out.push(parts[i]); i++; }
+    }
+    return `pf:${out.join('-')}`;
+  });
+}
+
+/**
+ * trust-sync cron: open shipments follow their Trust project. A shipment with no Trust id yet takes
+ * it from the project with its number; one whose project now has another number moves to it (PF
+ * keys too), with an audit entry. Bounded (open shipments only), idempotent. Before migration 199:
+ * does nothing.
+ */
+export async function followTrustRenames(admin: any, projects: readonly { id: string; projectNo: string }[], audit: (p: { action: string; resource: string; oldValue: unknown; newValue: unknown }) => Promise<void>): Promise<{ linked: number; moved: number }> {
+  const res = { linked: 0, moved: 0 };
+  const { data, error } = await admin.from('board_partial_shipments')
+    .select('id, project_no, items, trust_project_id').is('closed_at', null).limit(2000);
+  if (error || !projects.length) return res;
+  const byId = new Map(projects.map(p => [p.id, p]));
+  const byNo = new Map(projects.map(p => [norm(p.projectNo), p]));
+  const openNos = new Set((data ?? []).map((r: any) => norm(r.project_no)));
+  for (const r of (data ?? []) as { id: string; project_no: string; items: string[] | null; trust_project_id: string | null }[]) {
+    if (!r.trust_project_id) {
+      const p = byNo.get(norm(r.project_no));
+      if (!p) continue;
+      const { error: e } = await admin.from('board_partial_shipments').update({ trust_project_id: p.id }).eq('id', r.id).is('trust_project_id', null);
+      if (!e) res.linked++;
+      continue;
+    }
+    const p = byId.get(r.trust_project_id);
+    if (!p || norm(p.projectNo) === norm(r.project_no)) continue;
+    if (openNos.has(norm(p.projectNo))) continue;   // the new number has its own open shipment: leave both
+    const items = remapItemKeys(r.items ?? [], r.project_no, p.projectNo);
+    const { error: e } = await admin.from('board_partial_shipments')
+      .update({ project_no: p.projectNo, items, updated_at: new Date().toISOString() }).eq('id', r.id).eq('project_no', r.project_no);
+    if (e) continue;
+    openNos.delete(norm(r.project_no)); openNos.add(norm(p.projectNo));
+    res.moved++;
+    await audit({ action: 'board.partial_followed_rename', resource: `project_no:${p.projectNo}`, oldValue: { id: r.id, projectNo: r.project_no, items: r.items }, newValue: { projectNo: p.projectNo, items } });
+  }
+  return res;
+}
