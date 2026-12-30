@@ -45,6 +45,7 @@ import { Select as FilterSelect } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { BoardItemView } from './BoardItemView';
 import { BoardArchiveButton } from './BoardArchive';
+import { BoardSearch } from './BoardSearch';
 import { archiveKey } from '@/lib/board/archive';
 import { DeadlineChips, DeadlineStrip } from './BoardDeadlines';
 import { timelineChip, type CardTimeline } from '@/lib/board/timeline';
@@ -328,8 +329,10 @@ function Card({ item, section, onOpen }: {
       onDragStart={movable ? e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.projectNo ?? ''); setDragging({ item, from: section.key }); } : undefined}
       onDragEnd={movable ? () => setDragging(null) : undefined}
       data-dragging={dragging?.item.id === item.id && dragging.item.kind === item.kind ? '' : undefined}
+      // Board search (BoardSearch): what the card can be found by — number, name, address.
+      data-card-search={[item.badgeTop, item.badgeBottom, item.projectNo, item.title, item.subtitle].filter(Boolean).join(' ').toLowerCase()}
       // Clients Opportunity cards hold little (no Trust rows yet): a shorter, fixed height.
-      className={`flex w-full cursor-pointer items-stretch justify-between gap-2 overflow-hidden rounded-[4px] px-1.5 py-2.5 text-left ${section.key === 'opportunity' ? 'md:h-[min(190px,var(--board-card-h,284px))]' : 'md:h-[var(--board-card-h,284px)]'} transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring`}
+      className={`flex w-full cursor-pointer items-stretch justify-between gap-2 overflow-hidden rounded-[4px] px-1.5 py-2.5 text-left ${section.key === 'opportunity' ? 'md:h-[min(190px,var(--board-card-h,284px))]' : 'md:h-[var(--board-card-h,284px)]'} transition-[filter,box-shadow,opacity] data-[dragging]:opacity-40 data-[flash]:animate-pulse data-[flash]:shadow-[0_0_0_4px_var(--status-t7-fg),0_0_18px_4px_var(--status-t7-fg)] hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ui-focus-ring`}
       style={{ background: item.onHold ? 'var(--board-hold-bg)' : tint, color: fg }}
       data-late={late ? '' : undefined}
       onClick={() => onOpen(item, section)}
@@ -1224,6 +1227,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, locked
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           {datesInBar && <DateFilters {...dates} />}
+          {!showGantt && <BoardSearch />}
           {!showGantt && headActions}
           {!showGantt && <BoardPrintButton getData={getReport} viewLabel={viewLabel} />}
           {archive && !showGantt && <BoardArchiveButton />}

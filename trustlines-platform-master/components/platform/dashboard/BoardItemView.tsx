@@ -54,7 +54,7 @@ const notYet = () => toast.info('Not connected yet');
 /** Board step → the After Closed tab a card in it opens on (steps past Clients Opportunity only). */
 const AFTER_CLOSED_TAB: Record<string, string> = {
   finalization: 'finalization', technical: 'po_pf', to_production: 'production', in_production: 'production',
-  shipped: 'shipping', ready: 'shipping', installation: 'installation', completed: 'installation',
+  shipped: 'shipping', partial_shipped: 'shipping', ready: 'shipping', installation: 'installation', completed: 'installation',
 };
 
 interface CardData { project: CardProject | null; deals: CardDeal[]; details: CardDetails | null; allowed: string[]; prospectId?: string | null }
