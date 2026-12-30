@@ -54,6 +54,7 @@ export const PAGE_ROUTES: { key: string; route: string }[] = [
   { key: 'page.management',      route: '/management' },
   { key: 'page.tlines_dashboard', route: '/tlines-dashboard' },
   { key: 'page.suppliers',       route: '/suppliers' },
+  { key: 'page.supplier_total',  route: '/supplier-total' },
   { key: 'page.expenses',        route: '/expenses' },
   { key: 'page.invoices',        route: '/invoices' },
   { key: 'page.payments',        route: '/payments' },
@@ -143,6 +144,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: 'page.design_videos', label: 'Design · Product Videos', hint: 'Installation videos behind the packaging sticker QR codes. Follows “Design workspace” until set separately.' },
       { key: 'page.clients',        label: 'Clients' },
       { key: 'page.suppliers',      label: 'Suppliers & finance', hint: 'Supplier profiles, invoices, payments — vendor cost (hidden from client PM)' },
+      { key: 'page.supplier_total', label: 'Supplier Total', hint: 'Every vendor’s production, paid, due now and due later, in USD and TL (page, data and Excel). Follows Suppliers until set separately. Never for client PM.' },
       { key: 'page.qc',             label: 'QC' },
     ],
   },
@@ -356,6 +358,7 @@ export const PAGE_PARENT: Record<string, string> = {
   'page.design_reviews': 'page.design',
   'page.design_videos': 'page.design',
   'page.reports': 'page.production',
+  'page.supplier_total': 'page.suppliers',
   // Production Board parts: viewing follows the page, editing follows edit.production.
   'prod.tab_projects': 'page.production',
   'prod.tab_missing_extra': 'page.production',

@@ -27,7 +27,7 @@ async function allowed() {
   const { data: prof } = await admin.from('profiles').select('role').eq('id', user.id).single();
   const role = (prof as { role?: string } | null)?.role ?? null;
   const perms = await getRolePermissions(admin, role);
-  if (!pageAllowed(role, perms, 'page.production') && !pageAllowed(role, perms, 'page.payments')) {
+  if (!pageAllowed(role, perms, 'page.production') && !pageAllowed(role, perms, 'page.payments') && !pageAllowed(role, perms, 'page.supplier_total')) {
     return { deny: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
   }
   return { admin };

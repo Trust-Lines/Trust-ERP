@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+Supplier Total page (Operations, from the Trust System): every vendor's production, paid, due now (REMAINING) and due later (FUTURE) in USD and TL from the Production Board and Trust Stock; one 'Supplier Total' Roles switch for page, data and Excel (never tlines_pm); payment rule reads the first number, unreadable rules and overpayments listed in CHECK; vendors with no items hidden unless asked; Excel keeps the Trust layout plus a Check sheet; live with Trust.
+
 Page guides: a Guide button in the top bar opens the current page's user guide (what it is for, how to use it, where its data comes from) in English or Turkish; guides for every platform page in lib/guides, with a test that no page is left without one.
 
 Stock Overview redesigned on the design system and the Production Board's table look: one quantity strip, status filters with counts (replace the coloured KPI blocks + tabs), folding bands per stock order with Add item / View PDF kept on screen, right-aligned numbers, one-line dimensions, remaining bar, ToneChip statuses (status tokens only); STOCK-STOCK double prefix fixed. Board dates (shortDate) now DD/MM/YYYY.
