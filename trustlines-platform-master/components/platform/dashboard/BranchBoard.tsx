@@ -1253,7 +1253,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, locked
         </div>
       ) : (<>
       {(counts || kpis) && (
-        <div className="my-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="my-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
           {counts && COUNT_TILES.map(t => {
             const items = visible.flatMap(c => c.sections.filter(s => t.keys.includes(s.key)).flatMap(s => s.items));
             const held = t.holdApart ? items.filter(i => i.onHold).length : 0;

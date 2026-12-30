@@ -79,11 +79,14 @@ const norm = (v: string | null | undefined) => (v ?? '').trim().toUpperCase();
  * Production, Shipping): the rows with one of its PF codes, and rows with no PF code of a type it
  * has. Any other card: every row.
  */
-export function rowsForCard<R extends { type: string | null; pfCode?: string | null }>(
+export function rowsForCard<R extends { type: string | null; pfCode?: string | null; rowKey?: string }>(
   rows: R[], partial: PartialInfo | null | undefined, cardItems: readonly TrustItem[] | null | undefined,
 ): R[] {
   if (!partial) return rows;
   const items = cardItems ?? [];
+  // Rows keyed like the card's types (also for PF-blind people): by key.
+  const keys = new Set(items.map(i => i.key).filter(Boolean));
+  if (rows.some(r => r.rowKey && keys.has(r.rowKey))) return rows.filter(r => !!r.rowKey && keys.has(r.rowKey));
   const pfs = new Set(items.map(i => norm(i.pfCode)).filter(Boolean));
   const types = new Set(items.map(i => norm(i.type)).filter(Boolean));
   return rows.filter(r => (norm(r.pfCode) ? pfs.has(norm(r.pfCode)) : types.has(norm(r.type))));
@@ -94,12 +97,18 @@ export function rowsForCard<R extends { type: string | null; pfCode?: string | n
  * they stay on the card, in another colour, and count for nothing late — they are done. Matched by
  * PF code; a row with no PF code (the T-Lines side never gets them) by a type whose rows all left. Pure.
  */
-export function sentEarlyIds<R extends { id: string; type: string | null; pfCode?: string | null }>(
+export function sentEarlyIds<R extends { id: string; type: string | null; pfCode?: string | null; rowKey?: string }>(
   rows: R[], cardItems: readonly TrustItem[] | null | undefined,
 ): Set<string> {
   const items = cardItems ?? [];
   const sent = items.filter(i => i.sentEarly);
   if (!sent.length) return new Set();
+  // By the row key when the rows carry the card's keys (PF-blind people get tokens, no PF codes).
+  const allKeys = new Set(items.map(i => i.key).filter(Boolean));
+  if (rows.some(r => r.rowKey && allKeys.has(r.rowKey))) {
+    const sentKeys = new Set(sent.map(i => i.key).filter(Boolean));
+    return new Set(rows.filter(r => !!r.rowKey && sentKeys.has(r.rowKey)).map(r => r.id));
+  }
   const pfs = new Set(sent.map(i => norm(i.pfCode)).filter(Boolean));
   const stayingTypes = new Set(items.filter(i => !i.sentEarly).map(i => norm(i.type)));
   const sentTypes = new Set(sent.map(i => norm(i.type)).filter(t => t && !stayingTypes.has(t)));

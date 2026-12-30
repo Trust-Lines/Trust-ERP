@@ -11,6 +11,8 @@
 // out of it until accounting turns them into dollars.
 import { loadProjectFinance } from '@/lib/finance/projectTotals';
 import type { TrustRow } from '@/lib/trust/items';
+import { withItemKeys } from '@/lib/board/partialShip';
+import { rowToken } from '@/lib/board/partialShipToken';
 import { projectNumber } from '@/lib/keyClients/match';
 import { NO_PF_ROLES } from '@/lib/production/access';
 import { SALES_DELIVER_ROLES } from '@/lib/sales/roles';
@@ -93,7 +95,11 @@ export async function loadCardDetails(admin: any, p: {
   const containerById = new Map(((containers ?? []) as any[]).map(c => [c.id, c]));
   const containerOf = new Map(links.map(l => [l.production_item_id, containerById.get(l.container_id)]));
 
-  const items: CardItemDetail[] = p.trustRows?.length ? withTypeTotals(p.trustRows, p.trustRows.map(r => trustItem(r, level, seesPf, seesPo, pfMoney)), level, seesPo) : rows.map(r => {
+  // Each Trust row keyed like the board card's Trust types (PF-blind: the same opaque token), so a
+  // partial shipment's rows are found without the PF code.
+  const keys = p.trustRows?.length ? withItemKeys(p.trustRows).map(r => r.key) : [];
+  const keyOf = (i: number) => (keys[i] && no ? (seesPf ? keys[i] : rowToken(no, keys[i])) : undefined);
+  const items: CardItemDetail[] = p.trustRows?.length ? withTypeTotals(p.trustRows, p.trustRows.map((r, i) => ({ ...trustItem(r, level, seesPf, seesPo, pfMoney), rowKey: keyOf(i) })), level, seesPo) : rows.map(r => {
     const c = containerOf.get(r.id);
     const d: CardItemDetail = {
       id: r.id, type: r.type, source: r.source, orderType: r.order_type, status: r.status,
