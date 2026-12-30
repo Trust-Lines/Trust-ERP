@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-30 feat(shell): browser tab title is now ERP; T Holding mark (T + wing) as the tab icon and Apple touch icon
+
 2026-12-30 chore(nav): Customers shelved from the Operations menu and the dashboard module grid (T-Lines end customers, not Trust Lines'); /customers page and data kept
 
 2026-12-29 fix(production): live Trust sync never writes back a Trust copy older than the one T-ERP holds (a board change flipped back when a sync read Trust just before the save landed); rows saved after a sync began are not archived by it; multi-row save errors show the server's reason

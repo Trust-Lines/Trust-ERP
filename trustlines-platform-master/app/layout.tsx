@@ -30,7 +30,7 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: "Trust-Lines Platform",
+  title: "ERP",
   description: "Production & Delivery Operations Platform",
 };
 
