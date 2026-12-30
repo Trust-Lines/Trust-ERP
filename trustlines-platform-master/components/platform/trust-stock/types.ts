@@ -1,6 +1,6 @@
 // Trust Stock (Figma "Trust Stock", node 598:22796): stock batches (e.g. "TR-04") and the PF lines
 // ordered into them, with the accounting side (payments, remaining, not ordered, invoice).
-// Frontend only for now — there is no Trust Stock table or endpoint yet.
+// Stored in T-ERP (migration 195, /api/trust-stock), imported from the Trust System.
 
 /** The Trust System's PF sign labels: 'NOT SIGNED', 'READY TO SIGN', 'SIGNED', 'WAITING T TO SIGN', 'SIGNED WITH EST PRICE'. */
 export type StockPfSign = string;

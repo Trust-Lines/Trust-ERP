@@ -21,8 +21,8 @@ import { HEADING } from '@/components/platform/shared/panelStyles';
 
 // Figma "Stock Overview" (node 601:27426): quantities of every item received under the Trust
 // Stock lines — KPI cards, status tabs, and one block per stock order (the line's stock, order#,
-// vendor and date). Received, target and reorder % are edited in place. Frontend only: items
-// live in this tab (store.ts) until a Trust Stock backend exists.
+// vendor and date). Received, target and reorder % are edited in place and saved at once
+// (/api/trust-stock). Taken / returned / reserved and "Used in" come from the stock movements.
 
 const GROUP_BAR = 'bg-[#848484]';
 
@@ -392,7 +392,7 @@ function ColumnsMenu({ hidden, onToggle }: { hidden: Set<ColKey>; onToggle: (k: 
 // ── Add / edit an item ─────────────────────────────────────────────────────────────────────
 const blankPart = (): StockPart => ({
   id: newId(), itemCode: '', description: '', depth: '', width: '', height: '', ordered: 0, received: null,
-  target: 0, taken: 0, returned: 0, reserved: 0, reorderAt: 30, usedIn: [],
+  target: 0, taken: 0, returned: 0, reserved: 0, reorderAt: 25, usedIn: [],
 });
 
 function PartDialog({ open, onOpenChange, title, part, onSave, onRemove }: {
@@ -410,10 +410,9 @@ function PartDialog({ open, onOpenChange, title, part, onSave, onRemove }: {
 
 function PartForm({ part, onDone, onSave, onRemove }: { part: StockPart | null; onDone: () => void; onSave: (p: StockPart) => void; onRemove: (id: string) => void }) {
   const [v, setV] = useState<StockPart>(() => part ?? blankPart());
-  const [usedIn, setUsedIn] = useState(() => (part?.usedIn ?? []).join(', '));
   const uid = useId();
   const put = <K extends keyof StockPart>(k: K, val: StockPart[K]) => setV(prev => ({ ...prev, [k]: val }));
-  const num = (k: 'ordered' | 'target' | 'taken' | 'returned' | 'reserved', label: string) => (
+  const num = (k: 'ordered' | 'target', label: string) => (
     <label className="flex flex-col gap-1.5 text-[12px] font-medium text-ui-heading">
       {label}
       <Input type="number" min="0" inputMode="numeric" value={v[k] || ''} placeholder="0" onChange={e => put(k, Math.max(0, Number(e.target.value) || 0))} />
@@ -423,7 +422,7 @@ function PartForm({ part, onDone, onSave, onRemove }: { part: StockPart | null; 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!canSave) return;
-    onSave({ ...v, itemCode: v.itemCode.trim(), description: v.description.trim(), usedIn: usedIn.split(',').map(s => s.trim()).filter(Boolean) });
+    onSave({ ...v, itemCode: v.itemCode.trim(), description: v.description.trim() });
     onDone();
   };
   return (
@@ -454,20 +453,23 @@ function PartForm({ part, onDone, onSave, onRemove }: { part: StockPart | null; 
       <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
         {num('ordered', 'Ordered')}
         {num('target', 'Target stock')}
-        {num('taken', 'Taken')}
-        {num('returned', 'Returned')}
-        {num('reserved', 'Reserved')}
+        {(['taken', 'returned', 'reserved'] as const).map(k => (
+          <div key={k} className="flex flex-col gap-1.5 text-[12px] font-medium capitalize text-ui-heading">
+            {k}
+            <span className="flex h-9 items-center rounded-[6px] bg-ui-hover-bg px-2.5 text-[13px] font-normal text-ui-body" title="From the stock movements">{v[k]}</span>
+          </div>
+        ))}
         <label className="flex flex-col gap-1.5 text-[12px] font-medium text-ui-heading">
           Reorder at %
           <Input type="number" min="0" max="100" value={v.reorderAt} onChange={e => put('reorderAt', Math.min(100, Math.max(0, Number(e.target.value) || 0)))} />
         </label>
       </div>
-      <label htmlFor={`${uid}-used`} className="flex flex-col gap-1.5 text-[12px] font-medium text-ui-heading">
+      <div className="flex flex-col gap-1.5 text-[12px] font-medium text-ui-heading">
         Used in projects
-        <Input id={`${uid}-used`} value={usedIn} onChange={e => setUsedIn(e.target.value)} placeholder="Comma separated, e.g. STW 460, STE 512" />
-      </label>
+        <p id={`${uid}-used`} className="m-0 text-[13px] font-normal text-ui-body">{v.usedIn.length ? v.usedIn.join(', ') : 'Not used yet'}</p>
+      </div>
       <div className="-mx-5 flex flex-wrap items-center justify-end gap-2 border-t border-ui-divider px-5 pt-4">
-        <p className="m-0 mr-auto text-[11px] text-ui-text-secondary">Kept on this device until Trust Stock saving is connected.</p>
+        <p className="m-0 mr-auto text-[11px] text-ui-text-secondary">Taken, returned and reserved follow the stock movements.</p>
         {part && <Button type="button" variant="ghost-destructive" onClick={() => { onRemove(part.id); onDone(); }}>Remove item</Button>}
         <Button type="button" variant="secondary" className={modalSecondaryButtonClass} onClick={onDone}>Cancel</Button>
         <Button type="submit" disabled={!canSave}>{part ? 'Save' : 'Add item'}</Button>

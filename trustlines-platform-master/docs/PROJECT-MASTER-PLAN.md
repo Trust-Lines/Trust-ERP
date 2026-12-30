@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-30 feat(trust-stock): Trust Stock stored in T-ERP (migration 195: groups, PF lines, products, usages) and imported from the Trust System (lib/trust/stockSync.ts, repeatable, T-ERP edits kept, gone rows archived); page reads/saves through /api/trust-stock (page.management, never tlines_pm); stock maths follow the Trust System (default reorder 25%); Customers moved to Sales & Marketing (internal roles don't get a Sales group for it alone)
+
 2026-12-30 fix(production): the half strip (Select All / year / Assign to half) opens only once projects are picked, so it isn't mistaken for a filter; right-click a project number → Select or Select all projects
 
 2026-12-30 feat(shell): browser tab title is now ERP; T Holding mark (T + wing) as the tab icon and Apple touch icon
