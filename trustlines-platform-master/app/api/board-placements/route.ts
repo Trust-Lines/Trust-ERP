@@ -14,9 +14,10 @@ import {
 // Put a Sales deal on the T-Lines board as its own card (board_deal_placements, migration 197).
 //   GET    ?kind=opportunity&id=…        the deal, the Trust projects and plan rows with its digits, its placement
 //   GET    ?prompts=1                    deals moved to Ready to start / Deal closed nobody decided on yet
-//   POST   { kind, id, action: 'place', code, stage, trustProjectNos, installIds, note, writeCode }
+//   POST   { kind, id, action: 'place', code, stage, trustProjectNos, installIds, note }
 //   POST   { kind, id, action: 'dismiss', note }      "Not on the board": stop asking about it
 //   DELETE ?kind=…&id=…                  off the board again (or ask again after a dismissal)
+// No name is changed anywhere (the deal, our project, the plan, Trust): the board matches by number.
 // Who: Roles page → "Add deals to the T-Lines board" (GM and ops manager until set separately), or a
 // Coordinator (Team → profiles.sees_all_projects). Nothing money-related is read or returned.
 
@@ -133,19 +134,12 @@ export async function POST(req: Request) {
   const { error } = await admin.from('board_deal_placements').upsert(row, { onConflict: 'deal_kind,deal_id' });
   if (error) return missing(error) ? NextResponse.json({ error: tableMissingMsg }, { status: 503 }) : NextResponse.json({ error: 'Could not save' }, { status: 500 });
 
-  // "Use this code on the deal too": the CRM's Project# becomes the board code.
-  let codeWritten = false;
-  if (action === 'place' && body?.writeCode === true && deal.external_project_code !== row.code) {
-    const { error: e } = await admin.from(TABLE[kind]).update({ external_project_code: row.code }).eq('id', id);
-    codeWritten = !e;
-    if (codeWritten) await logAudit({ actorId: user.id, action: `${kind}.code_set`, resource: `${kind}:${id}`, oldValue: { external_project_code: deal.external_project_code }, newValue: { external_project_code: row.code, via: 'board placement' } });
-  }
   await logAudit({
     actorId: user.id, action: action === 'place' ? 'board.deal_placed' : 'board.deal_dismissed', resource: `${kind}:${id}`,
     oldValue: before ?? null,
     newValue: action === 'place' ? { code: row.code, stage: BOARD_STAGE_LABEL[row.stage as keyof typeof BOARD_STAGE_LABEL], trust_project_nos: row.trust_project_nos, install_ids: row.install_ids, note } : { decision: 'dismissed', note },
   });
-  return NextResponse.json({ ok: true, codeWritten });
+  return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(req: Request) {
