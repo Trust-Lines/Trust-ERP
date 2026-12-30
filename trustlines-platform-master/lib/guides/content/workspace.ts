@@ -10,6 +10,7 @@ export const WORKSPACE_GUIDES: GuideMap = {
     ),
     steps: [
       t('Each column is a stage (Clients Opportunity, Finalization, To Production, In Production, Shipped, Installation, Completed). Cards move on their own as the project moves.', 'Her sütun bir aşamadır (Clients Opportunity, Finalization, To Production, In Production, Shipped, Installation, Completed). Proje ilerledikçe kart kendiliğinden yer değiştirir.'),
+      t('Under the branch on each card: which year\'s project it is ("2026 · H2"). Trust cards take it from the Trust System; for the others set it in the card window → Year. The Year filter on top shows one year (or "No year").', 'Her kartta bölge etiketinin altında projenin yılı yazar ("2026 · H2"). Trust kartları bunu Trust System\'den alır; diğerlerinde kart penceresinde Year alanından girilir. Üstteki Year filtresi tek bir yılı (veya "No year") gösterir.'),
       t('Use the filters at the top (company, region, PM, stage) to narrow the board.', 'Panoyu daraltmak için üstteki filtreleri (şirket, bölge, PM, aşama) kullanın.'),
       t('Click a card to open its details: one tab per stage the project has reached, plus its tasks.', 'Bir karta tıklayınca detayı açılır: projenin ulaştığı her aşama için bir sekme ve görevleri.'),
       t('From a card you can set the PM, the install date, put it on hold or archive it.', 'Karttan PM atayabilir, montaj tarihini girebilir, projeyi beklemeye alabilir veya arşivleyebilirsiniz.'),

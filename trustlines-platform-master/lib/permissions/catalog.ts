@@ -199,6 +199,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: 'edit.team',      label: 'Invite / edit / remove members' },
       { key: 'edit.roles',     label: 'Manage roles & permissions' },
       { key: 'edit.production', label: 'Change production board / statuses' },
+      { key: 'edit.board_year', label: 'Set the year of dashboard cards', hint: 'Dashboard card → Year: which year (and half) a project is, for cards the Trust System doesn’t know (deals, new projects). Trust cards take theirs from the Trust System. GM and ops manager until set separately; a person marked "Coordinator" on Team gets it too.' },
       { key: 'edit.board_placement', label: 'Add deals to the T-Lines board', hint: 'CRM Board deal → Add to T-Lines board, and the dashboard strip that asks about every deal moved to Ready to start / Deal closed: one card per job (12P-R, 12P-W-ST2…) in the stage picked, standing for the Trust projects and installation plan rows linked to it. GM and ops manager until set separately; a person marked "Coordinator" on Team gets it too.' },
       { key: 'edit.won_deals', label: 'Decide on won deals with no project', hint: 'Won deals — no project: put one on the board in a stage (Completed for a finished job) or mark it as not a project, and undo. GM and ops manager until set separately.' },
       { key: 'edit.sales_products', label: 'Manage standard products', hint: 'Deal window → Make an estimate → Standard products: add, change and remove the products and sale prices salespeople pick from. GM, ops and sales & marketing manager until set separately.' },
@@ -430,6 +431,8 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   'edit.won_deals': ['general_manager', 'ops_manager'],
   // Deals on the board as their own card (migration 197); Coordinators get it through Team.
   'edit.board_placement': ['general_manager', 'ops_manager'],
+  // Dashboard card years (migration 198); Coordinators get it through Team.
+  'edit.board_year': ['general_manager', 'ops_manager'],
   // Who could edit the installation plan before it had its own switch (lib/installations/access).
   'edit.installation': ['general_manager', 'ops_manager', 'tlines_pm', 'trustlines_pm'],
   // Deleting a whole project from the Production Board was these roles only.

@@ -5,6 +5,7 @@ import { StatusPill } from './StatusPill';
 import type { CardFocus } from './BranchBoard';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { CardYearField } from '@/components/platform/dashboard/CardYearField';
 import {
   Archive, CircleCheck, CircleDashed, CircleDotDashed, CircleX, CloudSync, Cog, DraftingCompass, ExternalLink, Hammer,
   Handshake, Landmark, Loader, Loader2, PanelLeftClose, PanelLeftOpen, Pause, Ship, Target, Trash, X,
@@ -58,7 +59,7 @@ const AFTER_CLOSED_TAB: Record<string, string> = {
 
 interface CardData { project: CardProject | null; deals: CardDeal[]; details: CardDetails | null; allowed: string[]; prospectId?: string | null }
 
-export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], hideTlines = false, meId = null, canEditTrustTasks = false, canSetStage = false, canEditTimeline = false, canPartialShip = false, openNotes = false, onOpenTwin, focus = null, dealFocus = null, onArchive, onSetInstall, onClose }: {
+export function BoardItemView({ item, section, assignees, canEdit, companyEdit = 'none', staff = [], everyone = [], hideTlines = false, meId = null, canEditTrustTasks = false, canSetStage = false, canSetYear = false, canEditTimeline = false, canPartialShip = false, openNotes = false, onOpenTwin, focus = null, dealFocus = null, onArchive, onSetInstall, onClose }: {
   /** Change the card's installation date (the deadline's proposal uses it). */
   onSetInstall?: (date: string) => Promise<boolean>;
   item: BoardCardItem;
@@ -89,6 +90,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
   onArchive?: (reason: string) => Promise<void>;
   /** Priority / step times on the Deadlines panel (Roles page → "Set project deadlines"). */
   canEditTimeline?: boolean;
+  /** May type in the card's year (board_card_years, 198) when the Trust System doesn't give one. */
+  canSetYear?: boolean;
   /** 'all' projects, or only 'own' ones (where this person is the card's T-Lines PM). */
   canPartialShip?: 'all' | 'own' | false;
   /** Opens the other part of a partially shipped project. */
@@ -333,6 +336,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
                 <span className="text-[12px] text-ui-text-secondary">from {item.source}</span>
               ) : null}
             </div>
+            <CardYearField item={item} canEdit={canSetYear} />
             {/* On Hold is not a board stage: it comes from the card's source (the Sales deal's own Stage,
                 the Trust System types, the installation plan), so it is changed there, not here. */}
             {item.onHold && (

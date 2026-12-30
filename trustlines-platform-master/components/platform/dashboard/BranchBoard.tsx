@@ -1,6 +1,7 @@
 'use client';
 
 import { MultiFilter } from '@/components/platform/production/MultiFilter';
+import { NO_YEAR, periodLabel, yearMatches, type CardPeriod } from '@/lib/board/cardYear';
 import { StatusPill, statusText } from './StatusPill';
 import { BoardPrintButton, type ReportData } from './BoardPrint';
 import type { ReportColumn, ReportRow, ReportStage } from '@/lib/pdf/BoardReportPdf';
@@ -131,6 +132,8 @@ export interface BoardCardItem {
   trustSince?: string | null;
   /** A Sales deal put on the board as its own card (board_deal_placements, 197): moves by itself, not by number. */
   placement?: { id: string; code: string };
+  /** Which year's project it is (and half): from the Trust System, or typed in on the board (198). */
+  period?: CardPeriod | null;
 }
 
 /** Who a card is assigned to: its Trust PM, or its T-Lines PM. */
@@ -353,11 +356,22 @@ function Card({ item, section, onOpen }: {
             {item.subtitle && <span className="truncate text-[13px] font-semibold leading-[1.3]" title={siteLine(item.subtitle)}>{siteLine(item.subtitle)}</span>}
             {item.category && <span className="truncate text-[12px] font-medium leading-normal">{item.category}</span>}
           </span>
-          {item.region && (
-            <span title={`Branch: ${item.region.short}`}
-              className="ml-auto flex h-6 shrink-0 items-center justify-center self-start rounded-[4px] px-2 text-[13px] font-bold leading-none text-white"
-              style={{ background: item.region.color }}>
-              {item.region.short}
+          {(item.region || item.period) && (
+            <span className="ml-auto flex shrink-0 flex-col items-end gap-1 self-start">
+              {item.region && (
+                <span title={`Branch: ${item.region.short}`}
+                  className="flex h-6 items-center justify-center rounded-[4px] px-2 text-[13px] font-bold leading-none text-white"
+                  style={{ background: item.region.color }}>
+                  {item.region.short}
+                </span>
+              )}
+              {/* Which year's project: from the Trust System, or typed in on the board (198). */}
+              {item.period && (
+                <span className="whitespace-nowrap text-[11px] font-semibold leading-none"
+                  title={item.period.source === 'trust' ? 'Year and half from the Trust System' : 'Year set on the board'}>
+                  {periodLabel(item.period)}
+                </span>
+              )}
             </span>
           )}
         </span>
@@ -1032,6 +1046,14 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, locked
 
   const [hiddenStages, setHiddenStages] = React.useState<Set<string>>(new Set());
   const [onlyStages, setOnlyStages] = React.useState<Set<string>>(new Set());
+  // Year filter (board_card_years, 198 / the Trust System's year): which year's projects to show.
+  const [years, setYears] = React.useState<Set<string>>(new Set());
+  const yearOptions = React.useMemo(() => {
+    const all = new Set<number>();
+    let none = false;
+    for (const c of columns) for (const s of c.sections) for (const i of s.items) { if (i.period) all.add(i.period.year); else none = true; }
+    return [...[...all].sort((a, b) => b - a).map(y => ({ value: String(y), label: String(y) })), ...(none ? [{ value: NO_YEAR, label: 'No year' }] : [])];
+  }, [columns]);
   React.useEffect(() => {
     try {
       const v = JSON.parse(localStorage.getItem(STAGE_FILTERS_KEY) ?? 'null') as { hide?: string[]; only?: string[] } | null;
@@ -1066,7 +1088,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, locked
       return true;
     };
     const keep = (i: BoardCardItem) =>
-      inRange(i.dateISO) && (!company || (company === NO_COMPANY ? !i.company : i.company === company));
+      inRange(i.dateISO) && (!company || (company === NO_COMPANY ? !i.company : i.company === company)) && yearMatches(years, i.period);
     const shown = columns.filter(c => picked.has(c.regionCode));
     const today = new Date().toISOString().slice(0, 10);
     const rangeHasToday = (!dateFrom || dateFrom <= today) && (!dateTo || dateTo >= today);
@@ -1080,7 +1102,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, locked
         .filter(i => { const k = `${i.kind}:${i.id}`; if (ids.has(k) || !wasInStage(stageSpells[k], s.key, dateFrom, dateTo)) return false; ids.add(k); return true; });
       return [...now, ...before];
     };
-    const keepPeople = (i: BoardCardItem) => !company || (company === NO_COMPANY ? !i.company : i.company === company);
+    const keepPeople = (i: BoardCardItem) => (!company || (company === NO_COMPANY ? !i.company : i.company === company)) && yearMatches(years, i.period);
     // No Leads on the board any more (they live in Sales): a remembered "Leads" choice shows the clients.
     const aud = leadCount ? audience : 'clients';
     const forAudience = (sec: BoardSection) => (aud === 'leads' ? sec.key === 'leads' : aud === 'both' || sec.key !== 'leads');
@@ -1099,7 +1121,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, locked
     }))
       // The by-PM "Unassigned" column only shows while the filters leave it a card.
       .filter(c => c.regionCode !== `pm:${NOBODY}` || c.sections.some(s => s.items.length > 0));
-  }, [columns, picked, dateFrom, dateTo, pickedStage, stageSpells, company, audience, leadCount, hiddenStages, onlyStages, byPmNow, columnsBy]);
+  }, [columns, picked, dateFrom, dateTo, pickedStage, stageSpells, company, audience, leadCount, hiddenStages, onlyStages, byPmNow, columnsBy, years]);
 
   // Stages / Accounts, remembered per browser. Every account starts open; a click folds it.
   const [view, setView] = React.useState<BoardView>('stages');
@@ -1195,6 +1217,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, locked
               {leadCount > 0 && <FilterSelect aria-label="Clients or leads" value={audience} options={audienceOptions} onValueChange={v => changeAudience((v || 'clients') as Audience)} className={FILTER_CLS} />}
               <MultiFilter label="Hide stages" options={stageOptions} selected={hiddenStages} onChange={changeHidden} searchPlaceholder="Search stages..." />
               <MultiFilter label="Show only stages" options={stageOptions} selected={onlyStages} onChange={changeOnly} searchPlaceholder="Search stages..." />
+              {yearOptions.length > 0 && <MultiFilter label="Year" options={yearOptions} selected={years} onChange={setYears} searchPlaceholder="Search years..." />}
             </>
           )}
           <MultiFilter label={!byPmNow ? 'Branches' : columnsBy === 'trust_pms' ? 'Trust Lines PM columns' : 'T-Lines PM columns'} options={columnOptions} selected={picked} onChange={changePicked} />
@@ -1260,7 +1283,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, locked
   );
 }
 
-export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, canPartialShip = false, hideTlines = false, lockedPms, countTiles = true, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null, newProjectHref = null, headActions = null }: {
+export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, canSetYear = false, canPartialShip = false, hideTlines = false, lockedPms, countTiles = true, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null, newProjectHref = null, headActions = null }: {
   /** Extra buttons next to Print (the "New won deals" alarm). */
   headActions?: React.ReactNode;
   /** "+ New project" in the heading, when the person may open projects. */
@@ -1303,6 +1326,8 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
   canArchive?: boolean;
   /** Make a project Priority / change its step times (Roles page → "Set project deadlines"). */
   canEditTimeline?: boolean;
+  /** Dashboard card → Year (board_card_years, 198). */
+  canSetYear?: boolean;
   /** Dashboard card → Partial shipped: every project, or only the person's own (Roles page). */
   canPartialShip?: 'all' | 'own' | false;
   /** Who may set a card's company in its popup: 'any' always, 'empty' only when it has none. */
@@ -1470,7 +1495,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
         <HideTlinesContext.Provider value={hideTlines}><Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} lockedPms={lockedPms} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard && countTiles} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} archive={canArchive} headActions={headActions} /></HideTlinesContext.Provider>
       )}
       {open && <BoardItemView key={open.item.id} item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
-        staff={trustStaff} everyone={tlinesStaff} hideTlines={hideTlines} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage} canEditTimeline={canEditTimeline}
+        staff={trustStaff} everyone={tlinesStaff} hideTlines={hideTlines} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage} canSetYear={canSetYear} canEditTimeline={canEditTimeline}
         canPartialShip={canPartialShip} openNotes={!!open.notes} onOpenTwin={openById}
         onSetInstall={canSetInstallDate && open.item.projectNo ? date => saveInstall(open.item, date) : undefined}
         onArchive={canArchive ? reason => archiveCard(open.item, reason) : undefined} onClose={() => setOpen(null)} />}

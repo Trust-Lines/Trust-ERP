@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { canEditInstallations } from '@/lib/installations/access';
 import { applyStageOverrides, loadStageOverrides } from '@/lib/board/stageOverride';
+import { BOARD_YEAR_KEY, loadCardYears, trustPeriod, type CardPeriod } from '@/lib/board/cardYear';
 import { BOARD_PLACEMENT_KEY, applyPlacements, loadPlacements, type PlacedCard } from '@/lib/board/placements';
 import { WonDealPrompts } from '@/components/platform/dashboard/WonDealPrompts';
 import { LiveRefresh } from '@/components/platform/shared/LiveRefresh';
@@ -198,7 +199,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   // open. tlines_pm additionally sees only projects they are assigned to.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let projectQuery = (supabase as any).from('projects')
-    .select('id, code, name, current_stage, region, site_location, est_delivery_date, closed_deal_date, created_at, categories, tlines_pm_id, service_line')
+    .select('id, code, name, current_stage, region, site_location, est_delivery_date, closed_deal_date, created_at, categories, tlines_pm_id, service_line, half_year, half_of_year')
     .in('region', regionCodes)
     .is('deleted_at', null)
     .neq('is_archived', true)
@@ -282,6 +283,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   const later = view === 'tlines' ? {
     overrides: start(loadStageOverrides(admin)),
     placements: start(loadPlacements(admin)),
+    years: start(loadCardYears(admin)),
     archived: start(loadArchivedKeys(admin)),
     spells: start(loadStageSpells(admin)),
     timeline: start(loadTimelineSettings(admin)),
@@ -310,6 +312,16 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     return { key: tokens.length ? `n:${tokens.join(' ')}` : 'n:', name: base || 'No client' };
   };
   const trustProjects = trust.projects;
+  // Which year / half each Trust project is (the Trust Excel board), by exact number and by digits —
+  // for the plan rows and placed jobs that stand for it (board_card_years, 198, holds the rest).
+  const trustPeriodByNo = new Map<string, CardPeriod>();
+  for (const tp of trustProjects) {
+    const per = trustPeriod(tp);
+    if (!per) continue;
+    trustPeriodByNo.set(tp.projectNo.toUpperCase(), per);
+    const n = projectNumber(tp.projectNo);
+    if (n && !trustPeriodByNo.has(n)) trustPeriodByNo.set(n, per);
+  }
   // A number the Trust System already has is a closed job: its Trust card stands for it, so its
   // still-open Sales deal (ClickUp not moved to DEAL CLOSED yet) gets no second card.
   const trustNos = new Set(trustProjects.map(p => projectNumber(p.projectNo)).filter((n): n is string => !!n));
@@ -438,6 +450,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       projectNo: p.projectNo,
       trustItems: cardItems(p.items, p.projectNo),
       closedISO: closedByNo.get(projectNumber(p.projectNo) ?? '') ?? null,
+      period: trustPeriod(p),
       source: 'Trust System (read live on every page load)',
     };
     if (partial) {
@@ -557,6 +570,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     site_location: string | null; est_delivery_date: string | null; closed_deal_date: string | null;
     created_at: string; categories: string[] | null; tlines_pm_id: string | null;
     service_line: string | null;
+    half_year?: number | null; half_of_year?: string | null;
   };
 
   const projects = (projectRows ?? []) as ProjectRow[];
@@ -672,6 +686,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         dateLabel: fmtDate(date),
         href: `/projects/${p.id}`,
         closedISO: p.closed_deal_date?.slice(0, 10) ?? null,
+        // Synced from the Trust System (projects.half_year / half_of_year), else typed in on the board.
+        period: trustPeriod({ halfYear: p.half_year, halfOfYear: p.half_of_year }),
         source: 'Our project, marked delivered',
       };
     };
@@ -713,6 +729,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         // Its own Trust project when the plan uses the exact number ("417-STG2"), else by digits.
         trustItems: trustByNo.has(label) || trustByNo.has(no) ? itemsOf(trustByNo.get(label) ?? trustByNo.get(no), i.types) : null,
         closedISO: closedByNo.get(no) ?? null,
+        period: trustPeriodByNo.get(label.toUpperCase()) ?? trustPeriodByNo.get(no) ?? null,
         source: 'Installation plan (T-Lines PM → Installation)',
       };
     };
@@ -904,14 +921,18 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         closedISO: closedByNo.get(projectNumber(code) ?? '') ?? null,
         source: `Its Sales deal, put on the board as ${code}${links.length ? ` (stands for ${links.join(', ')})` : ''}`,
         placement: { id: pl.id, code },
+        period: pl.trustProjectNos.map(n => trustPeriodByNo.get(n.toUpperCase())).find(Boolean) ?? null,
       } });
     }
     withPlacements = applyPlacements(placed, cards);
   }
   // Archived projects (board_archive, 175) leave the board: every card of the number.
   const archived = await later!.archived;
+  // A card the Trust System gives no year: the one typed in on the board (198), if any.
+  const cardYears = await later!.years;
   const placedColumns = withPlacements.map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, items: s.items.filter(it => !archived.has(archiveKey(it))).map(it => ({
     ...it,
+    period: it.period ?? cardYears.get(archiveKey(it)) ?? null,
     ...(it.projectNo ? { installDate: it.placement ? it.installDate ?? null : installDateByNo.get(it.projectNo) ?? null, regionCode: c.regionCode, trustSince: trustSinceByNo.get(projectNumber(it.projectNo) ?? it.projectNo) ?? null } : {}),
     // Its branch on the card, in the branch's board colour (stays when the columns are by PM).
     region: { short: c.logoCode ?? c.regionCode, color: c.headerColor },
@@ -1113,6 +1134,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       canSetInstallDate={maySetInstallDate}
       canArchive={pageAllowed(userRole, rolePerms, BOARD_ARCHIVE_KEY)}
       canEditTimeline={pageAllowed(userRole, rolePerms, BOARD_TIMELINE_KEY) || coordinator}
+      canSetYear={boardRightAllowed(BOARD_YEAR_KEY, userRole, myPerms, coordinator)}
       // Partial shipped: every project (Roles page, or a Coordinator), or only own ones (T-Lines PMs).
       canPartialShip={boardRightAllowed(PARTIAL_SHIP_KEY, userRole, myPerms, coordinator) ? 'all' : pageAllowed(userRole, rolePerms, PARTIAL_SHIP_OWN_KEY) ? 'own' : false}
       // A server element passed as a prop into a client component is checked like a list child in
