@@ -18,6 +18,7 @@ import {
   Gauge,
   Truck,
   Building,
+  Contact,
   Building2,
   Palette,
   Users,
@@ -182,8 +183,7 @@ const DESIGN_NAV: NavItem[] = [
 const OPERATIONS_NAV: (NavItem & { internal?: boolean })[] = [
   { label: 'Projects',    href: '/projects',    icon: FolderKanban,   perm: 'page.projects' },
   { label: 'Folder matching', href: '/projects/folders', icon: FolderSync, perm: 'page.supply_folders', internal: true },
-  // Customers (T-Lines' end customers, not Trust Lines') shelved from the menu (GM 2026-12-30):
-  // /customers and its data stay; only the menu entry is gone.
+  // Customers (T-Lines' end customers) is under Sales & Marketing, not here (GM 2026-12-30).
   { label: 'Approvals',   href: '/approvals',   icon: CheckSquare,    perm: 'page.approvals' },
   // Not "internal": a role sees it when the Roles page gives it the Production board (tlines_pm
   // too — the board then leaves out PF fields and money for them, lib/production/access.ts).
@@ -241,6 +241,8 @@ const SALES_MARKETING_NAV: NavItem[] = [
   { label: 'Contacts', href: '/marketing/contact-manager', icon: UserSearch, perm: 'page.marketing_contact_manager',
     alts: [{ href: '/marketing/prospects', perm: 'page.marketing_contacts' }, { href: '/sales-contacts', perm: 'page.sales_contacts' }],
     also: ['/marketing/import'] },
+  // T-Lines' end customers (not Trust Lines'): moved here from Operations (GM 2026-12-30).
+  { label: 'Customers',           href: '/customers',          icon: Contact,     perm: 'page.customers' },
   { label: 'Events & Campaigns',  href: '/marketing/campaigns', icon: QrCode,     perm: 'page.marketing_campaigns' },
   { label: 'Email', href: '/marketing/email', icon: MailOpen, perm: 'page.marketing_email',
     alts: [{ href: '/marketing/mail-templates', perm: 'page.marketing_mail_templates' }] },
@@ -317,7 +319,8 @@ export function buildNavSections(userRole: UserRole, userPerms: Record<string, b
     return [{ ...i, href: pick.href, perm: pick.perm, also: [...(i.also ?? []), ...options.map(o => o.href).filter(h => h !== pick.href)] }];
   });
   const salesMarketingItems = resolve(SALES_MARKETING_NAV);
-  const showSales = salesMarketingItems.length > 0;
+  // Customers alone doesn't open the group: Trust Lines' internal roles have it, but it is T-Lines'.
+  const showSales = salesMarketingItems.some(i => i.href !== '/customers');
   const sections: NavSection[] = [
     { key: 'dashboard', title: 'Dashboard', icon: LayoutDashboard, items: allowed(DASHBOARD_NAV) },
     { key: 'my-workspace', title: 'My Workspace', icon: UserRound, items: allowed(MY_WORKSPACE_NAV) },

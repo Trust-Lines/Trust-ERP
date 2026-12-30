@@ -2,12 +2,14 @@
 
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Boxes, Plus, Rows3, Search, Upload } from 'lucide-react';
+import { Boxes, DownloadCloud, Loader2, Plus, Rows3, Search, Upload } from 'lucide-react';
 import { PageCrumbs } from '@/components/platform/shared/PageCrumbs';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 import type { TrustStockItem } from './types';
-import { addImportedPf, dimsFromText, newId, stockTile, useTrustStocks } from './store';
+import { importFromTrust, stockTile, useTrustStocks } from './store';
+import { ErrorState } from '@/components/ui/feedback-states';
+import { Button } from '@/components/ui/button';
 import { NewStockDialog } from './TrustStockForms';
 import { StockOverview } from './StockOverview';
 import { StockGrid } from './StockGrid';
@@ -17,40 +19,22 @@ import { HEADING } from '@/components/platform/shared/panelStyles';
 // Figma "Trust Stock" (node 598:22796): the stock lines (PF, vendor, dates, PF/INV amounts) and the
 // accounting for the same lines (payments, remaining, not ordered, invoice) as Excel-like sheets
 // (StockGrid). The Projects / Accounting buttons pick which show; both on → side by side, rows
-// lined up. Cells edit in place. Frontend only: no Trust Stock backend yet.
+// lined up. Cells edit in place and save at once (/api/trust-stock, migration 195); "Import from
+// Trust System" brings in what changed there (lib/trust/stockSync.ts).
 // Internal only — PF and vendor prices must never reach tlines_pm (the page enforces it).
 
-/** A PF from "Upload PF PDF" → this page's row + its products (not yet received). */
-function onImported({ stockCode, data, vendor, result, localOnly }: ImportedResult) {
-  const total = data.totalPrice ?? 0;
-  const rule = Number(data.paymentRule);
-  addImportedPf(stockCode, {
-    id: result.id ?? newId(),
-    type: data.type ? data.type.charAt(0) + data.type.slice(1).toLowerCase() : 'Millwork',
-    pfCode: result.pfCode ?? data.pfCode,
-    vendor: vendor ? `${vendor.code} - ${vendor.name}` : '',
-    orderNo: data.orderNo ?? '',
-    pfSign: result.pfSignStatus ? result.pfSignStatus.replace(/_/g, ' ') : 'NOT SIGNED',
-    status: 'NOT_ORDERED',
-    std: data.pfDate, rtr: null, rto: null,
-    pfUsd: data.currency === 'USD' ? total : 0,
-    pfTl: data.currency === 'TL' ? total : 0,
-    invUsd: 0, invTl: 0,
-    paymentRule: Number.isFinite(rule) && data.paymentRule ? rule : null,
-    paid1Usd: 0, paid1UsdDate: null, paid2Usd: 0, paid2UsdDate: null,
-    paid1Tl: 0, paid1TlDate: null, paid2Tl: 0, paid2TlDate: null,
-    notOrderedUsd: 0, notOrderedTl: 0,
-  }, data.products.map(p => ({
-    id: newId(), itemCode: p.itemCode, description: p.description ?? '', ...dimsFromText(p.description ?? ''),
-    ordered: p.quantity, received: null, target: p.quantity, taken: 0, returned: 0, reserved: 0, reorderAt: 30, usedIn: [],
-  })));
-  toast.success(`Added to ${stockCode}`, {
-    description: `${data.pfCode} · ${data.products.length} product${data.products.length === 1 ? '' : 's'} — ${localOnly ? 'added to this page only (already in the Trust System)' : 'pending verification until received'}.`,
-  });
+/**
+ * A PF saved through "Upload PF PDF" is in the Trust System now: import it from there, so the page
+ * and the Trust System share the same line (and nothing is added twice).
+ */
+async function onImported({ stockCode, data }: ImportedResult) {
+  if (await importFromTrust()) toast.success(`${data.pfCode} added to ${stockCode}`, { description: `${data.products.length} product${data.products.length === 1 ? '' : 's'}, pending verification until received.` });
 }
 
 export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolean }) {
-  const { stocks, addStock, saveItem, removeItem } = useTrustStocks();
+  const { stocks, loaded, error, addStock, patchItem, removeItem } = useTrustStocks();
+  const [importing, setImporting] = useState(false);
+  const runImport = async () => { setImporting(true); await importFromTrust(); setImporting(false); };
   const [pdfOpen, setPdfOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [newStock, setNewStock] = useState(false);
@@ -76,7 +60,7 @@ export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolea
 
   const allItems = useMemo(() => visible.flatMap(s => s.items), [visible]);
   const lines = stocks.reduce((n, s) => n + s.items.length, 0);
-  const patch = (stockId: string, item: TrustStockItem, p: Partial<TrustStockItem>) => saveItem(stockId, { ...item, ...p });
+  const patch = (stockId: string, item: TrustStockItem, p: Partial<TrustStockItem>) => { void patchItem(stockId, item, p); };
 
   return (
     <div className="flex flex-col gap-[30px]">
@@ -114,6 +98,13 @@ export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolea
         <div className="flex items-center gap-2">
           {/* Figma toolbar (node 598:22871): Upload PF PDF (outline), Stock Contents (primary), New Stock (accent).
               Upload reads the PF in the Trust System (PfPdfImportDialog); hidden for roles that can't write there. */}
+          <button
+            type="button" onClick={() => void runImport()} disabled={importing}
+            title="Bring in stock, PF lines, products and what was taken from the Trust System. Changes made here are kept."
+            className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border border-[var(--color-secondary-700)] bg-transparent pl-4 pr-5 text-[13px] font-medium leading-[1.35] transition-colors hover:bg-ui-hover-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus-ring disabled:cursor-wait disabled:opacity-60 dark:border-ui-heading', HEADING)}
+          >
+            {importing ? <Loader2 size={16} aria-hidden className="animate-spin" /> : <DownloadCloud size={16} aria-hidden />} Import from Trust System
+          </button>
           {canUploadPf && (
             <button
               type="button" onClick={() => setPdfOpen(true)}
@@ -137,10 +128,16 @@ export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolea
         </div>
       </div>
 
-      {stocks.length === 0 ? (
+      {!loaded ? (
+        <div role="status" className="flex items-center justify-center gap-2 py-16 text-[13px] text-ui-text-secondary">
+          <Loader2 size={16} aria-hidden className="animate-spin" /> Loading Trust Stock…
+        </div>
+      ) : error ? (
+        <ErrorState title="Trust Stock could not load" description={error} actions={<Button variant="outline" size="sm" onClick={() => window.location.reload()}>Try again</Button>} />
+      ) : stocks.length === 0 ? (
         <EmptyState
           boxed icon={<Boxes />} title="No stock yet"
-          description="Upload a PF PDF, or create a stock batch first."
+          description="Import from the Trust System, upload a PF PDF, or create a stock batch."
           action={<button type="button" onClick={() => setNewStock(true)} className="inline-flex h-9 items-center gap-2 rounded-[6px] border-0 bg-ui-btn-accent px-5 text-[13px] font-medium text-ui-btn-accent-fg hover:opacity-90"><Plus size={16} aria-hidden /> New Stock</button>}
         />
       ) : visible.length === 0 ? (
@@ -153,7 +150,7 @@ export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolea
 
       <StockOverview open={overview} onOpenChange={setOverview} stocks={stocks} />
       {canUploadPf && <PfPdfImportDialog open={pdfOpen} onOpenChange={setPdfOpen} onImported={onImported} />}
-      <NewStockDialog open={newStock} onOpenChange={setNewStock} existing={stocks.map(s => s.code)} onCreate={addStock} />
+      <NewStockDialog open={newStock} onOpenChange={setNewStock} existing={stocks.map(s => s.code)} onCreate={code => { void addStock(code); }} />
     </div>
   );
 }

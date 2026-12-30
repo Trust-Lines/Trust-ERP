@@ -1,47 +1,88 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { toast } from 'sonner';
 import type { PartStatus, StockPart, TrustStock, TrustStockItem } from './types';
 
-// No Trust Stock backend yet: stocks and lines added on the page live in this tab's memory —
-// they survive moving between pages, not a reload. Nothing here is sample data.
+// Trust Stock lives in T-ERP's database (migration 195, /api/trust-stock), imported from the Trust
+// System (lib/trust/stockSync.ts). This store holds what the page shows; every change is saved
+// through the API at once and the page reloads from the server when one is refused.
 
-let stocks: TrustStock[] = [];
-/** Stock Overview items, by Trust Stock line id. */
-let parts: Record<string, StockPart[]> = {};
-const NO_PARTS: Record<string, StockPart[]> = {};
-const EMPTY: TrustStock[] = [];
+interface State { stocks: TrustStock[]; parts: Record<string, StockPart[]>; loaded: boolean; loading: boolean; error: string | null }
+let state: State = { stocks: [], parts: {}, loaded: false, loading: false, error: null };
+const SERVER: State = { stocks: [], parts: {}, loaded: false, loading: false, error: null };
 const listeners = new Set<() => void>();
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
-const set = (next: TrustStock[]) => { stocks = next; listeners.forEach(fn => fn()); };
-const setParts = (next: Record<string, StockPart[]>) => { parts = next; listeners.forEach(fn => fn()); };
+const put = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach(fn => fn()); };
 export const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
-export function useTrustStocks() {
-  const list = useSyncExternalStore(subscribe, () => stocks, () => EMPTY);
-  return {
-    stocks: list,
-    addStock: (code: string) => set([...stocks, { id: newId(), code, items: [] }]),
-    saveItem: (stockId: string, item: TrustStockItem) => set(stocks.map(s => s.id !== stockId ? s : {
-      ...s,
-      items: s.items.some(i => i.id === item.id) ? s.items.map(i => (i.id === item.id ? item : i)) : [...s.items, item],
-    })),
-    removeItem: (stockId: string, itemId: string) => set(stocks.map(s => s.id !== stockId ? s : { ...s, items: s.items.filter(i => i.id !== itemId) })),
-  };
+async function api<T = Record<string, unknown>>(url: string, method = 'GET', body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method, cache: 'no-store',
+    ...(body !== undefined ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  }).catch(() => null);
+  const data = await res?.json().catch(() => null);
+  if (!res?.ok) throw new Error(data?.error ?? 'Could not reach the server');
+  return data as T;
 }
 
-/**
- * A PF saved through "Upload PF PDF" (the Trust System has it now): show it in this page's table
- * under its stock code — creating the stock if it isn't here — and its products in Stock Contents
- * as not yet received ("Pending verification").
- */
-export function addImportedPf(stockCode: string, item: TrustStockItem, lineParts: StockPart[]) {
-  const code = stockCode.trim();
-  const existing = stocks.find(s => s.code.toLowerCase() === code.toLowerCase());
-  set(existing
-    ? stocks.map(s => (s.id === existing.id ? { ...s, items: [...s.items.filter(i => i.id !== item.id), item] } : s))
-    : [...stocks, { id: newId(), code, items: [item] }]);
-  setParts({ ...parts, [item.id]: lineParts });
+/** Load (again) from the server. */
+export async function reloadTrustStock() {
+  put({ loading: true });
+  try {
+    const d = await api<{ stocks: TrustStock[]; parts: Record<string, StockPart[]> }>('/api/trust-stock');
+    put({ stocks: d.stocks, parts: d.parts, loaded: true, loading: false, error: null });
+  } catch (e) {
+    put({ loaded: true, loading: false, error: e instanceof Error ? e.message : 'Could not load Trust Stock' });
+  }
+}
+
+/** A refused save: say why and show what the server has. */
+function refused(e: unknown) {
+  toast.error(e instanceof Error ? e.message : 'Could not save');
+  void reloadTrustStock();
+}
+
+/** Import from the Trust System: what changed there comes in, T-ERP's own edits stay. */
+export async function importFromTrust(): Promise<boolean> {
+  try {
+    const { report } = await api<{ report: { items: { written: number }; products: { written: number }; usages: { written: number }; vendorsMissing: string[] } }>('/api/trust-stock/import', 'POST');
+    await reloadTrustStock();
+    const n = report.items.written + report.products.written + report.usages.written;
+    toast.success(n ? `Imported from the Trust System (${n} change${n === 1 ? '' : 's'})` : 'Already up to date with the Trust System', {
+      description: report.vendorsMissing.length ? `Vendors not in Suppliers yet: ${report.vendorsMissing.join(', ')}` : undefined,
+    });
+    return true;
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : 'Import failed');
+    return false;
+  }
+}
+
+export function useTrustStocks() {
+  const s = useSyncExternalStore(subscribe, () => state, () => SERVER);
+  useEffect(() => { if (!state.loaded && !state.loading) void reloadTrustStock(); }, []);
+  return {
+    stocks: s.stocks, loaded: s.loaded, loading: s.loading, error: s.error,
+    addStock: async (code: string) => {
+      try {
+        const { stock } = await api<{ stock: { id: string; code: string } }>('/api/trust-stock/groups', 'POST', { code });
+        put({ stocks: [...state.stocks, { id: stock.id, code: stock.code, items: [] }] });
+      } catch (e) { refused(e); }
+    },
+    /** Change some fields of a line; the page shows them at once. */
+    patchItem: async (stockId: string, item: TrustStockItem, patch: Partial<TrustStockItem>) => {
+      put({ stocks: state.stocks.map(s => s.id !== stockId ? s : { ...s, items: s.items.map(i => (i.id === item.id ? { ...i, ...patch } : i)) }) });
+      try {
+        const { item: saved } = await api<{ item: TrustStockItem }>(`/api/trust-stock/items/${item.id}`, 'PATCH', patch);
+        put({ stocks: state.stocks.map(s => s.id !== stockId ? s : { ...s, items: s.items.map(i => (i.id === item.id ? saved : i)) }) });
+      } catch (e) { refused(e); }
+    },
+    removeItem: async (stockId: string, itemId: string) => {
+      put({ stocks: state.stocks.map(s => s.id !== stockId ? s : { ...s, items: s.items.filter(i => i.id !== itemId) }) });
+      try { await api(`/api/trust-stock/items/${itemId}`, 'DELETE'); } catch (e) { refused(e); }
+    },
+  };
 }
 
 /**
@@ -94,37 +135,66 @@ export function amount(i: TrustStockItem, key: AmountKey) {
 
 export const sum = (items: TrustStockItem[], key: AmountKey) => items.reduce((t, i) => t + (amount(i, key) || 0), 0);
 
+const typing = new Map<string, { patch: Partial<StockPart>; timer: ReturnType<typeof setTimeout> }>();
+
 export function useStockParts() {
-  const byLine = useSyncExternalStore(subscribe, () => parts, () => NO_PARTS);
+  const s = useSyncExternalStore(subscribe, () => state, () => SERVER);
+  const setLine = (lineId: string, list: StockPart[]) => put({ parts: { ...state.parts, [lineId]: list } });
   return {
-    parts: byLine,
-    savePart: (lineId: string, part: StockPart) => {
-      const list = parts[lineId] ?? [];
-      setParts({ ...parts, [lineId]: list.some(p => p.id === part.id) ? list.map(p => (p.id === part.id ? part : p)) : [...list, part] });
+    parts: s.parts,
+    /** A new product (id not on the line yet) is added, an existing one changed. */
+    savePart: async (lineId: string, part: StockPart) => {
+      const list = state.parts[lineId] ?? [];
+      const existing = list.find(p => p.id === part.id);
+      try {
+        if (existing) {
+          setLine(lineId, list.map(p => (p.id === part.id ? part : p)));
+          await api(`/api/trust-stock/products/${part.id}`, 'PATCH', part);
+        } else {
+          const { parts } = await api<{ parts: StockPart[] }>('/api/trust-stock/products', 'POST', { itemId: lineId, parts: [part] });
+          setLine(lineId, [...(state.parts[lineId] ?? []), ...parts]);
+        }
+      } catch (e) { refused(e); }
     },
-    patchPart: (lineId: string, id: string, patch: Partial<StockPart>) =>
-      setParts({ ...parts, [lineId]: (parts[lineId] ?? []).map(p => (p.id === id ? { ...p, ...patch } : p)) }),
-    removePart: (lineId: string, id: string) => setParts({ ...parts, [lineId]: (parts[lineId] ?? []).filter(p => p.id !== id) }),
+    /** Typed in place: shown at once, saved once typing pauses. */
+    patchPart: (lineId: string, id: string, patch: Partial<StockPart>) => {
+      setLine(lineId, (state.parts[lineId] ?? []).map(p => (p.id === id ? { ...p, ...patch } : p)));
+      const t = typing.get(id);
+      if (t) clearTimeout(t.timer);
+      const merged = { ...t?.patch, ...patch };
+      typing.set(id, { patch: merged, timer: setTimeout(() => {
+        typing.delete(id);
+        api(`/api/trust-stock/products/${id}`, 'PATCH', merged).catch(refused);
+      }, 600) });
+    },
+    removePart: async (lineId: string, id: string) => {
+      setLine(lineId, (state.parts[lineId] ?? []).filter(p => p.id !== id));
+      try { await api(`/api/trust-stock/products/${id}`, 'DELETE'); } catch (e) { refused(e); }
+    },
   };
 }
 
-// ── Stock maths ──
+// ── Stock maths (the Trust System's rules: base = target stock, reorder point = reorderAt % of it) ──
 export const onHand = (p: StockPart) => Math.max(0, (p.received ?? 0) - p.taken + p.returned);
 export const available = (p: StockPart) => Math.max(0, onHand(p) - p.reserved);
 export const used = (p: StockPart) => Math.max(0, p.taken - p.returned);
-/** On hand as a share of what was received. */
-export const remainingPct = (p: StockPart) => (p.received ? Math.round((onHand(p) / p.received) * 100) : 0);
-/** Pieces at which to reorder: reorderAt % of target. */
-export const reorderPcs = (p: StockPart) => Math.ceil((p.target * p.reorderAt) / 100);
-/** Quantity to order to get back to target, once at or below the reorder point. */
-export const toOrder = (p: StockPart) => (p.received != null && available(p) <= reorderPcs(p) ? Math.max(0, p.target - available(p)) : 0);
+const base = (p: StockPart) => p.target || p.received || 0;
+/** Available as a share of the target stock (or of what was received when there is no target). */
+export const remainingPct = (p: StockPart) => (p.received != null && base(p) ? Math.round((available(p) / base(p)) * 100) : 0);
+/** Pieces at which to reorder: reorderAt % of the target. */
+export const reorderPcs = (p: StockPart) => Math.floor((base(p) * p.reorderAt) / 100);
 
 export function partStatus(p: StockPart): PartStatus {
   if (p.received == null) return 'pending';
-  const a = available(p);
-  if (a <= 0) return 'out';
-  const at = reorderPcs(p);
-  if (a <= at) return 'reorder';
-  if (a <= at * 1.5) return 'watch';
+  if (available(p) <= 0) return 'out';
+  const pct = base(p) ? available(p) / base(p) : 0;
+  const r = p.reorderAt / 100;
+  if (pct <= r) return 'reorder';
+  if (pct <= 2 * r) return 'watch';
   return 'healthy';
 }
+/** Quantity to order to get back to target, once at or below the reorder point. */
+export const toOrder = (p: StockPart) => {
+  const st = partStatus(p);
+  return st === 'reorder' || st === 'out' ? Math.max(0, (p.target || p.ordered) - available(p)) : 0;
+};
