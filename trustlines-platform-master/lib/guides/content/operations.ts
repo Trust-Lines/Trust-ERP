@@ -94,6 +94,20 @@ export const OPERATIONS_GUIDES: GuideMap = {
     ],
     data: [t('Invoices and payments in T-ERP, plus the amounts from the Trust System Production board.', 'T-ERP\'deki faturalar ve ödemeler ile Trust System Production panosundaki tutarlar.')],
   },
+  '/supplier-total': {
+    title: t('Supplier Total', 'Supplier Total'),
+    purpose: t('What the company owes each supplier: production price, paid, due now and due later, in USD and TL. Read only.', 'Şirketin her tedarikçiye borcu: üretim tutarı, ödenen, şimdi ödenecek ve ileride ödenecek; USD ve TL olarak. Yalnızca okunur.'),
+    steps: [
+      t('The strip at the top shows the grand totals. Each table row is a supplier; click it to see Projects, Direct Order, Missing & Extra and Trust Stock separately.', 'Üstteki şerit genel toplamları gösterir. Tablodaki her satır bir tedarikçidir; Projects, Direct Order, Missing & Extra ve Trust Stock\'u ayrı görmek için tıklayın.'),
+      t('"Due now" is what must be paid now: signed and ready items in full, or the advance (payment rule %) of items waiting for payment. "Due later" is everything not signed or not ready yet.', '"Due now" şimdi ödenmesi gerekendir: imzalı ve hazır kalemlerin tamamı veya ödeme bekleyen kalemlerin avansı (payment rule %). "Due later" henüz imzalanmamış ya da hazır olmayan her şeydir.'),
+      t('A red number means more was paid than the price. The red "items to fix" button lists every payment that does not fit its price, and payment rules that cannot be read.', 'Kırmızı rakam, fiyattan fazla ödendiği anlamına gelir. Kırmızı "items to fix" düğmesi fiyatına uymayan tüm ödemeleri ve okunamayan ödeme kurallarını listeler.'),
+      t('Search a supplier, show only those with something due now, or show the suppliers with no items too. "Export Excel" downloads the table and the check list.', 'Tedarikçi arayın, yalnızca şimdi ödenecek olanları gösterin veya hiç kalemi olmayan tedarikçileri de açın. "Export Excel" tabloyu ve kontrol listesini indirir.'),
+    ],
+    data: [
+      t('Computed live from the Production Board (linked with the Trust System) and Trust Stock. Price is the invoice when entered, else the PF; paid is Paid 1 + Paid 2.', 'Production Board (Trust System ile bağlı) ve Trust Stock\'tan canlı hesaplanır. Fiyat, girildiyse fatura, yoksa PF\'tir; ödenen Paid 1 + Paid 2\'dir.'),
+      t('Deleted items, projects and cases are left out.', 'Silinmiş kalemler, projeler ve case\'ler dahil edilmez.'),
+    ],
+  },
   '/expenses': {
     title: t('Expenses', 'Giderler'),
     purpose: t('Project and company expenses, and whether they are paid.', 'Proje ve şirket giderleri ve ödenip ödenmedikleri.'),

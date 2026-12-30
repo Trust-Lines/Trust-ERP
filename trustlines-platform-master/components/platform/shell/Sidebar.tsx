@@ -59,6 +59,7 @@ import {
   ChartNoAxesCombined,
   Boxes,
   UserRound,
+  Calculator,
 } from 'lucide-react';
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip';
 import type { UserRole } from '@/types/database';
@@ -195,6 +196,8 @@ const OPERATIONS_NAV: (NavItem & { internal?: boolean })[] = [
   { label: 'Trust Stock', href: '/trust-stock', icon: Boxes,          perm: 'page.management', internal: true },
   { label: 'Clients',     href: '/clients',     icon: Building2,      perm: 'page.clients',    internal: true },
   { label: 'Suppliers',   href: '/suppliers',   icon: Package,        perm: 'page.suppliers',  internal: true },
+  // Vendor prices and balances (PF codes): never tlines_pm.
+  { label: 'Supplier Total', href: '/supplier-total', icon: Calculator, perm: 'page.supplier_total', internal: true },
   { label: 'QC',          href: '/qc',          icon: ClipboardCheck, perm: 'page.qc',         internal: true },
   { label: 'Management',  href: '/management',  icon: Gauge,          perm: 'page.management', internal: true },
 ];

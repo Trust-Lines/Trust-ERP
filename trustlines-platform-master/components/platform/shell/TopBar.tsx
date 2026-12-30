@@ -54,6 +54,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/expenses': 'Finance & Expenses',
   '/management': 'Operations Management',
   '/trust-stock': 'Trust Stock',
+  '/supplier-total': 'Supplier Total',
   '/team': 'Team & Staff',
   '/roles': 'Roles & Permissions',
   '/audit': 'Audit & Security Log',
