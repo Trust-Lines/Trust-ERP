@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+Page guides: a Guide button in the top bar opens the current page's user guide (what it is for, how to use it, where its data comes from) in English or Turkish; guides for every platform page in lib/guides, with a test that no page is left without one.
+
 Stock Overview redesigned on the design system and the Production Board's table look: one quantity strip, status filters with counts (replace the coloured KPI blocks + tabs), folding bands per stock order with Add item / View PDF kept on screen, right-aligned numbers, one-line dimensions, remaining bar, ToneChip statuses (status tokens only); STOCK-STOCK double prefix fixed. Board dates (shortDate) now DD/MM/YYYY.
 
 Trust Stock View PDF is view only: the PF PDF streams inline through /api/trust-stock/items/:id/pdf (no Dropbox link) and opens in the canvas viewer (FileViewer viewOnly / ProtectedPdf) — no download, print or new tab.

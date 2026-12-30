@@ -8,6 +8,7 @@ import type { UserRole } from '@/types/database';
 import { AI_STATE_EVENT, OPEN_AI_EVENT } from '@/components/platform/ai/TrustLinesAI';
 import { UserMenu } from './UserMenu';
 import { PageSearch } from './PageSearch';
+import { PageGuide } from './PageGuide';
 import { buildNavSections, roleLabel } from './Sidebar';
 
 // Design: Figma "TRUST-LINES ERP" → "Shell (Task 11)" → "Global top bar" (101:12543), light + dark;
@@ -129,6 +130,8 @@ export function TopBar({
 
       {/* ── Right: notifications & account ─────────────────────── */}
       <div className="flex shrink-0 items-center gap-5">
+        <PageGuide />
+
         <Link
           href="/workspace/notifications"
           className="relative grid h-[37px] w-[41px] place-items-center rounded-md text-secondary-700 transition-colors hover:text-primary-500 dark:text-primary-50 dark:hover:text-primary-200"
