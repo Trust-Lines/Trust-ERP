@@ -7,7 +7,9 @@ export type ColumnKey =
   | 'std' | 'etd' | 'rtd' | 'rtr' | 'rdy' | 'ftd' | 'snd'
   | 'multiplier' | 'poUsd'
   | 'pfUsd' | 'pfTl' | 'invoice' | 'invoiceTl' | 'expensesUsd' | 'expensesTl'
-  | 'paymentRule' | 'containerNo' | 'containerDate';
+  | 'paymentRule' | 'containerNo' | 'containerDate'
+  // Trust Stock only: the line's own PO / invoice number.
+  | 'orderNo';
 
 export const COLUMN_LABELS: Record<ColumnKey, string> = {
   projectNo: 'Project No', type: 'Type', pfCode: 'PF Code', vendor: 'Vendor',
@@ -15,7 +17,7 @@ export const COLUMN_LABELS: Record<ColumnKey, string> = {
   status: 'Status', std: 'STD', etd: 'ETD', rtd: 'RTD', rtr: 'RTR', rdy: 'RDY',
   ftd: 'FTD', snd: 'SND', multiplier: 'MULTIPLIER', poUsd: 'PO / USD', pfUsd: 'PF USD', pfTl: 'PF TL', invoice: 'INV/USD',
   invoiceTl: 'INV/TL', expensesUsd: 'EXPENSES / USD', expensesTl: 'EXPENSES / TL',
-  paymentRule: 'Payment Rule', containerNo: 'Container No', containerDate: 'Container Date',
+  paymentRule: 'Payment Rule', containerNo: 'Container No', containerDate: 'Container Date', orderNo: 'Order No',
 };
 
 export const COLUMN_WIDTHS: Record<ColumnKey, number> = {
@@ -23,7 +25,7 @@ export const COLUMN_WIDTHS: Record<ColumnKey, number> = {
   poSignStatus: 140, pfSignStatus: 140, status: 140,
   std: 140, etd: 140, rtd: 140, rtr: 140, rdy: 140, ftd: 140, snd: 140,
   multiplier: 120, poUsd: 140, pfUsd: 160, pfTl: 160, invoice: 160, invoiceTl: 160, expensesUsd: 160, expensesTl: 160,
-  paymentRule: 180, containerNo: 140, containerDate: 140,
+  paymentRule: 180, containerNo: 140, containerDate: 140, orderNo: 140,
 };
 
 export const DEFAULT_VISIBLE_COLUMNS: ColumnKey[] = [
@@ -124,6 +126,8 @@ export interface PItem {
   invoice?: number | string | null; invoiceTl?: number | string | null;
   expensesUsd?: number | string | null; expensesTl?: number | string | null;
   paymentRule?: string | null;
+  /** Trust Stock: the line's own PO / invoice number. */
+  orderNo?: string | null;
   containerNo?: string | null;
   containerDate?: string | null;
   /** Payments page only (/api/production/board?payments=1): the accounting "green table". */

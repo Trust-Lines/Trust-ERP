@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { requireTrustStock } from '@/lib/trustStock/guard';
-import { itemFromRow, partFromRow } from '@/lib/trustStock/model';
+import { boardItemFromRow, itemFromRow, partFromRow, stockSections } from '@/lib/trustStock/model';
 
 export const dynamic = 'force-dynamic';
 
-/** The Trust Stock page: stock batches, their PF lines and each line's products (with what was taken). */
+/** The Trust Stock page: the board (sections), and stock batches / lines / products for Stock Contents. */
 export async function GET() {
   const { admin, deny } = await requireTrustStock();
   if (deny) return deny;
@@ -29,5 +29,9 @@ export async function GET() {
   const itemsBy = new Map<string, Row[]>();
   for (const x of (i.data ?? []) as Row[]) itemsBy.set(x.group_id, [...(itemsBy.get(x.group_id) ?? []), x]);
   const stocks = ((g.data ?? []) as Row[]).map(s => ({ id: s.id, code: s.code, items: (itemsBy.get(s.id) ?? []).map(itemFromRow) }));
-  return NextResponse.json({ stocks, parts });
+  const supplierIds = [...new Set(((i.data ?? []) as Row[]).map(x => x.vendor_id).filter(Boolean))];
+  const { data: sup } = supplierIds.length ? await admin.from('suppliers').select('id, code, name').in('id', supplierIds) : { data: [] };
+  const supplierBy = new Map(((sup ?? []) as Row[]).map(s => [s.id, { code: s.code ?? null, name: s.name ?? null }]));
+  const sections = stockSections((g.data ?? []) as Row[], ((i.data ?? []) as Row[]).map(x => boardItemFromRow(x, x.vendor_id ? supplierBy.get(x.vendor_id) ?? null : null)));
+  return NextResponse.json({ stocks, parts, sections });
 }

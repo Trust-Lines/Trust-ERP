@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { PItem, PProject, PSection } from '@/lib/production/boardModel';
 import { FIELD, type EditKind, type OpenMenu } from './StatusCells';
+import { useBoardConfig } from './boardConfig';
 
 /** snake_case field → the PItem key the board reads it from. */
 const camel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
@@ -29,6 +30,7 @@ export interface TypeGroupRef { type: string; projectId: string | null; caseId: 
 export function useBoardActions({ sections, canStatus, onSaved }: {
   sections: PSection[]; canStatus: boolean; onSaved?: () => void;
 }) {
+  const { itemUrl, itemsUrl } = useBoardConfig();
   // Picked values show at once, until the reloaded board has them.
   const [pending, setPending] = useState<Record<string, Partial<PItem>>>({});
   useEffect(() => { setPending({}); }, [sections]);
@@ -52,7 +54,7 @@ export function useBoardActions({ sections, canStatus, onSaved }: {
   async function patchItem(id: string, body: Record<string, unknown>, shown?: Partial<PItem>, opts: { undo?: boolean } = {}) {
     const prev = before(id, body);
     if (shown) setPending(p => ({ ...p, [id]: { ...p[id], ...shown } }));
-    const res = await fetch(`/api/production/items/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    const res = await fetch(itemUrl(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     const b = await res?.json().catch(() => ({}));
     onSaved?.();
     if (!res?.ok) { const msg = b?.error ?? 'Could not save'; toast.error(msg); throw new Error(msg); }
@@ -73,7 +75,7 @@ export function useBoardActions({ sections, canStatus, onSaved }: {
     let failed = 0;
     let why: string | null = null;
     for (const [i, id] of ids.entries()) {
-      const res = await fetch(`/api/production/items/${id}`, {
+      const res = await fetch(itemUrl(id), {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       }).catch(() => null);
       if (res?.ok) { done.push(prevs[i]); continue; }
@@ -93,7 +95,7 @@ export function useBoardActions({ sections, canStatus, onSaved }: {
     let failed = 0;
     for (const r of step.rows) {
       setPending(p => ({ ...p, [r.id]: { ...p[r.id], ...show(r.body) } }));
-      const res = await fetch(`/api/production/items/${r.id}`, {
+      const res = await fetch(itemUrl(r.id), {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r.body),
       }).catch(() => null);
       if (!res?.ok) failed++;
@@ -121,7 +123,7 @@ export function useBoardActions({ sections, canStatus, onSaved }: {
     patchItem(item.id!, { order_type: name }, { orderType: name }).catch(() => {});
 
   async function addItem(g: TypeGroupRef): Promise<string | null> {
-    const res = await fetch('/api/production/items', {
+    const res = await fetch(itemsUrl, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ projectId: g.caseId ? undefined : g.projectId, caseId: g.caseId ?? undefined, type: g.type, customTypeCode: g.customTypeCode ?? undefined }),
     }).catch(() => null);
@@ -131,7 +133,7 @@ export function useBoardActions({ sections, canStatus, onSaved }: {
     return b.item?.id ?? null;
   }
   async function deleteItem(item: PItem) {
-    const res = await fetch(`/api/production/items/${item.id}`, { method: 'DELETE' }).catch(() => null);
+    const res = await fetch(itemUrl(item.id!), { method: 'DELETE' }).catch(() => null);
     if (!res?.ok) { toast.error('Could not delete the row'); throw new Error('delete'); }
     toast.success('Row moved to the trash');
     onSaved?.();

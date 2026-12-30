@@ -7,6 +7,7 @@ import { toNumber, type PItem } from '@/lib/production/boardModel';
 import { remainderFor, rowAccounting, type RowAccounting } from '@/lib/production/paymentsAccounting';
 import type { PayField } from '@/lib/production/paymentFields';
 import { shortDate } from './boardStyles';
+import { useBoardConfig } from './boardConfig';
 
 // ── Payments page (Figma TRUST-LINES ERP "Payments" 935:22284): four cards side by side, 32px
 // apart — Project (the board, T10 red), Accounting (T7), Payments Grand Total (T6) and Invoice &
@@ -61,7 +62,10 @@ export const PAY_COLS: PayCol[] = [
 export const TITLE_H = 52;
 export const GAP_W = 32;
 export const groupCols = (g: PayGroup) => PAY_COLS.filter(c => c.group === g);
-export const startsGroup = (i: number) => i === 0 || PAY_COLS[i - 1].group !== PAY_COLS[i].group;
+/** The payment cards a board shows (BoardConfig.payGroups) and their columns, in order. */
+export const payGroupsOf = (groups: PayGroup[]) => PAY_GROUPS.filter(g => groups.includes(g.group));
+export const payCols = (groups: PayGroup[]) => PAY_COLS.filter(c => groups.includes(c.group));
+export const startsGroup = (cols: PayCol[], i: number) => i === 0 || cols[i - 1].group !== cols[i].group;
 // Dollars in the T6 green, lira in the orange of the design (--pay-usd-fg / --pay-tl-fg).
 const moneyFg = (k: PayKind) => (k === 'usd' ? 'var(--pay-usd-fg)' : 'var(--pay-tl-fg)');
 const payMoney = (kind: PayKind, n: number) => `${kind === 'usd' ? '$' : '₺'} ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -81,7 +85,7 @@ export function Gap({ th }: { th?: boolean }) {
 }
 // Spreadsheet lines like the Project card: every column has a right border, the card's first
 // column also its left edge.
-export const edge = (i: number) => cn(startsGroup(i) && 'border-l border-l-ui-divider', 'border-r border-r-ui-divider');
+export const edge = (cols: PayCol[], i: number) => cn(startsGroup(cols, i) && 'border-l border-l-ui-divider', 'border-r border-r-ui-divider');
 function WhiteChip({ children, color, big }: { children: React.ReactNode; color?: string; big?: boolean }) {
   return (
     <span className={cn('inline-flex items-center justify-center whitespace-nowrap rounded-[4px] bg-ui-page-bg font-medium', big ? 'w-full px-2 py-1 text-[16px] text-[var(--color-secondary-700)] dark:text-ui-heading' : 'min-w-[70px] py-1 pl-2.5 pr-2 text-[12px] leading-4')}
@@ -95,8 +99,8 @@ const INPUT = 'w-full min-w-0 rounded-[4px] border border-transparent bg-transpa
 const rawDate = (v: unknown) => (v ? String(v).slice(0, 10) : '');
 const plain = (n: number) => (Math.round(n * 100) / 100).toString();
 
-async function savePayment(id: string, field: PayField, value: string | number | null): Promise<boolean> {
-  const res = await fetch(`/api/payments/items/${id}`, {
+async function savePayment(url: string, field: PayField, value: string | number | null): Promise<boolean> {
+  const res = await fetch(url, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [field]: value }),
   }).catch(() => null);
   if (res?.ok) return true;
@@ -107,6 +111,7 @@ async function savePayment(id: string, field: PayField, value: string | number |
 
 /** One typed cell of the accounting sheet: amount, date, text or the QuickBook toggle. */
 function PayInput({ item, col, a, onSaved }: { item: PItem; col: PayCol; a: RowAccounting; onSaved: () => void }) {
+  const { paymentUrl } = useBoardConfig();
   const field = col.field!;
   const original = col.kind === 'date' ? rawDate(col.get(item, a)) : isMoney(col.kind)
     ? (() => { const v = (item as Record<string, unknown>)[{ paid_usd1: 'paidUsd1', paid_usd2: 'paidUsd2', paid_tl1: 'paidTl1', paid_tl2: 'paidTl2' }[field as 'paid_usd1'] ?? '']; return v == null || v === '' ? '' : plain(toNumber(v as number)); })()
@@ -122,7 +127,7 @@ function PayInput({ item, col, a, onSaved }: { item: PItem; col: PayCol; a: RowA
     const prev = shown;
     setShown(next);
     const value = next === '' ? null : isMoney(col.kind) ? Number(next) : next;
-    if (await savePayment(item.id!, field, value)) onSaved(); else setShown(prev);
+    if (await savePayment(paymentUrl(item.id!), field, value)) onSaved(); else setShown(prev);
   }
 
   if (col.kind === 'qb') {
@@ -176,17 +181,18 @@ function PayInput({ item, col, a, onSaved }: { item: PItem; col: PayCol; a: RowA
 
 /** One board row's cells on the payment cards. */
 export function PayCells({ item, edit, onSaved }: { item: PItem; edit: boolean; onSaved: () => void }) {
+  const cols = payCols(useBoardConfig().payGroups);
   const a = rowAccounting(item);
   return (
     <>
-      {PAY_COLS.map((c, i) => {
+      {cols.map((c, i) => {
         const v = c.get(item, a);
         const n = isMoney(c.kind) ? toNumber(v as number) : 0;
         const typed = edit && !!c.field && !!item.id;
         return (
           <Fragment key={c.key}>
-            {startsGroup(i) && <Gap />}
-            <td className={cn(CELL, edge(i), typed && 'overflow-visible px-2 py-1.5')}>
+            {startsGroup(cols, i) && <Gap />}
+            <td className={cn(CELL, edge(cols, i), typed && 'overflow-visible px-2 py-1.5')}>
               {typed ? <PayInput item={item} col={c} a={a} onSaved={onSaved} />
                 // PF not signed: Remaining says so in red; its TL cell stays empty.
                 : c.key === 'remUsd' && a.notSigned ? <span className="text-[12px] font-semibold uppercase" style={{ color: 'var(--status-t10-fg)' }}>Not signed</span>
@@ -205,9 +211,10 @@ export function PayCells({ item, edit, onSaved }: { item: PItem; edit: boolean; 
 }
 /** A project's band on the payment cards: its colour, white labels over the column pairs. */
 export function PayHeadBand({ style }: { style: React.CSSProperties }) {
+  const groups = payGroupsOf(useBoardConfig().payGroups);
   return (
     <>
-      {PAY_GROUPS.map(g => (
+      {groups.map(g => (
         <Fragment key={g.group}>
           <Gap />
           {g.pills.map(([label, n], pi) => (
@@ -222,9 +229,10 @@ export function PayHeadBand({ style }: { style: React.CSSProperties }) {
 }
 /** A region band on the payment cards: the region colour, nothing written. */
 export function PayBand({ background, top }: { background: string; top: number }) {
+  const groups = payGroupsOf(useBoardConfig().payGroups);
   return (
     <>
-      {PAY_GROUPS.map(g => (
+      {groups.map(g => (
         <Fragment key={g.group}>
           <Gap />
           <td colSpan={groupCols(g.group).length} className="sticky z-[15] border border-ui-divider p-2" style={{ background, top }} />
@@ -235,9 +243,10 @@ export function PayBand({ background, top }: { background: string; top: number }
 }
 /** TOTAL cells: white amount chips; `styleOf` colours each card's part of the row. */
 export function PayTotalCells({ totals, styleOf, labels }: { totals: Record<string, number>; styleOf: (g: PayGroup) => React.CSSProperties; labels?: boolean }) {
+  const groups = payGroupsOf(useBoardConfig().payGroups);
   return (
     <>
-      {PAY_GROUPS.map(g => {
+      {groups.map(g => {
         const cs = groupCols(g.group);
         return (
           <Fragment key={g.group}>
