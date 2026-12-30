@@ -456,6 +456,10 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     if (partial) {
       const info: PartialInfo = { role: 'rest', shipmentId: ship.id, shippedOn: ship.shippedOn, arrivedOn: ship.arrivedOn, twinId: ship.id };
       item.partial = info;
+      // The rows that left stay on this card too, marked: shown in another colour in its window, and
+      // left out of its stage and lateness (the card's stage was worked out from the rest above).
+      const sentKeys = new Set(split!.part.map(i => i.key));
+      item.trustItems = cardItems((p0.items ?? []).map(i => (i.key && sentKeys.has(i.key) ? { ...i, sentEarly: true } : i)), p.projectNo);
       // The shipped rows' card: Partial Shipped, then Ready For Installation once they arrived.
       const part = withRows(p0, split!.part);
       const stage = ship.arrivedOn ? 'ready' as const : 'partial_shipped' as const;
