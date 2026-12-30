@@ -51,6 +51,8 @@ type ByCur = Record<string, number>;
 /** One production row of our project (production_items), money cut to the viewer's level. */
 export interface CardItemDetail {
   id: string;
+  /** A Trust row's key, as on the board card's Trust types (opaque token for PF-blind people): partial shipments match by it. */
+  rowKey?: string;
   type: string;
   source: string | null;
   orderType: string | null;

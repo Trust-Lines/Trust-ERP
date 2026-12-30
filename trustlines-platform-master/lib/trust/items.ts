@@ -26,7 +26,8 @@ export async function loadTrustRowsByNumber(no: string | null): Promise<TrustRow
   if ('error' in conn) return null;
   try {
     const { projects } = await loadTrustProjects({ includeDone: true });
-    const p = projects.find(x => projectNumber(x.projectNo) === no);
+    // The exact number first ("12P-R": its digits alone are shared by 12P-G / 12P-W …).
+    const p = projects.find(x => x.projectNo.trim().toUpperCase() === no.trim().toUpperCase()) ?? projects.find(x => projectNumber(x.projectNo) === no);
     if (!p) return null;
     const res = await fetch(`${conn.base}/projects/${encodeURIComponent(p.id)}/items`, {
       headers: { 'X-API-Key': conn.key }, cache: 'no-store', signal: AbortSignal.timeout(15_000),
