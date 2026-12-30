@@ -887,8 +887,10 @@ const COUNT_TILES: { label: string; keys: string[]; icon: React.ReactNode; color
   { label: 'Completed', keys: ['completed'], icon: <CircleCheck strokeWidth={1.5} />, color: 'var(--color-success-normal)', onColor: 'var(--color-success-light)' },
 ];
 
-function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, lockedPms, dates, datesInBar, kpis, counts = false, pageScroll = false, gantt, stageSpells, salesView = false, archive = false }: {
+function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, lockedPms, dates, datesInBar, kpis, counts = false, pageScroll = false, gantt, stageSpells, salesView = false, archive = false, headActions = null }: {
   columns: BoardColumn[]; onOpen: OpenCard;
+  /** Extra buttons next to Print (the "New won deals" alarm). */
+  headActions?: React.ReactNode;
   /** Show the Archive button (the "Archive dashboard cards" switch). */
   archive?: boolean;
   /** Sales roles: open on Clients + Leads, without the Trust PM / T-Lines PM filters. */
@@ -1199,6 +1201,7 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, locked
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           {datesInBar && <DateFilters {...dates} />}
+          {!showGantt && headActions}
           {!showGantt && <BoardPrintButton getData={getReport} viewLabel={viewLabel} />}
           {archive && !showGantt && <BoardArchiveButton />}
           {collapseAll && !showGantt && (
@@ -1257,7 +1260,9 @@ function Board({ columns: regionColumns, onOpen, accounts, byPm: offerPm, locked
   );
 }
 
-export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, canPartialShip = false, hideTlines = false, lockedPms, countTiles = true, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null, newProjectHref = null }: {
+export function BranchBoard({ columns, stageSpells = {}, salesView = false, assignees, canEdit, canCreateTask, top, trustError, users = [], canAssign = false, canEditTrustTasks = false, canSetStage = false, canSetInstallDate = false, canArchive = false, canEditTimeline = false, canPartialShip = false, hideTlines = false, lockedPms, countTiles = true, heading, subheading, accounts = false, byPm = false, layout = 'board', kpis, companyEdit = 'none', gantt, meId = null, newProjectHref = null, headActions = null }: {
+  /** Extra buttons next to Print (the "New won deals" alarm). */
+  headActions?: React.ReactNode;
   /** "+ New project" in the heading, when the person may open projects. */
   newProjectHref?: string | null;
   /** /dashboard only: the "View as Gantt chart" toggle and, while it shows, its data. */
@@ -1462,7 +1467,7 @@ export function BranchBoard({ columns, stageSpells = {}, salesView = false, assi
         />
         </>
       ) : (
-        <HideTlinesContext.Provider value={hideTlines}><Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} lockedPms={lockedPms} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard && countTiles} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} archive={canArchive} /></HideTlinesContext.Provider>
+        <HideTlinesContext.Provider value={hideTlines}><Board columns={columns} onOpen={handleOpen} accounts={accounts} byPm={byPm} lockedPms={lockedPms} dates={dates} datesInBar={!isDashboard} kpis={kpis} counts={isDashboard && countTiles} pageScroll={isDashboard} gantt={gantt} stageSpells={stageSpells} salesView={salesView} archive={canArchive} headActions={headActions} /></HideTlinesContext.Provider>
       )}
       {open && <BoardItemView key={open.item.id} item={open.item} section={open.section} focus={open.focus} dealFocus={open.dealFocus} assignees={assignees} canEdit={canEdit} companyEdit={companyEdit}
         staff={trustStaff} everyone={tlinesStaff} hideTlines={hideTlines} meId={meId} canEditTrustTasks={canEditTrustTasks} canSetStage={canSetStage} canEditTimeline={canEditTimeline}

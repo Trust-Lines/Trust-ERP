@@ -11,6 +11,7 @@ import { isBoardStage, type BoardStage } from '@/lib/board/stageOverride';
 
 export const BOARD_PLACEMENT_KEY = 'edit.board_placement';
 /** READY TO START and DEAL CLOSED: the deals the dashboard asks about. */
+// The dashboard's "New won deals" button (next to Print) lists these.
 export const PROMPT_STAGES = ['sales_accepted', 'closed_won'] as const;
 export const PROMPT_STAGE_LABEL: Record<string, string> = { sales_accepted: 'Ready to start', closed_won: 'Deal closed' };
 /** A board code: letters, digits, dashes — "12P-W-ST2", "490", "T1-ST3". */

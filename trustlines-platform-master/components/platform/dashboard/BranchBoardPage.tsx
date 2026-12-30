@@ -187,7 +187,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
   const mayAssign = boardAssignAllowed(userRole, myPerms, coordinator);
   // Company on any card without one: Roles → "Set the company of any dashboard card", or a Coordinator.
   const mayCompanyAny = boardRightAllowed(BOARD_COMPANY_KEY, userRole, myPerms, coordinator);
-  // Deals moved to Ready to start / Deal closed ask to go on the board: Roles → "Add deals to the
+  // Deals moved to Ready to start / Deal closed ask to go on the board (an alarm button next to Print): Roles → "Add deals to the
   // T-Lines board" (GM and ops manager until set), or a Coordinator (board_deal_placements, 197).
   const prompts = boardRightAllowed(BOARD_PLACEMENT_KEY, userRole, myPerms, coordinator) ? <WonDealPrompts /> : null;
   const visibleRegions = REGIONS.filter(r => regionAllows(assignedRegions, r.code));
@@ -1092,6 +1092,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       accounts
       byPm
       newProjectHref={newProjectHref}
+      headActions={prompts}
       gantt={gantt}
       layout={layout}
       kpis={dashboardKpis}
@@ -1117,8 +1118,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
       // A server element passed as a prop into a client component is checked like a list child in
       // dev (React 19 / Next 16) — the key only silences that false "unique key" warning.
       top={isDashboard
-        ? <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><DailyOverview fullName={profile?.full_name ?? ''} role={userRole} />{alertsStrip}{prompts}</div>
-        : <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><TopSummaryRow fullName={profile?.full_name ?? ''} role={userRole} kpis={kpis} />{prompts}</div>}
+        ? <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><DailyOverview fullName={profile?.full_name ?? ''} role={userRole} />{alertsStrip}</div>
+        : <div key="top-summary"><LiveRefresh name="tlines-pm" tables={['documents', 'document_approvals', 'projects', 'opportunities']} /><TopSummaryRow fullName={profile?.full_name ?? ''} role={userRole} kpis={kpis} /></div>}
     />
   );
 }

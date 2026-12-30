@@ -50,7 +50,7 @@ export async function GET(req: Request) {
     const { list, missing: noTable } = await loadPlacements(admin);
     if (noTable) return NextResponse.json({ deals: [], missingTable: true });
     const deals = pendingPrompts((data ?? []) as { id: string }[], list);
-    return NextResponse.json({ deals: deals.slice(0, 30), total: deals.length });
+    return NextResponse.json({ deals: deals.slice(0, 100), total: deals.length });
   }
 
   const kind = q.get('kind'), id = q.get('id') ?? '';
