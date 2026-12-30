@@ -8,7 +8,6 @@ import { permCan } from '@/lib/permissions/catalog';
 import {
   IconCRM,
   IconProjects,
-  IconCustomers,
   IconOperations,
   IconDesign,
   IconSales,
@@ -41,7 +40,6 @@ export interface WorkspaceModuleDef {
 const WORKSPACE_MODULES: WorkspaceModuleDef[] = [
   { key: 'crm',        label: 'CRM',               subtitle: 'Manage relationships',     href: '/leads',           perm: 'page.leads',           icon: IconCRM, isBookmarked: true },
   { key: 'projects',   label: 'Projects',          subtitle: 'Active projects',          href: '/projects',        perm: 'page.projects',        icon: IconProjects, pillBadge: '1 active' },
-  { key: 'customers',  label: 'Customers',         subtitle: 'Customer directory',       href: '/customers',       perm: 'page.customers',       icon: IconCustomers },
   { key: 'operations', label: 'Operations',        subtitle: 'Process management',       href: '/approvals',       perm: 'page.approvals',       icon: IconOperations },
   { key: 'design',     label: 'Design',            subtitle: 'Brand & assets',           href: '/design',          perm: 'page.design',          icon: IconDesign },
   { key: 'sales',      label: 'Sales',             subtitle: 'Pipeline & revenue',       href: '/sales-dashboard', perm: 'page.sales_dashboard', icon: IconSales },
