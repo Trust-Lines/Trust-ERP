@@ -37,7 +37,7 @@ import { SERVICE_LINES, serviceLineLabel } from '@/lib/regions';
 import { HEADING } from '@/components/platform/shared/panelStyles';
 import { BOARD_STAGES, BOARD_STAGE_LABEL, isBoardStage } from '@/lib/board/stageOverride';
 import { opensInTrust, trustOpenWarning } from '@/lib/board/handoverRule';
-import { isoDateToUS as fmtDate } from '@/lib/formatters';
+import { isoDateToDMY as fmtDate } from '@/lib/formatters';
 
 // Design: Figma "TRUST-LINES ERP" → "Page content" (node 359:25337, new version 908:25017) — the
 // popup a dashboard card opens. Under the heading: T Lines Tasks and Trust Lines Tasks. Left: one tab

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { RotateCcw, Search, TriangleAlert, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DMY_TIME, DMY } from '@/lib/formatDate';
 
 export interface ProspectTrashRow {
   id: string;
@@ -58,8 +59,8 @@ interface TrashItem {
   purgeUrl: string;
 }
 
-const DATE_TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
-const DATE_ONLY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const DATE_TIME = DMY_TIME;
+const DATE_ONLY = DMY;
 
 function autoDeleteDate(deletedAt: string, daysLeft: number, purgeDays: number): string {
   if (daysLeft <= 0) return 'Due for removal';

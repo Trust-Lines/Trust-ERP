@@ -1,6 +1,7 @@
 'use client';
 
 import { platformLabel } from '@/lib/marketing/prWorkspace';
+import { DMY_UTC } from '@/lib/formatDate';
 
 // Shared pieces of the Marketing & PR workspace (Social Media, Calendar). Same Figma styling
 // as Marketing Home / Trash: secondary-700 headings, ui-* surface tokens, 10px panels.
@@ -39,7 +40,7 @@ export function PlatformMark({ platform, size = 24 }: { platform: string; size?:
 export const NUMBER = new Intl.NumberFormat('en-US');
 export const fmtNumber = (n: number | null | undefined) => (n === null || n === undefined ? '—' : NUMBER.format(n));
 
-const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const DAY = DMY_UTC;
 /** YYYY-MM-DD → "Oct 27, 2026" without time-zone drift (DATE columns). */
 export const fmtDay = (iso: string | null | undefined) => (iso ? DAY.format(new Date(`${iso}T00:00:00Z`)) : '—');
 

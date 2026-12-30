@@ -6,6 +6,7 @@ import { roleLabel } from '@/components/platform/shell/Sidebar';
 import { cn } from '@/lib/utils';
 import { MyDayCard } from './MyDayCard';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { formatDay } from '@/lib/formatDate';
 
 // Top of the dashboard, Figma "ops_manager" (node 376:31510): greeting + My Tasks, then the KPI row.
 
@@ -68,7 +69,7 @@ function GreetingCard({ fullName, role }: { fullName: string; role: string }) {
         <CalendarDays size={51} strokeWidth={1.25} aria-hidden className="shrink-0" />
         <div suppressHydrationWarning>
           <p suppressHydrationWarning className="m-0 text-[16px] font-medium leading-[1.35]">{now.toLocaleDateString('en-GB', { weekday: 'long' })}</p>
-          <p suppressHydrationWarning className="m-0 text-[24px] font-semibold leading-normal">{now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          <p suppressHydrationWarning className="m-0 text-[24px] font-semibold leading-normal">{formatDay(now)}</p>
         </div>
       </div>
     </div>

@@ -8,6 +8,7 @@ import { compressImage, MAX_UPLOAD_BYTES } from '@/lib/client/compressImage';
 import { uploadImageDirect } from '@/lib/client/directDropboxUpload';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ModalPanel } from '@/components/ui/modal';
+import { formatDay } from '@/lib/formatDate';
 
 interface ContactNote {
   id: string; prospect_contact_id: string; author_name: string | null; author_id?: string | null;
@@ -179,7 +180,7 @@ export function ProspectQuickView({ prospectId, onClose, canEdit, embedded = fal
                         <span style={{ fontWeight: 600, fontSize: 12.5 }}>{n.author_name || 'Unknown'}</span>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ color: 'var(--fg-subtle)', fontSize: 11 }}>
-                            {n.source_created_at ? new Date(n.source_created_at).toLocaleDateString('en-US') : ''}
+                            {n.source_created_at ? formatDay(n.source_created_at) : ''}
                           </span>
                           {n.author_id && n.author_id === viewerId && editingId !== n.id && (
                             <button onClick={() => { setEditingId(n.id); setEditDraft(n.body); }} title="Edit" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--fg-faint)', padding: 0, display: 'flex' }}>

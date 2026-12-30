@@ -4,6 +4,7 @@ import { MultiFilter } from '@/components/platform/production/MultiFilter';
 import { StatusPill, statusText } from './StatusPill';
 import { BoardPrintButton, type ReportData } from './BoardPrint';
 import type { ReportColumn, ReportRow, ReportStage } from '@/lib/pdf/BoardReportPdf';
+import { formatDate } from '@/lib/formatDate';
 
 /** A board colour (often "var(--board-…)") as a plain colour for the PDF, read from the light theme. */
 function printColors(): (c: string | undefined, fallback: string) => string {
@@ -269,7 +270,7 @@ export interface BoardColumn {
 /** "Nov 21, 2026" from yyyy-mm-dd. */
 function fmtShort(iso: string): string {
   const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  return Number.isNaN(d.getTime()) ? iso : formatDate(d);
 }
 
 function dateParts(iso: string | null): [string, string, string] | null {

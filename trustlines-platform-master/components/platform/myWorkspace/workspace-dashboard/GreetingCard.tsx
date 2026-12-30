@@ -2,9 +2,10 @@
 
 import { CalendarDays } from 'lucide-react';
 import { roleLabel } from '@/components/platform/shell/Sidebar';
+import { DMY } from '@/lib/formatDate';
 
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
-const LONG_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const LONG_DATE = DMY;
 
 export function GreetingCard({ userName, role, now }: { userName: string; role: string; now: Date }) {
   const greeting = now.getHours() < 12 ? 'Good Morning,' : now.getHours() < 18 ? 'Good Afternoon,' : 'Good Evening,';

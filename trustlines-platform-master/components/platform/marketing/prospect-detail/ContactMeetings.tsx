@@ -5,6 +5,7 @@ import { CalendarDays, FileText, Plus, Video } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ScheduleMeetingDialog } from '@/components/platform/meetings/ScheduleMeetingDialog';
+import { formatDate } from '@/lib/formatDate';
 
 // Contact → Emails & activity → Meetings: every meeting the team had (or has booked) with this
 // Contact, from the connected Google Calendars, and "Schedule meeting" with a Meet link.
@@ -43,7 +44,7 @@ export function ContactMeetings({ prospectId, contactName, emails, canEdit }: {
       <div className="min-w-0 flex-1">
         <div className="truncate text-[13px] font-semibold text-ui-heading">{m.title}</div>
         <div className="text-[12px] text-ui-text-secondary">
-          {m.all_day ? new Date(m.starts_at).toLocaleDateString('en-US', { timeZone: 'UTC' }) : WHEN.format(new Date(m.starts_at))}
+          {m.all_day ? formatDate(m.starts_at) : WHEN.format(new Date(m.starts_at))}
           {people[m.user_id] ? ` · ${people[m.user_id]}` : ''}
         </div>
       </div>

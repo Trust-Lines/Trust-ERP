@@ -11,6 +11,7 @@ import { DOC_STATUS_TAG } from '@/lib/status/tags';
 import { FilesEmptyState } from '@/components/platform/shared/FilesEmptyState';
 import { feedback } from '@/components/ui/feedback-toast';
 import { useDropboxLink } from '@/hooks/use-dropbox-link';
+import { formatDay } from '@/lib/formatDate';
 
 interface Props {
   documents:       DocumentRow[];
@@ -230,7 +231,7 @@ export function DocumentTable({ documents, userRole, projectId, projectCode, dro
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--fg-subtle)', marginTop: 2 }}>
                         {doc.file_size_bytes ? `${(doc.file_size_bytes / 1024).toFixed(0)} KB · ` : ''}
-                        {new Date(doc.uploaded_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
+                        {formatDay(doc.uploaded_at)}
                       </div>
                     </div>
                     <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--fg-subtle)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>

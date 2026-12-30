@@ -4,7 +4,7 @@ import * as React from 'react';
 import { AlarmClock, CalendarX, ChevronDown, ChevronRight, Flag } from 'lucide-react';
 import { BOARD_STAGE_LABEL, isBoardStage } from '@/lib/board/stageOverride';
 import { PHASE_LABEL, STAGE_PHASE, timelineChip, type CardTimeline } from '@/lib/board/timeline';
-import { isoDateToUS as fmtDate } from '@/lib/formatters';
+import { isoDateToDMY as fmtDate } from '@/lib/formatters';
 import type { BoardCardItem, BoardColumn, BoardSection } from './BranchBoard';
 
 // Dashboard stage deadlines (lib/board/timeline.ts): the warning chip on a card, and the strip at

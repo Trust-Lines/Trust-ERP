@@ -16,6 +16,7 @@ import {
 } from '@/lib/design/designProjects';
 import { DESIGN_STAGE_ICON, DESIGN_STAGE_TONE, REGION_COLOR, REGION_SHORT } from '@/components/platform/design/designTones';
 import { DesignCardView } from '@/components/platform/design/DesignCardView';
+import { formatDay } from '@/lib/formatDate';
 
 interface Person { id: string; full_name: string }
 interface Props {
@@ -42,7 +43,7 @@ function openChipSelect(e: React.MouseEvent<HTMLDivElement>) {
 }
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return formatDay(iso);
 }
 
 function daysSince(iso: string, today: string): number {

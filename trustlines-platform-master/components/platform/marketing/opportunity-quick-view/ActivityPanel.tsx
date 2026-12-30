@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { HEADING } from '@/components/platform/shared/panelStyles';
 import type { NeedNote } from './types';
 import type { DealComments } from './useDealComments';
+import { formatDay } from '@/lib/formatDate';
 
 function NoteCard({ n, imageLink, canEdit, onDelete, onOpenImage }: {
   n: NeedNote;
@@ -26,7 +27,7 @@ function NoteCard({ n, imageLink, canEdit, onDelete, onOpenImage }: {
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="text-[11.5px] text-ui-text-secondary">
-            {n.source_created_at ? new Date(n.source_created_at).toLocaleDateString('en-US') : ''}
+            {n.source_created_at ? formatDay(n.source_created_at) : ''}
           </span>
           {canEdit && (
             <button type="button" onClick={onDelete} title="Delete" aria-label="Delete comment"

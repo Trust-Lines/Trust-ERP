@@ -15,6 +15,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { Modal, ModalContent } from '@/components/ui/modal';
 import { pct } from '@/lib/email/campaigns';
 import { PANEL, TD_CLS, TH_CLS, fmtNumber, sendJson } from '../pr/shared';
+import { DMY_TIME } from '@/lib/formatDate';
 
 // Email Campaigns → "Sent emails": how many emails went out, to how many people, by whom,
 // and every single one (campaign or one-to-one) with what it said.
@@ -37,7 +38,7 @@ const STATUSES = [
   { value: '', label: 'Any status' }, { value: 'sent', label: 'Delivered' }, { value: 'opened', label: 'Opened' }, { value: 'clicked', label: 'Clicked' },
   { value: 'unsubscribed', label: 'Unsubscribed' }, { value: 'failed', label: 'Failed' }, { value: 'queued', label: 'Waiting to send' },
 ];
-const WHEN = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const WHEN = DMY_TIME;
 const rate = (v: number | null) => (v === null ? '—' : `${v}%`);
 
 export function SentEmails() {

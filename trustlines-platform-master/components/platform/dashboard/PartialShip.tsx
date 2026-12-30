@@ -8,8 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmModal, Modal, ModalClose, ModalContent, modalSecondaryButtonClass } from '@/components/ui/modal';
 import { typeLabel, type TrustItem } from '@/lib/trust/board';
-import { isoDateToUS as fmtDate } from '@/lib/formatters';
+import { isoDateToDMY as fmtDate } from '@/lib/formatters';
 import type { BoardCardItem, BoardSection } from './BranchBoard';
+import { DateInput } from '@/components/ui/date-input';
 
 // Dashboard card → Partial shipped (board_partial_shipments, migration 181). Part of a project
 // leaves before the rest: pick the rows that shipped. They get their own card (Partial Shipped →
@@ -79,7 +80,7 @@ export function PartialShipBar({ item, section, canEdit, onOpenTwin, onDone }: {
         )}
         {canEdit && p.role === 'part' && !p.arrivedOn && (
           <span className="flex items-center gap-1.5">
-            <input type="date" aria-label="Arrived on" value={arrived} min={p.shippedOn} max={today()} onChange={e => setArrived(e.target.value)}
+            <DateInput type="date" aria-label="Arrived on" value={arrived} min={p.shippedOn} max={today()} onChange={e => setArrived(e.target.value)}
               className="h-7 rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2 text-[12px] text-ui-heading" />
             <Button size="sm" loading={busy} onClick={() => void run({ id: p.shipmentId, action: 'arrived', date: arrived }, `${no}: the shipped part is Ready For Installation`)}>
               <PackageCheck /> Arrived
@@ -140,7 +141,7 @@ function PickRows({ open, item, rows, onClose, onSaved }: {
         <div className="flex flex-col gap-3">
           <label className="flex w-fit items-center gap-2 text-[13px] font-medium text-ui-body">
             Shipped on
-            <input type="date" value={date} max={today()} onChange={e => setDate(e.target.value)}
+            <DateInput type="date" value={date} max={today()} onChange={e => setDate(e.target.value)}
               className="h-8 rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2 text-[13px] text-ui-heading" />
           </label>
           <div className="max-h-[50vh] overflow-y-auto rounded-[8px] border border-solid border-ui-divider">

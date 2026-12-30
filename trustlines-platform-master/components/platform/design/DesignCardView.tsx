@@ -20,6 +20,7 @@ import {
   FOLDER_STATE_LABEL, SERVICE_LINE_SHORT, type DesignRow, type DesignStage,
 } from '@/lib/design/designProjects';
 import { DESIGN_STAGE_ICON, DESIGN_STAGE_TONE, REGION_SHORT } from '@/components/platform/design/designTones';
+import { formatDay } from '@/lib/formatDate';
 
 // Design → Projects card. Same pop-up as the dashboard card (BoardItemView, Figma "General Manager"):
 // large panel, number badge in the stage colour, stage strip, fact tiles, panels.
@@ -41,7 +42,7 @@ const draftOf = (r: DesignRow | null): Draft => ({
 const opt = (list: string[]) => [{ value: '', label: '—' }, ...list.map(v => ({ value: v, label: v }))];
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return formatDay(iso);
 }
 
 export function DesignCardView({ row, people, canEdit, today, onClose, asPage = false, canApprove = {} }: {

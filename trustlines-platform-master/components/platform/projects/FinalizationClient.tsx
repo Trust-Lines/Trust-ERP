@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ProjectSubpageHeader } from './ProjectSubpageHeader';
+import { formatDay } from '@/lib/formatDate';
 
 interface Contact { id: string; name: string }
 interface TimelineEvent { kind: string; at: string; title: string; detail?: string }
@@ -201,7 +202,7 @@ export function FinalizationClient({
               <label className="flex items-center gap-2">
                 <span className="text-[12px] font-medium leading-4 text-ui-body">Target Ready Date</span>
                 <DatePicker
-                  aria-label="Target ready date" placeholder="mm/dd/yyyy" disabled={!canEdit || busy}
+                  aria-label="Target ready date" placeholder="dd/mm/yyyy" disabled={!canEdit || busy}
                   className="h-[42px] w-[184px] flex-row-reverse justify-between rounded-[6px] border-ui-input-border bg-ui-input-bg px-3 text-[14px] text-[var(--color-secondary-700)] dark:rounded-[6px] dark:text-ui-heading [&_svg]:size-4"
                   value={parseISODate(site?.target_ready_date)} onValueChange={d => void patchSite({ target_ready_date: toISODate(d) })}
                 />
@@ -239,7 +240,7 @@ export function FinalizationClient({
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="text-[14px] font-semibold tracking-[-0.308px] text-[var(--color-secondary-700)] dark:text-ui-heading">{e.title}</span>
                     <span className="whitespace-pre-wrap text-[12px] leading-4 text-ui-body">
-                      {[EVENT_LABEL[e.kind] ?? e.kind, e.detail, new Date(e.at).toLocaleDateString()].filter(Boolean).join('  ·  ')}
+                      {[EVENT_LABEL[e.kind] ?? e.kind, e.detail, formatDay(e.at)].filter(Boolean).join('  ·  ')}
                     </span>
                   </div>
                 </li>

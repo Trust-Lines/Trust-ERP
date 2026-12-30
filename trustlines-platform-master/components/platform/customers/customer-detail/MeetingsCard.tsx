@@ -9,6 +9,8 @@ import { MEETING_TYPES, cap, type Meeting } from './types';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 import { AddButton, DetailCard, FORM_BOX, IconAction, RowList } from './ui';
+import { DateInput } from '@/components/ui/date-input';
+import { formatDay } from '@/lib/formatDate';
 
 export function MeetingsCard({ meetings, canEdit, contactEmails = [], onSave, onSetStatus, onDelete }: {
   meetings: Meeting[];
@@ -75,7 +77,7 @@ export function MeetingsCard({ meetings, canEdit, contactEmails = [], onSave, on
                   </div>
                   {whereWho && <p className="m-0 break-words text-[11px] leading-[1.4] text-ui-body">{whereWho}</p>}
                   <p className="m-0 text-[11px] leading-[1.4] text-ui-text-secondary">
-                    {when.toLocaleDateString('en-US')} · {when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                    {formatDay(when)} · {when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
                   </p>
                   {m.meet_url && m.status !== 'cancelled' && (
                     <a href={m.meet_url} target="_blank" rel="noreferrer" className="w-fit text-[11px] font-semibold text-ui-link hover:underline">Join Google Meet ↗</a>
@@ -131,7 +133,7 @@ function MeetingForm({ contactEmails, onSave, onCancel }: { contactEmails: strin
             <option value="">—</option>{MEETING_TYPES.map(t => <option key={t} value={t}>{cap(t)}</option>)}
           </Select></div>
         <div><label className="form-label required" style={{ fontSize: 11 }}>Date & time</label>
-          <input type="datetime-local" className="form-input" style={{ fontSize: 13 }} value={f.meeting_at} onChange={set('meeting_at')} /></div>
+          <DateInput type="datetime-local" className="form-input" style={{ fontSize: 13 }} value={f.meeting_at} onChange={set('meeting_at')} /></div>
       </div>
       <div className="mb-2 grid grid-cols-1 gap-2">
         <div><label className="form-label" style={{ fontSize: 11 }}>Location</label><input className="form-input" style={{ fontSize: 13 }} value={f.location} onChange={set('location')} /></div>

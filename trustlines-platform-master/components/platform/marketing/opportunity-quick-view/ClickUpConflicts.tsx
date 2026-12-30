@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { isoDateToUS } from '@/lib/formatters';
+import { isoDateToDMY } from '@/lib/formatters';
 import { OPPORTUNITY_STAGE_LABEL } from '@/lib/marketing/classification';
 
 // Deal pop-up: what ClickUp says differently (clickup_conflicts, migration 167). ClickUp changed a
@@ -24,7 +24,7 @@ const LABEL: Record<string, string> = {
 function show(column: string, v: unknown): string {
   if (v == null || v === '') return '—';
   if (column === 'stage' && typeof v === 'string') return OPPORTUNITY_STAGE_LABEL[v as keyof typeof OPPORTUNITY_STAGE_LABEL] ?? v;
-  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return isoDateToUS(v.slice(0, 10)) ?? v;
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return isoDateToDMY(v.slice(0, 10)) ?? v;
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
   if (Array.isArray(v)) return v.map(x => (typeof x === 'object' && x && 'name' in x ? String((x as { name: unknown }).name) : String(x))).join(', ') || '—';
   return String(v);
@@ -66,7 +66,7 @@ export function ClickUpConflicts({ kind, id, canEdit, onChanged }: { kind: 'oppo
             {r.column === 'kind'
               ? <span>{r.note}</span>
               : <span>ClickUp: <b>{show(r.column, r.clickup)}</b> · here: <b>{show(r.column, r.ours)}</b>{r.note ? ` · ${r.note}` : ''}</span>}
-            <span className="text-[11px] opacity-80">{isoDateToUS(r.at.slice(0, 10))}</span>
+            <span className="text-[11px] opacity-80">{isoDateToDMY(r.at.slice(0, 10))}</span>
             {canEdit && (
               <span className="ml-auto flex gap-1.5">
                 {r.column !== 'kind' && (

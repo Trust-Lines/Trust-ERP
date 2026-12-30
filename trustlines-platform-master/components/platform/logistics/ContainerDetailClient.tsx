@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { formatDay } from '@/lib/formatDate';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -50,9 +51,9 @@ const ACCENT_BTN = 'gap-2 bg-ui-btn-accent pl-3 pr-5 text-[13px] font-medium tex
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** '30 Oct 2026' like the frame's date fields. */
-const dMonY = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+const dMonY = (d: Date) => formatDay(d);
 /** '24/8/2026' like the frame's Loaded Date column. */
-const dmyShort = (iso: string) => { const d = new Date(iso); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
+const dmyShort = (iso: string) => formatDay(iso);
 const toISODate = (d: Date | null) => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : null;
 const parseISODate = (s: string | null) => { if (!s) return null; const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
 

@@ -20,6 +20,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/compone
 import { HEADING } from '@/components/platform/shared/panelStyles';
 import { InviteModal, EditModal, DeleteConfirm } from './TeamMemberModals';
 import { SALES_ROLES, FALLBACK_LABELS, type ProfileRow, type FranchiseRow, type RoleOption, type Props } from './teamShared';
+import { formatDay } from '@/lib/formatDate';
 
 // Figma "Team Members" (node 351:3365).
 const TH = 'px-2.5 text-left text-[12px] font-semibold leading-[1.4] whitespace-nowrap text-ui-body';
@@ -288,7 +289,7 @@ export function TeamPageClient({ profiles: init, clients, franchises: rawFranchi
                         )}
                       </td>
                       <td className="max-w-0 px-2"><p className="m-0 truncate text-[12px] text-ui-body">{(p.manager_id && nameById.get(p.manager_id)) || '—'}</p></td>
-                      <td className="px-2 text-[12px] text-ui-body">{p.created_at ? new Date(p.created_at).toLocaleDateString('en-US') : '—'}</td>
+                      <td className="px-2 text-[12px] text-ui-body">{p.created_at ? formatDay(p.created_at) : '—'}</td>
                       <td className="px-2"><StatusChip active={p.is_active} /></td>
                       <td className="pr-2 text-center">
                         {isOps && (

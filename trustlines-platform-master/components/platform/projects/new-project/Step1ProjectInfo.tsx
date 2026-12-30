@@ -5,6 +5,7 @@ import { Select } from '@/components/platform/shared/Select';
 import { LocationSearch, type GeoResult } from '../LocationSearch';
 import { FieldError, FieldLabel, type ClientRow, type CompanyRow } from './helpers';
 import type { FormHandles } from './formTypes';
+import { DateInput } from '@/components/ui/date-input';
 
 export function Step1ProjectInfo({
   form, isEdit, aiFields, autoCodeMode, watchedCode, watchedServiceId,
@@ -169,7 +170,7 @@ export function Step1ProjectInfo({
 
         <div className="form-group" style={{ marginBottom: 0 }}>
           <FieldLabel required aiField={aiFields.has('closed_deal_date')}>Closed-deal date</FieldLabel>
-          <input className="form-input" type="date" {...register('closed_deal_date')} />
+          <DateInput className="form-input" type="date" {...register('closed_deal_date')} />
           <FieldError msg={errors.closed_deal_date?.message} />
         </div>
 

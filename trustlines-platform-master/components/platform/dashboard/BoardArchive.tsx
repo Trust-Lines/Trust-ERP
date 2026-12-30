@@ -6,8 +6,9 @@ import { toast } from 'sonner';
 import { Archive, ChevronDown, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
 import { Modal, ModalContent, ConfirmModal } from '@/components/ui/modal';
 import { EmptyState } from '@/components/ui/empty-state';
-import { isoDateToUS as fmtDate } from '@/lib/formatters';
+import { isoDateToDMY as fmtDate } from '@/lib/formatters';
 import type { ArchiveRow } from '@/lib/board/archive';
+import { formatDayTime } from '@/lib/formatDate';
 
 // Dashboard → Archive (board_archive, migration 175): the projects taken off the board, who
 // archived them, when and why, and everything the board knew about them. Restore puts a project
@@ -163,7 +164,7 @@ function ArchiveDetails({ id }: { id: string }) {
       <Line k="Installation plan">{installs.length ? installs.map(i => `${i.project_no} ${i.project_name ?? ''} ${i.planned_start ? fmtDate(i.planned_start) : ''}`.trim()).join(' · ') : 'None'}</Line>
       <Line k="Our projects">{projects.length ? projects.map(p => `${p.code}${p.is_archived ? ' (archived)' : ''}`).join(' · ') : 'None'}</Line>
       <Line k="Sales deals">{deals.length ? deals.map(d => `${d.external_project_code ?? ''} ${d.title ?? ''} (${d.external_stage_label ?? d.stage ?? ''})`.trim()).join(' · ') : 'None'}</Line>
-      <Line k="Kept on">{snap.takenAt ? new Date(snap.takenAt).toLocaleString() : '—'}</Line>
+      <Line k="Kept on">{snap.takenAt ? formatDayTime(snap.takenAt) : '—'}</Line>
     </div>
   );
 }

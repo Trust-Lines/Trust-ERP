@@ -10,7 +10,7 @@ import { PageCrumbs } from '@/components/platform/shared/PageCrumbs';
 import { HEADING } from '@/components/platform/shared/panelStyles';
 import { BOARD_STAGES, BOARD_STAGE_LABEL, type BoardStage } from '@/lib/board/stageOverride';
 import type { WonDeal, WonDealsData, WonGroup } from '@/lib/wonDeals/load';
-import { isoDateToUS as fmtDate } from '@/lib/formatters';
+import { isoDateToDMY as fmtDate } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 
 type Tab = 'pending' | 'decided' | 'no_number';

@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Modal, ModalClose, ModalContent, modalSecondaryButtonClass } from '@/components/ui/modal';
 import type { Installation } from '@/lib/installations/compute';
 import type { Candidate } from '@/lib/installations/fromBoard';
+import { DateInput } from '@/components/ui/date-input';
 
 // "Add from projects" (migration 179): pick a dashboard project that isn't (all) at installation
 // yet, tick the Trust types going to installation — or all of them — and the start date. Those
@@ -125,7 +126,7 @@ export function AddFromProjects({ open, today, onClose, onAdded }: {
                 )}
                 <label className="flex flex-col gap-1 text-[12px] font-medium text-ui-text-secondary">
                   Installation start
-                  <input type="date" value={start} onChange={e => setStart(e.target.value)}
+                  <DateInput type="date" value={start} onChange={e => setStart(e.target.value)}
                     className="h-9 rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2 text-[13px] text-ui-body" />
                 </label>
                 {pick.plannedRow && (

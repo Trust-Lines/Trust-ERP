@@ -5,6 +5,7 @@ import { CheckCircle2, Clock, XCircle, Loader2 } from 'lucide-react';
 import { ApprovalActionBar } from './ApprovalActionBar';
 import { signPermForStage } from '@/lib/approvals/stageConfig';
 import { permCan, type PermMap } from '@/lib/permissions/catalog';
+import { formatDayTime } from '@/lib/formatDate';
 
 interface ApprovalRow {
   id: string; stage: number; status: string; assigned_to: string | null;
@@ -88,7 +89,7 @@ export function DocumentApprovalRail({
               <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700, background: badge[0], color: badge[1] }}>{badge[2]}</span>
               {status === 'approved' && a?.resolved_at && (
                 <div style={{ fontSize: 10, color: 'var(--fg-faint)', marginTop: 3 }}>
-                  {new Date(a.resolved_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                  {formatDayTime(a.resolved_at)}
                   {a.version_num != null && <span style={{ marginLeft: 6, fontWeight: 700, color: '#16a34a' }}>V{a.version_num}</span>}
                 </div>
               )}

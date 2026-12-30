@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+All dates read DD/MM/YYYY site-wide: shown dates go through lib/formatDate (formatDay / formatDayTime / formatDayMonth, DMY shims for the old Intl formatters, isoDateToDMY); every date / datetime-local field uses the design-system DatePicker via components/ui/date-input.tsx (browser language no longer decides the order); DatePicker shows 05/12/2026 padded, with min/max and Clear/Today.
+
 Trust Stock page now renders the Production Board's own table (OperationalBoard via BoardConfigContext): stock batches as project groups, same cells/chips/editing; Accounting card toggle; StockGrid removed; stock item routes take the board's snake_case payloads and apply status date rules.
 
 2026-12-30 feat(trust-stock): Trust Stock stored in T-ERP (migration 195: groups, PF lines, products, usages) and imported from the Trust System (lib/trust/stockSync.ts, repeatable, T-ERP edits kept, gone rows archived); page reads/saves through /api/trust-stock (page.management, never tlines_pm); stock maths follow the Trust System (default reorder 25%); Customers moved to Sales & Marketing (internal roles don't get a Sales group for it alone)

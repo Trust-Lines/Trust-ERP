@@ -8,6 +8,7 @@ import { type DashboardGanttData } from './DashboardGantt';
 import { CalendarDays, ChartGantt, Columns3 } from 'lucide-react';
 import { Select as FilterSelect } from '@/components/ui/select';
 import type { BoardCardItem, BoardColumn, BoardSection } from './BranchBoard';
+import { DateInput } from '@/components/ui/date-input';
 
 /** People-filter value for cards with nobody assigned. */
 export const NOBODY = '__nobody';
@@ -149,14 +150,14 @@ export function DateFilters({ from, to, stage, stageOptions, onFrom, onTo, onSta
         From
         <span className="relative">
           <CalendarDays size={16} strokeWidth={1.5} aria-hidden className="pointer-events-none absolute left-3 top-1/2 z-[1] -translate-y-1/2 text-ui-body" />
-          <input type="date" value={from} onChange={e => onFrom(e.target.value)} onClick={openPicker} className={DATE_INPUT} />
+          <DateInput type="date" value={from} onChange={e => onFrom(e.target.value)} onClick={openPicker} className={DATE_INPUT} />
         </span>
       </label>
       <label className={labelCls}>
         To
         <span className="relative">
           <CalendarDays size={16} strokeWidth={1.5} aria-hidden className="pointer-events-none absolute left-3 top-1/2 z-[1] -translate-y-1/2 text-ui-body" />
-          <input type="date" value={to} onChange={e => onTo(e.target.value)} onClick={openPicker} className={DATE_INPUT} />
+          <DateInput type="date" value={to} onChange={e => onTo(e.target.value)} onClick={openPicker} className={DATE_INPUT} />
         </span>
       </label>
       <FilterSelect

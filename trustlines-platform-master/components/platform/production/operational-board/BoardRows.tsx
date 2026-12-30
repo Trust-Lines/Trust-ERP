@@ -9,6 +9,7 @@ import { MoneyChip } from './BoardChips';
 import { FROZEN, FROZEN_TD, MONEY_COLS, TD, TYPE_TEXT, bandBg, headAddress, headName, regionTitle } from './boardStyles';
 import { PAY_GROUPS, PROJECT_CARD, PayBand, PayHeadBand, PayTotalCells, payTotals } from './payments';
 import { useBoardConfig } from './boardConfig';
+import { formatDay } from '@/lib/formatDate';
 
 export type MoneyTotals = Partial<Record<ColumnKey, number>>;
 /** Where the four money columns sit, so full-width rows can line their chips up under them. */
@@ -54,7 +55,7 @@ export function oldDuplicate(no: string): { base: string; title: string } | null
   const t = m[2];
   const n = Number(t);
   const d = /^\d+$/.test(t) ? new Date(n < 1e12 ? n * 1000 : n) : new Date(t);
-  const when = Number.isNaN(d.getTime()) ? t : d.toLocaleDateString('en-GB');
+  const when = Number.isNaN(d.getTime()) ? t : formatDay(d);
   return { base: m[1], title: `Renamed on ${when} when this code was recreated` };
 }
 

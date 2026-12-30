@@ -29,7 +29,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** 'YYYY-MM-DD' → '21 Oct 2026' without going through the timezone. */
 function dayLabel(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
-  return y && m && d ? `${d} ${MONTHS[m - 1]} ${y}` : iso;
+  return y && m && d ? `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}` : iso;
 }
 /** ClosingRow.key '2026-Q3' → 'Q3 2026'. */
 const quarterLabel = (key: string) => `${key.slice(5)} ${key.slice(0, 4)}`;

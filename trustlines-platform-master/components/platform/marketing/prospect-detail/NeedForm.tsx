@@ -9,6 +9,7 @@ import { REGIONS, SERVICE_LINES } from '@/lib/regions';
 import type { ProjectType, LeadTiming } from '@/types/database';
 import { locationLabel, type Need, type ProspectLocation } from './types';
 import { FormShell, OptionButton } from './shared';
+import { DateInput } from '@/components/ui/date-input';
 
 export function NeedForm({ heading, initial, defaultRegion, locations, onSave, onCancel }: { heading?: string; initial?: Need; defaultRegion?: string | null; locations: ProspectLocation[]; onSave: (n: Record<string, unknown>) => Promise<boolean>; onCancel: () => void }) {
   const [title, setTitle] = useState(initial?.title ?? '');
@@ -107,9 +108,9 @@ export function NeedForm({ heading, initial, defaultRegion, locations, onSave, o
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
         <div><label className="form-label" style={{ fontSize: 12 }}>Deadline</label>
-          <input className="form-input" type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></div>
+          <DateInput className="form-input" type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></div>
         <div><label className="form-label" style={{ fontSize: 12 }}>Expected start date</label>
-          <input className="form-input" type="date" value={expectedStartDate} onChange={e => setExpectedStartDate(e.target.value)} /></div>
+          <DateInput className="form-input" type="date" value={expectedStartDate} onChange={e => setExpectedStartDate(e.target.value)} /></div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 10 }}>
         <div><label className="form-label" style={{ fontSize: 12 }}>Budget min</label>
@@ -140,7 +141,7 @@ export function NeedForm({ heading, initial, defaultRegion, locations, onSave, o
       {timing === 'contact_later' && (
         <div style={{ marginBottom: 10, maxWidth: 220 }}>
           <label className="form-label required" style={{ fontSize: 12 }}>Target contact date</label>
-          <input className="form-input" type="date" value={targetContactDate} onChange={e => setTargetContactDate(e.target.value)} />
+          <DateInput className="form-input" type="date" value={targetContactDate} onChange={e => setTargetContactDate(e.target.value)} />
         </div>
       )}
       <div style={{ marginBottom: 12 }}>

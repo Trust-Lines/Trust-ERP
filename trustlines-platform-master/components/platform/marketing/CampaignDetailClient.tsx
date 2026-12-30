@@ -14,7 +14,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmModal } from '@/components/ui/modal';
 
 type CampaignAction = 'activate' | 'pause' | 'close' | 'trash';
-import { formatDateTime } from '@/lib/formatDate';
+import { formatDateTime, DMY } from '@/lib/formatDate';
 
 export interface CampaignDetail {
   id: string;
@@ -83,7 +83,7 @@ const LABEL = 'mb-[7px] block text-[12px] font-medium leading-4 text-ui-body';
 const READONLY_FIELD = 'flex min-h-[42px] min-w-0 flex-1 items-center rounded-[6px] bg-ui-hover-bg px-3 text-[14px] leading-[1.4] text-ui-body';
 const NAVY_BTN = 'inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[6px] border-0 bg-[var(--color-secondary-700)] px-4 text-[13px] font-medium text-white no-underline hover:brightness-110 disabled:opacity-50 dark:bg-[var(--ui-tab-badge)] [&_svg]:size-4';
 const TONE_BTN = 'inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[6px] border-0 px-4 text-[13px] font-medium no-underline hover:brightness-95 disabled:opacity-50 [&_svg]:size-4';
-const DATE_SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const DATE_SHORT = DMY;
 
 /** Nice axis maximum: the next multiple of 10 (or 5 below 10) at or above the largest bar. */
 function axisMax(n: number): number {

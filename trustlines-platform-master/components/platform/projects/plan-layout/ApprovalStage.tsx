@@ -3,6 +3,7 @@
 import { CheckCircle2, Clock, XCircle } from 'lucide-react';
 import { ApprovalActionBar } from '../../approvals/ApprovalActionBar';
 import type { ApprovalRow } from './shared';
+import { formatDayTime } from '@/lib/formatDate';
 
 export function ApprovalStage({
   index, label, hint, approval, isLast, userId, projectId,
@@ -79,7 +80,7 @@ export function ApprovalStage({
 
         {status === 'approved' && resolvedAt && (
           <div style={{ fontSize: 10, color: 'var(--fg-faint)' }}>
-            {new Date(resolvedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+            {formatDayTime(resolvedAt)}
             {approval?.version_num != null && (
               <span style={{ marginLeft: 6, fontWeight: 700, color: 'var(--status-success)' }}>V{approval.version_num}</span>
             )}

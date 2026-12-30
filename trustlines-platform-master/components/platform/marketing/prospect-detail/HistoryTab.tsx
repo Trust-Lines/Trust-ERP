@@ -4,6 +4,7 @@ import { History } from 'lucide-react';
 import { HistoricalProjectForm } from './HistoricalProjectForm';
 import type { HistoricalProject } from './types';
 import { EmptyState } from '@/components/ui/empty-state';
+import { formatDate } from '@/lib/formatDate';
 
 export function HistoryTab({ canEdit, addingHistoricalProject, setAddingHistoricalProject, historicalProjectsLoaded, historicalProjects, onSave }: {
   canEdit?: boolean;
@@ -37,7 +38,7 @@ export function HistoryTab({ canEdit, addingHistoricalProject, setAddingHistoric
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--fg-subtle)', marginTop: 4 }}>
                 {p.region} · {p.service_line}{p.site_location ? ` · ${p.site_location}` : ''}
-                {p.actual_delivery_date ? ` · Completed ${new Date(p.actual_delivery_date).toLocaleDateString('en-US', { timeZone: 'UTC' })}` : ''}
+                {p.actual_delivery_date ? ` · Completed ${formatDate(p.actual_delivery_date)}` : ''}
               </div>
             </div></div>
           ))}

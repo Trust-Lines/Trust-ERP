@@ -21,6 +21,7 @@ import {
   IMPORT_FIELDS, IMPORT_FIELD_LABELS,
   type ColumnMapping, type ExistingMatch, type ImportAction, type ImportField, type ImportGroup, type ImportPerson,
 } from '@/lib/marketing/import/types';
+import { formatDay } from '@/lib/formatDate';
 
 interface LoadedFile { id: string; name: string; sheets: SheetData[]; sheet: number; headerRow: number; mappings: ColumnMapping[] }
 interface Campaign { id: string; name: string; status: string }
@@ -51,7 +52,7 @@ function addedLabel(iso: string | null): string | null {
   if (Number.isNaN(d.getTime())) return null;
   const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
   const ago = days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 60 ? `${days} days ago` : `${Math.round(days / 30)} months ago`;
-  return `Added ${d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })} (${ago})`;
+  return `Added ${formatDay(d)} (${ago})`;
 }
 
 function analyse(sheet: SheetData) {
@@ -94,7 +95,7 @@ function PersonLine({ p, thumbs = [] }: { p: ImportPerson; thumbs?: string[] }) 
           <span style={muted}>📷 {thumbs.length}{thumbs.length > 4 ? ' (+' + (thumbs.length - 4) + ' more)' : ''}</span>
         </div>
       )}
-      {p.capturedAt && <div style={muted}>Captured {new Date(p.capturedAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</div>}
+      {p.capturedAt && <div style={muted}>Captured {formatDay(p.capturedAt)}</div>}
     </div>
   );
 }

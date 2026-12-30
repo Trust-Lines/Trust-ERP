@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { OPPORTUNITY_STAGE_LABEL } from '@/lib/marketing/classification';
 import { OPPORTUNITY_STAGE_TAG, statusLabel } from '@/lib/status/tags';
-import { isoDateToUS } from '@/lib/formatters';
+import { isoDateToDMY } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import { DONE_POTENTIAL_STATUSES, NEED_CLASSIFICATION_LABEL, type Need, type OpportunityRow, type Potential } from './types';
 
@@ -131,9 +131,9 @@ export function BeforeClosedView({ needs, opportunities, potentials, assignees, 
                 </div>
                 <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
                   {([
-                    ['Deadline', isoDateToUS(picked.opp?.deadline ?? picked.need.deadline)],
-                    ['Contact by', isoDateToUS(picked.pot?.target_contact_date ?? picked.need.target_contact_date)],
-                    ['Expected start', isoDateToUS(picked.need.expected_start_date)],
+                    ['Deadline', isoDateToDMY(picked.opp?.deadline ?? picked.need.deadline)],
+                    ['Contact by', isoDateToDMY(picked.pot?.target_contact_date ?? picked.need.target_contact_date)],
+                    ['Expected start', isoDateToDMY(picked.need.expected_start_date)],
                     ['Budget', budget(picked.need)],
                     ['Project types', picked.need.project_types?.map(statusLabel).join(', ') || null],
                     ['Timing', picked.need.timing ? statusLabel(picked.need.timing) : null],

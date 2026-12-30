@@ -7,6 +7,7 @@ import { PersonFace } from '@/components/ui/avatar-directory';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { formatDayTime, formatDay } from '@/lib/formatDate';
 
 // Dashboard card popup (Figma 908:25017): "T Lines Tasks" and "Trust Lines Tasks" side by side — the
 // to-dos agreed when the project is discussed in a meeting. Both are the dashboard's own tasks
@@ -43,7 +44,7 @@ const initials = (name: string) => name.split(/[\s_]+/).map(p => p[0]).filter(Bo
 const byWritten = (a: TaskRow, b: TaskRow) => (a.created_at ?? '').localeCompare(b.created_at ?? '');
 /** The day a task was written: "17 Nov 2026". */
 const writtenOn = (iso?: string) =>
-  iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  iso ? formatDay(iso) : '';
 
 export function BoardTaskPanel({ title, apiBasePath, query = '', assignees, canEdit, meId = null }: {
   title: string;
@@ -246,7 +247,7 @@ export function BoardTaskPanel({ title, apiBasePath, query = '', assignees, canE
 
               {/* The day it was written */}
               <span className={cn('w-[96px] shrink-0 text-right text-[13px] tabular-nums', isDone ? DONE_INK : HEADING)}
-                title={t.created_at ? `Written ${new Date(t.created_at).toLocaleString('en-GB')}` : undefined}>
+                title={t.created_at ? `Written ${formatDayTime(t.created_at)}` : undefined}>
                 {writtenOn(t.created_at)}
               </span>
 

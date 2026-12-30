@@ -11,6 +11,7 @@ import { bucketFromPath } from '@/lib/production/board';
 import { logAudit } from '@/lib/audit/log';
 import { blackLogoBase64 } from '@/lib/pdf/logo';
 import React from 'react';
+import { formatDay } from '@/lib/formatDate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const region = REGION_SHORT[bucketFromPath(project.dropbox_root_path)] ?? '';
   const poNumber = `${region}-${projectNo}-${TYPE_LETTER[type] ?? ''}`;
 
-  const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.');
+  const date = formatDay(new Date()).replace(/\//g, '.');
 
   const logoBase64 = blackLogoBase64();
 

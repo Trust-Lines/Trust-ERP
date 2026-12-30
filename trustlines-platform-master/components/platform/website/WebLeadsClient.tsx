@@ -8,6 +8,7 @@ import { LEAD_STATUSES, LEAD_STATUS_LABEL, type LeadStatus } from '@/lib/web-cms
 import { Select } from '@/components/platform/shared/Select';
 import { CategoryViews } from './CategoryViews';
 import { Modal, ModalContent } from '@/components/ui/modal';
+import { formatDayTime } from '@/lib/formatDate';
 
 export interface WebLeadRow {
   id: string; kind: 'contact' | 'newsletter'; name: string | null; phone: string | null; email: string | null;
@@ -31,7 +32,7 @@ function Pill({ status }: { status: LeadStatus }) {
   );
 }
 
-const fmt = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const fmt = (iso: string) => formatDayTime(iso);
 
 // contactBase / canDelete: Sales → Store Maker Inbox opens Contacts in its own Contact Manager
 // (`/sales-contacts?open=<id>`) and leaves permanent deletion to Marketing.

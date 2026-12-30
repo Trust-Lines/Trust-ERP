@@ -11,6 +11,7 @@ import { versionScope, getOrCreateOpenVersionSet, markVersionSetDraft } from '@/
 import { blackLogoBase64 } from '@/lib/pdf/logo';
 import { resetCategoryPfs } from '@/lib/production/resetPf';
 import React from 'react';
+import { formatDay } from '@/lib/formatDate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const logoBase64 = blackLogoBase64();
 
-  const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.');
+  const date = formatDay(new Date()).replace(/\//g, '.');
 
   const filteredSections = sections.map(filterSection).filter(s => s.categories.length > 0);
   if (!filteredSections.length) {

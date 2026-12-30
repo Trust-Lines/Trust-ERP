@@ -15,6 +15,7 @@ import { Modal, ModalClose, ModalContent, modalSecondaryButtonClass } from '@/co
 import { MERGE_FIELDS } from '@/lib/marketing/mailTemplates';
 import type { Contact, Prospect } from './types';
 import { ContactMeetings } from './ContactMeetings';
+import { DMY_TIME } from '@/lib/formatDate';
 
 // Contact → Activities: every email this Contact received from the ERP (one-to-one and
 // campaigns, with opens and clicks) and "Send email" from the user's own mailbox.
@@ -26,7 +27,7 @@ interface EmailRow {
 }
 interface Template { id: string; name: string; subject: string; body_html: string }
 
-const WHEN = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const WHEN = DMY_TIME;
 
 export function ActivitiesTab({ prospect, contacts, canEdit }: { prospect: Prospect; contacts: Contact[]; canEdit?: boolean }) {
   const [emails, setEmails] = useState<EmailRow[] | null>(null);

@@ -20,6 +20,7 @@ import { TeamsManagerTab, type TeamDraft } from './TeamsManagerTab';
 import { RowEditModal } from './RowEditModal';
 import { AddFromProjects } from './AddFromProjects';
 import { TrashModal } from './TrashModal';
+import { formatDay } from '@/lib/formatDate';
 
 type Tab = 'dashboard' | 'register' | 'gantt' | 'teamsMgr';
 const TABS: { key: Tab; label: string }[] = [
@@ -38,7 +39,7 @@ const DATE_CLS = 'h-9 w-auto gap-2 rounded-[6px] border-[var(--ui-input-border)]
 const toISO = (d: Date | null) => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : null;
 const fromISO = (s: string | null) => { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 /** "20 Oct 2026" */
-const dayLabel = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const dayLabel = (d: Date) => formatDay(d);
 /** "OCT 2026" */
 const shortMonth = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 1)).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }).toUpperCase();
 const SORT_KEY = 'tl_install_sort';

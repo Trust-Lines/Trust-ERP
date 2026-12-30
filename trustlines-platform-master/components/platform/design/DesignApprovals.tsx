@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { InlineNotice } from '@/components/ui/inline-notice';
 import { cn } from '@/lib/utils';
 import { approvalStatus, type DesignApproval, type DesignApprovalItem } from '@/lib/design/approvals';
+import { formatDay } from '@/lib/formatDate';
 
 // Design → a design's page → approval boxes on Plan Layout, Estimate, Design Proposal (per version)
 // and Dimension Plan (migration 191). Who may tick a box: Roles → Signatures → "Design · … approval".
@@ -39,7 +40,7 @@ export function ApprovalTabMark({ item, data }: { item: DesignApprovalItem; data
 }
 
 function fmt(iso: string) {
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return formatDay(iso);
 }
 
 export function ApprovalBar({ designKey, item, label, data, canApprove, onChanged }: {

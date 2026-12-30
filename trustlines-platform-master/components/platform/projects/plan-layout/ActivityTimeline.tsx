@@ -2,6 +2,7 @@ import { CheckCircle2, Activity } from 'lucide-react';
 import type { AuditRow } from '../ProjectDetailClient';
 import { formatAction } from './shared';
 import { EmptyState } from '@/components/ui/empty-state';
+import { formatDayTime } from '@/lib/formatDate';
 
 /** Right column "Activity Timeline" card — the 10 most recent audit events. */
 export function ActivityTimeline({ auditEvents }: { auditEvents: AuditRow[] }) {
@@ -35,7 +36,7 @@ export function ActivityTimeline({ auditEvents }: { auditEvents: AuditRow[] }) {
                     </div>
                     {event.actor && <div style={{ fontSize: 10, color: 'var(--fg-subtle)', marginBottom: 1 }}>{event.actor.full_name}</div>}
                     <div style={{ fontSize: 10, color: 'var(--fg-faint)' }}>
-                      {new Date(event.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      {formatDayTime(event.created_at)}
                     </div>
                   </div>
                 </div>

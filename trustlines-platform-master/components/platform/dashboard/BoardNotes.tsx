@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { HEADING } from '@/components/platform/shared/panelStyles';
 import { uploadViaLink } from '@/lib/client/designUpload';
 import type { BoardNote } from '@/lib/board/notes';
+import { formatDayTime } from '@/lib/formatDate';
 
 // Dashboard → card pop-up → Notes (board_notes, migrations 182 + 183): the project's chat, like
 // ClickUp comments — everyone with the Dashboard reads and writes. @ opens the people list (the
@@ -22,7 +23,7 @@ export interface NotePerson { id: string; name: string }
 type Upload = { id: string; name: string; progress: number; path?: string; error?: string };
 
 const fmtWhen = (iso: string) =>
-  new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  formatDayTime(iso);
 const fmtSize = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1024 ** 2 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?';
 

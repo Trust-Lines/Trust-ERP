@@ -19,6 +19,7 @@ import {
   type TicketStatus,
 } from './constants';
 import type { ItemInput } from './validate';
+import { formatDay } from '@/lib/formatDate';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -198,7 +199,7 @@ export interface TicketDetail {
   remote: { itemId: string; name: string } | null;
 }
 
-const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : null);
+const fmtDate = (iso: string | null) => (iso ? formatDay(iso) : null);
 
 export async function loadTicketDetail(ctx: ItContext, id: string): Promise<TicketDetail | null> {
   const row = await ticketFor(ctx, id);

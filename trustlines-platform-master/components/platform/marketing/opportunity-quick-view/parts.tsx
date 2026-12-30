@@ -10,6 +10,7 @@ import { MarkdownLite } from '@/components/platform/shared/MarkdownLite';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { HEADING } from '@/components/platform/shared/panelStyles';
 import type { Deal, NeedNote } from './types';
+import { formatDay } from '@/lib/formatDate';
 
 export function readableOn(bg: string): string {
   if (!bg) return 'var(--fg-default)';
@@ -23,7 +24,7 @@ export function readableOn(bg: string): string {
 export function DocumentsList({ docs }: { docs: NeedNote[] }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(docs.slice(0, 1).map(d => d.id)));
   const toggle = (id: string) => setOpen(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }) : '');
+  const when = (iso: string | null) => (iso ? formatDay(iso) : '');
   return (
     <div style={{ display: 'grid', gap: 10 }}>
       {docs.map(d => {

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { SortHeader } from '@/components/platform/shared/SortHeader';
 import { ariaSort, compareDates, compareText, daysSince, type SortState } from '@/lib/ui/sort';
+import { DMY_TIME } from '@/lib/formatDate';
 
 // Name / Created / Due sort by clicking the header; newest first by default. Created = the ClickUp
 // creation date for imported rows (the page maps it into created_at), else when it was added here.
@@ -74,7 +75,7 @@ interface Props {
   initialOpen?: QuickViewTarget | null;
 }
 
-const DATE_TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+const DATE_TIME = DMY_TIME;
 
 function formatDate(iso: string | null): string {
   if (!iso) return '—';

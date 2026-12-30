@@ -10,8 +10,9 @@ import {
   FIXED_PHASES, MAX_DAYS, MIN_DAYS, PHASE_LABEL, STAGE_PHASE, STANDARD_DAYS, addDays, cardTimeline, daysBetween, timelineChip, utcToday,
   type CardTimeline, type CardTimelineInput, type TimelinePhase, type TimelineSetting,
 } from '@/lib/board/timeline';
-import { isoDateToUS as fmtDate } from '@/lib/formatters';
+import { isoDateToDMY as fmtDate } from '@/lib/formatters';
 import type { BoardCardItem } from './BranchBoard';
+import { DateInput } from '@/components/ui/date-input';
 
 // Card popup → the project's deadline strip: one horizontal line, a piece per step with its
 // name above and its end date under, done steps filled, the current one marked with "today".
@@ -312,7 +313,7 @@ function SetDeadline({ item, base, saved, onApply, onClose, onSaved }: {
                 {FIXED_PHASES.includes(step.phase) ? (
                   <span className="flex h-8 items-center px-2 text-ui-text-secondary">{fmtDate(step.end)}</span>
                 ) : (
-                  <input type="date" aria-label={`${PHASE_LABEL[step.phase]} done by`} value={step.end} min={addDays(step.start, 1)}
+                  <DateInput type="date" aria-label={`${PHASE_LABEL[step.phase]} done by`} value={step.end} min={addDays(step.start, 1)}
                     onChange={e => setEnd(step.phase, e.target.value)}
                     title="Pick the date this step must be done by — its days follow"
                     className="h-8 rounded-[6px] border border-[var(--ui-input-border)] bg-ui-input-bg px-2 text-[13px]" />

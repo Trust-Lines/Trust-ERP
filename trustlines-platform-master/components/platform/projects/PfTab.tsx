@@ -13,6 +13,7 @@ import { AssemblyModal } from './AssemblyModal';
 import { statusCellCss } from '@/lib/production/boardColors';
 import { errorText } from '@/lib/client/fetchJson';
 import { openLinkInNewTab } from '@/lib/client/openLink';
+import { DateInput } from '@/components/ui/date-input';
 
 const PF_STATUSES: { value: string; label: string; desc: string }[] = [
   { value: 'HOLD_PM',          label: 'HOLD / PM',        desc: 'Hold — Project Management' },
@@ -773,7 +774,7 @@ export function PfTab({ projectId, userId, userRole, userPerms, catGroup, catego
           </>}
         >
           <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--fg-muted)' }}>Estimated Delivery Date</label>
-          <input type="date" value={etdValue} onChange={e => setEtdValue(e.target.value)} autoFocus
+          <DateInput type="date" value={etdValue} onChange={e => setEtdValue(e.target.value)} autoFocus
             style={{ width: '100%', boxSizing: 'border-box', fontSize: 13, padding: '8px 10px', border: '1px solid var(--border-default)', borderRadius: 7, marginTop: 4 }} />
         </ModalContent>
       </Modal>

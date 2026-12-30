@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { PROJECT_FINANCE_READ_ROLES } from '@/lib/finance/projectTotals';
 import { HEADING } from '@/components/platform/shared/panelStyles';
+import { formatDay } from '@/lib/formatDate';
 
 // Figma "Project Detail" (node 245:28820).
 // Header links look like outline buttons (shared Button styles).
@@ -223,7 +224,7 @@ function DatesCard({ project, stageHistory }: {
 
   function fmtDate(d: string | null) {
     if (!d) return '—';
-    return new Date(d).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
+    return formatDay(d);
   }
 
   function relTime(d: string) {
@@ -456,7 +457,7 @@ export function ProjectDetailClient({
 
   function fmtDateShort(d: string | null) {
     if (!d) return null;
-    return new Date(d).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+    return formatDay(d);
   }
 
   async function copyCode() {

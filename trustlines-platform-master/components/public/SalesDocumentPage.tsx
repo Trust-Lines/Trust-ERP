@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { estimateTotals, formatMoney, lineTotal, type LineItem } from '@/lib/sales/documents';
+import { DMY } from '@/lib/formatDate';
 
 // The customer's page behind an estimate / contract link (/quote/<token>, /contract/<token>).
 // No login: the secure token is the key. Plain styling so it prints cleanly ("Save as PDF").
@@ -23,7 +24,7 @@ const btn = (primary: boolean): React.CSSProperties => ({
   borderRadius: 6, padding: '10px 20px', fontSize: 14, fontWeight: 600, cursor: 'pointer',
 });
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid #d1d5db', borderRadius: 6, padding: '9px 11px', fontSize: 14 };
-const DAY = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+const DAY = DMY;
 const day = (iso?: string | null) => (iso ? DAY.format(new Date(iso.length === 10 ? `${iso}T00:00:00` : iso)) : '');
 
 export function SalesDocumentPage({ kind, token }: { kind: 'estimate' | 'contract'; token: string }) {

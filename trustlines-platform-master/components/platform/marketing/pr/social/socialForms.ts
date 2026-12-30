@@ -1,5 +1,6 @@
 import { POST_METRICS, SOCIAL_POST_STATUSES, platformLabel, type PostMetric } from '@/lib/marketing/prWorkspace';
 import type { FollowerStatRow, SocialAccountRow, SocialConnectionRow, SocialPostRow } from '@/lib/marketing/prWorkspaceServer';
+import { DMY_TIME } from '@/lib/formatDate';
 
 export interface SocialData { accounts: SocialAccountRow[]; posts: SocialPostRow[]; stats: FollowerStatRow[]; connections: SocialConnectionRow[] }
 export const EMPTY_DATA: SocialData = { accounts: [], posts: [], stats: [], connections: [] };
@@ -25,7 +26,7 @@ export const METRIC_LABEL: Record<PostMetric, string> = {
 // Bordered sub-section inside a dialog (Media, schedule, Results, platform connections).
 export const SUB_BOX = 'flex flex-col gap-3 rounded-[8px] border border-ui-divider p-4';
 
-const DATE_TIME = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const DATE_TIME = DMY_TIME;
 export const fmtWhen = (iso: string | null) => (iso ? DATE_TIME.format(new Date(iso)) : '—');
 
 /** ISO timestamp → value for <input type="datetime-local"> in the viewer's time zone. */

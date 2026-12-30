@@ -11,13 +11,15 @@ import { Select } from '@/components/platform/shared/Select';
 import { feedback } from '@/components/ui/feedback-toast';
 // Shared wizard look (cards, labels, inputs, preview panel) with the New Project / Capture Contact forms.
 import { NEW_PROJECT_STYLES } from '@/components/platform/projects/new-project/styles';
+import { InputOrDate } from '@/components/ui/date-input';
+import { DMY } from '@/lib/formatDate';
 
 function TextField({ label, required, hint, value, ...props }: { label: string; required?: boolean; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
   return (
     <div>
       <label htmlFor={id} className={`form-label${required ? ' required' : ''}`}>{label}</label>
-      <input id={id} className="form-input" autoComplete="off" value={value ?? ''} {...props} />
+      <InputOrDate id={id} className="form-input" autoComplete="off" value={value ?? ''} {...props} />
       {hint && <div className="form-hint">{hint}</div>}
     </div>
   );
@@ -65,7 +67,7 @@ const STATUS_BADGE: Record<CampaignStatus, { label: string; bg: string }> = {
   closed: { label: 'CLOSED', bg: 'var(--color-error-normal)' },
 };
 
-const DATE_ONLY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const DATE_ONLY = DMY;
 function displayDate(iso: string): string {
   if (!iso) return '';
   const d = new Date(`${iso}T00:00:00`);

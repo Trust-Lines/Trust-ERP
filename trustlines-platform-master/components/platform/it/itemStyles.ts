@@ -1,3 +1,4 @@
+import { formatDay } from '@/lib/formatDate';
 // Shared IT equipment types and styles (Figma "Items Library" 843:41158, item detail 880:14431).
 
 export type ItItemCategory = 'full_set' | 'pc' | 'monitor' | 'tv' | 'keyboard_set' | 'phone' | 'laptop' | 'printer';
@@ -48,5 +49,5 @@ export const OUTLINE_CHIP = 'border border-solid border-secondary-700 text-secon
 export function formatItemDate(iso: string | null) {
   if (!iso) return '—';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-US');
+  return Number.isNaN(d.getTime()) ? '—' : formatDay(d);
 }
