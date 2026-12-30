@@ -1,5 +1,6 @@
 'use client';
 
+import { FileViewer } from '@/components/platform/projects/FileViewer';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import {
@@ -84,6 +85,8 @@ export function StockOverview({ open, onOpenChange, stocks, canEdit = false, can
 
 function Body({ stocks, canEdit, canDelete }: { stocks: TrustStock[]; canEdit: boolean; canDelete: boolean }) {
   const { parts, savePart, patchPart, removePart } = useStockParts();
+  // The PF PDF open in the view-only viewer (no download, GM 2026-12-30).
+  const [pdf, setPdf] = useState<{ id: string; name: string } | null>(null);
   const [query, setQuery] = useState('');
   const [stockFilter, setStockFilter] = useState('');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest'>('newest');
@@ -231,10 +234,10 @@ function Body({ stocks, canEdit, canDelete }: { stocks: TrustStock[]; canEdit: b
                           </button>}
                           {/* The PF PDF in Dropbox (migration 196), opened read only in a new tab. */}
                           {l.line.pdfPath ? (
-                            <a href={`/api/trust-stock/items/${l.line.id}/pdf`} target="_blank" rel="noopener noreferrer"
-                              className="inline-flex h-8 items-center rounded-[6px] border border-white bg-white px-4 text-[13px] font-medium text-[#3d3d43] no-underline hover:opacity-90">
+                            <button type="button" onClick={() => setPdf({ id: l.line.id, name: l.line.pdfPath!.split('/').pop() ?? 'PF.pdf' })}
+                              className="inline-flex h-8 cursor-pointer items-center rounded-[6px] border border-white bg-white px-4 text-[13px] font-medium text-[#3d3d43] hover:opacity-90">
                               View PDF
-                            </a>
+                            </button>
                           ) : (
                             <span title="No PDF linked to this line" className="inline-flex h-8 items-center rounded-[6px] border border-white bg-white px-4 text-[13px] font-medium text-[#3d3d43] opacity-60">No PDF</span>
                           )}
@@ -255,6 +258,11 @@ function Body({ stocks, canEdit, canDelete }: { stocks: TrustStock[]; canEdit: b
           </div>
         )}
       </div>
+
+      {pdf && (
+        <FileViewer viewOnly viewBase={`/api/trust-stock/items/${pdf.id}/pdf`} files={[{ name: pdf.name, path: '', size: null }]}
+          index={0} onIndex={() => {}} onClose={() => setPdf(null)} getLink={() => Promise.reject(new Error('View only'))} formatBytes={() => ''} />
+      )}
 
       <PartDialog
         open={!!editing && !!editingLine}
