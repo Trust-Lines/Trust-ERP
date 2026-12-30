@@ -11,7 +11,7 @@ import { InlineNotice } from '@/components/ui/inline-notice';
 import { Modal, ModalContent, modalSecondaryButtonClass } from '@/components/ui/modal';
 import { Select } from '@/components/ui/select';
 import { BOARD_STAGES, BOARD_STAGE_LABEL, type BoardStage } from '@/lib/board/stageOverride';
-import { cleanPlacementCode, type Placement } from '@/lib/board/placements';
+import { cleanPlacementCode, guessPlacementStage, sameJob, type Placement } from '@/lib/board/placements';
 import { isoDateToDMY } from '@/lib/formatters';
 
 // CRM Board deal / dashboard strip → "Add to T-Lines board" (board_deal_placements, migration 197).
@@ -29,12 +29,15 @@ interface Info {
   placement: Placement | null;
 }
 
-/** The stage a job most likely is in: installation once a linked plan row started, else Finalization for a fresh deal. */
-function guessStage(info: Info, installIds: string[]): BoardStage {
-  const picked = info.installs.filter(i => installIds.includes(i.id));
-  if (picked.length && picked.every(i => i.status === 'Completed')) return 'completed';
-  if (picked.some(i => ['In Progress', 'Delayed', 'On Hold'].includes(i.status ?? ''))) return 'installation';
-  return info.deal.stage === 'sales_accepted' ? 'opportunity' : 'finalization';
+/** Today in the viewer's clock, yyyy-mm-dd. */
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+function guessStage(info: Info, trustNos: string[], installIds: string[]): BoardStage {
+  return guessPlacementStage({
+    dealStage: info.deal.stage, today: todayISO(),
+    trust: info.trust.filter(t => trustNos.includes(t.projectNo)),
+    installs: info.installs.filter(i => installIds.includes(i.id)),
+  });
 }
 
 export function AddToBoardDialog({ kind, id, open, onOpenChange, onDone }: {
@@ -48,7 +51,6 @@ export function AddToBoardDialog({ kind, id, open, onOpenChange, onDone }: {
   const [stage, setStage] = useState<BoardStage | null>(null);
   const [trustNos, setTrustNos] = useState<string[]>([]);
   const [installIds, setInstallIds] = useState<string[]>([]);
-  const [writeCode, setWriteCode] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -64,11 +66,11 @@ export function AddToBoardDialog({ kind, id, open, onOpenChange, onDone }: {
         const p = b.placement?.decision === 'placed' ? b.placement : null;
         const c = p?.code ?? b.suggestedCode ?? '';
         setCode(c);
-        setTrustNos(p?.trustProjectNos ?? []);
-        setInstallIds(p?.installIds ?? []);
+        // New: tick what has the job's number ("490" = Trust 490 = plan #490). Names are never changed.
+        setTrustNos(p ? p.trustProjectNos : b.trust.filter(t => !t.takenBy && sameJob(t.projectNo, c)).map(t => t.projectNo));
+        setInstallIds(p ? p.installIds : b.installs.filter(i => !i.takenBy && sameJob(i.projectNo, c)).map(i => i.id));
         setStage(p?.stage ?? null);
         setNote(p?.note ?? '');
-        setWriteCode(!b.deal.code);
       })
       .catch(e => { if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load the deal'); });
     return () => { cancelled = true; };
@@ -76,7 +78,7 @@ export function AddToBoardDialog({ kind, id, open, onOpenChange, onDone }: {
 
   const cleaned = cleanPlacementCode(code);
   const placed = info?.placement?.decision === 'placed' ? info.placement : null;
-  const effectiveStage = stage ?? (info ? guessStage(info, installIds) : null);
+  const effectiveStage = stage ?? (info ? guessStage(info, trustNos, installIds) : null);
   const toggle = (list: string[], v: string, set: (l: string[]) => void) => set(list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
 
   async function save() {
@@ -85,7 +87,7 @@ export function AddToBoardDialog({ kind, id, open, onOpenChange, onDone }: {
     try {
       const res = await fetch('/api/board-placements', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind, id, action: 'place', code: cleaned, stage: effectiveStage, trustProjectNos: trustNos, installIds, note, writeCode: writeCode && info.deal.code !== cleaned }),
+        body: JSON.stringify({ kind, id, action: 'place', code: cleaned, stage: effectiveStage, trustProjectNos: trustNos, installIds, note }),
       });
       const b = await res.json().catch(() => null);
       if (!res.ok) throw new Error(b?.error ?? 'Could not add it to the board');
@@ -124,7 +126,7 @@ export function AddToBoardDialog({ kind, id, open, onOpenChange, onDone }: {
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
       <ModalContent size="lg" layerClassName="z-[10010]" title={placed ? 'On the T-Lines board' : 'Add to the T-Lines board'}
-        description="One card for this job, in the branch of the deal. Pick what it stands for — those cards leave the board. Nothing in the Trust System or the installation plan changes."
+        description="One card for this job, in the branch of the deal. What has the same number is ticked for you — those cards leave the board. No name is changed anywhere: the system matches by number."
         footer={footer}>
         {error ? (
           <InlineNotice tone="error">{error}</InlineNotice>
@@ -142,19 +144,12 @@ export function AddToBoardDialog({ kind, id, open, onOpenChange, onDone }: {
               <Field label="Job code on the board" variant="form" hint={code && !cleaned ? 'Letters, digits and dashes only' : 'e.g. 12P-R, 12P-W-ST2, 490'}>
                 {fid => <Input id={fid} value={code} onChange={e => setCode(e.target.value)} placeholder="12P-W-ST2" aria-invalid={!!code && !cleaned} />}
               </Field>
-              <Field label="Stage" variant="form" hint={stage ? undefined : 'Guessed from the plan rows — change it if needed'}>
+              <Field label="Stage" variant="form" hint={stage ? undefined : 'Guessed from what is ticked below — change it if needed'}>
                 <Select aria-label="Board stage" value={effectiveStage}
                   options={BOARD_STAGES.map(s => ({ value: s, label: BOARD_STAGE_LABEL[s] }))}
                   onValueChange={v => setStage((v as BoardStage) || null)} />
               </Field>
             </div>
-
-            {cleaned && info.deal.code !== cleaned && (
-              <label className="flex items-center gap-2 text-[13px] text-ui-body">
-                <Checkbox checked={writeCode} onCheckedChange={v => setWriteCode(v === true)} />
-                Use {cleaned} as the deal’s Project# on the CRM Board too (now {info.deal.code || 'empty'})
-              </label>
-            )}
 
             <section className="flex flex-col gap-2">
               <h3 className="m-0 text-[13px] font-semibold text-ui-heading">Trust System projects of this job</h3>

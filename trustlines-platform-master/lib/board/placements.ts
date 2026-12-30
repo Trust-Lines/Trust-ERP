@@ -97,3 +97,34 @@ export function pendingPrompts<D extends { id: string }>(deals: D[], decided: Pl
   const done = new Set(decided.filter(p => p.dealKind === 'opportunity').map(p => p.dealId));
   return deals.filter(d => !done.has(d.id));
 }
+
+const PREFIX_RE = /^(ST|PS|DS)(NE|SE|NW|W|HQ|TC)?\s*/i;
+/** The job's number as written anywhere: "#490", "STNE490", "STNE 490", "490" → "490". Null when empty. */
+export function jobKey(raw: string | null | undefined): string | null {
+  const s = String(raw ?? '').trim().replace(/^#+\s*/, '');
+  return cleanPlacementCode(s.replace(PREFIX_RE, '')) ?? cleanPlacementCode(s);
+}
+
+/** Same job by its number: the Add-to-board window ticks these by itself (names are never changed). */
+export const sameJob = (a: string | null | undefined, b: string | null | undefined) => {
+  const x = jobKey(a), y = jobKey(b);
+  return !!x && x === y;
+};
+
+/**
+ * The stage a placed job most likely is in, from what was linked to it:
+ *   plan rows all Completed → Completed; a row started (In Progress / Delayed / On Hold, or its start
+ *   day reached) → Installation; Trust projects all finished → Ready For Installation;
+ *   else Clients Opportunity for a Ready-to-start deal, Finalization for a closed one. Pure.
+ */
+export function guessPlacementStage(input: {
+  dealStage: string; today: string;
+  trust: { status: string | null }[];
+  installs: { status: string | null; plannedStart: string | null }[];
+}): BoardStage {
+  const { installs, trust } = input;
+  if (installs.length && installs.every(i => i.status === 'Completed')) return 'completed';
+  if (installs.some(i => i.status !== 'Completed' && (['In Progress', 'Delayed', 'On Hold'].includes(i.status ?? '') || (!!i.plannedStart && i.plannedStart <= input.today)))) return 'installation';
+  if (trust.length && trust.every(t => t.status === 'DONE')) return 'ready';
+  return input.dealStage === 'sales_accepted' ? 'opportunity' : 'finalization';
+}

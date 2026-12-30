@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-30 — Add to board window matches by number: Trust projects and plan rows with the job's number are ticked by themselves (490 = Trust 490 = plan #490); the 'use as the deal's Project#' option is gone — no name is changed anywhere. Stage guess also reads Trust (all finished → Ready) and the plan's start day (reached → Installation).
+
 2026-12-30 — Dashboard: the won-deal question moved from a strip to a red 'New won deals' alarm button next to Print (count badge), opening a sorted list (Deal closed first, then branch, then code) with Add to board / Not on the board. Same people (GM, ops, Coordinators).
 
 2026-12-30 — Deals on the T-Lines board as their own card (migration 197 board_deal_placements + opportunities.board_prompt_at trigger). CRM deal window → Add to T-Lines board (code, stage, linked Trust projects / installation plan rows; their cards leave the board). Dashboard strip asks about every deal that moves to Ready to start / Deal closed from now on (Add to board / Not on the board). One card per job (12P-G, 12P-W, 12P-R, 12P-W-ST2), moves by itself. Roles switch edit.board_placement (GM, ops; Coordinators too). Won deals list skips placed deals. Guides EN/TR, tests.

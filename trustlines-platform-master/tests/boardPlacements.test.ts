@@ -66,3 +66,25 @@ describe('sortPrompts', () => {
     ]).map(x => x.id)).toEqual(['c', 'e', 'b', 'f', 'a']);
   });
 });
+
+describe('matching by number', () => {
+  it('jobKey / sameJob read the number however it is written', async () => {
+    const { jobKey, sameJob } = await import('@/lib/board/placements');
+    expect(jobKey('STNE490')).toBe('490');
+    expect(jobKey('#490')).toBe('490');
+    expect(jobKey('STSE 12P-W-ST2')).toBe('12P-W-ST2');
+    expect(sameJob('490', '#490')).toBe(true);
+    expect(sameJob('12P-R', 'P12P-R')).toBe(false);
+    expect(sameJob('12P-W', '#12P-W-ST2')).toBe(false);
+    expect(sameJob(null, '')).toBe(false);
+  });
+  it('guessPlacementStage', async () => {
+    const { guessPlacementStage: g } = await import('@/lib/board/placements');
+    const today = '2026-12-30';
+    expect(g({ dealStage: 'closed_won', today, trust: [{ status: 'DONE' }], installs: [{ status: null, plannedStart: '2026-12-11' }] })).toBe('installation');
+    expect(g({ dealStage: 'closed_won', today, trust: [{ status: 'DONE' }], installs: [{ status: null, plannedStart: '2027-01-15' }] })).toBe('ready');
+    expect(g({ dealStage: 'closed_won', today, trust: [], installs: [{ status: 'Completed', plannedStart: null }] })).toBe('completed');
+    expect(g({ dealStage: 'closed_won', today, trust: [{ status: 'PRE_PROJECT' }], installs: [] })).toBe('finalization');
+    expect(g({ dealStage: 'sales_accepted', today, trust: [], installs: [] })).toBe('opportunity');
+  });
+});
