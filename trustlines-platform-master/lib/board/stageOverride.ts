@@ -4,11 +4,11 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export const BOARD_STAGES = ['opportunity', 'finalization', 'technical', 'to_production', 'in_production', 'shipped', 'ready', 'installation', 'completed'] as const;
+export const BOARD_STAGES = ['opportunity', 'active_opportunity', 'finalization', 'technical', 'to_production', 'in_production', 'shipped', 'ready', 'installation', 'completed'] as const;
 export type BoardStage = (typeof BOARD_STAGES)[number];
 
 export const BOARD_STAGE_LABEL: Record<BoardStage, string> = {
-  opportunity: 'Clients Opportunity', finalization: 'Finalization', technical: 'Technical / PO + PF',
+  opportunity: 'Clients Opportunity', active_opportunity: 'Active Opportunity', finalization: 'Finalization', technical: 'Technical / PO + PF',
   to_production: 'To Production', in_production: 'Production In Progress', shipped: 'Shipped',
   ready: 'Ready For Installation', installation: 'Installation', completed: 'Completed',
 };

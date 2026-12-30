@@ -14,7 +14,7 @@ import { regionLogoByCode } from '@/lib/regionLogo';
 import { getAssignedRegions, regionAllows } from '@/lib/access/regionScope';
 import { MARKETING_ROLES } from '@/lib/marketing/roles';
 import { SALES_HANDOFF_ROLES, SALES_INTAKE_ROLES } from '@/lib/sales/roles';
-import { loadClientOpportunities, loadKeyClients, type ClientOpportunityRow } from '@/lib/keyClients/server';
+import { isActiveCustomerDeal, loadActiveCustomers, loadClientOpportunities, loadKeyClients, type ClientOpportunityRow } from '@/lib/keyClients/server';
 import { buildMatcher, nameTokens, projectNumber } from '@/lib/keyClients/match';
 import { quickViewLink } from '@/lib/marketing/quickViewLink';
 import { KEY_CLIENT_ADMIN_ROLES } from '@/lib/keyClients/roles';
@@ -94,6 +94,7 @@ const OPPORTUNITY_EDIT_ROLES = [...SALES_HANDOFF_ROLES, ...MARKETING_ROLES];
 const boardTone = (k: string) => ({ accent: `var(--board-${k}-fg)`, bg: `var(--board-${k}-bg)`, solid: `var(--board-${k}-fg)` });
 const SECTION_DEFS = [
   { key: 'opportunity',   label: 'Clients Opportunity',    ...boardTone('opportunity') },
+  { key: 'active_opportunity', label: 'Active Opportunity', ...boardTone('active-opportunity') },
   { key: 'finalization',  label: 'Finalization',           ...boardTone('finalization') },
   { key: 'technical',     label: 'Technical / PO + PF',    ...boardTone('technical') },
   { key: 'to_production', label: 'To Production',          ...boardTone('to-production') },
@@ -213,8 +214,12 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
     try {
       // Key clients' Opportunities with a project number only, like the PROJECTS PROGRESS sheet.
       // No Potentials, and no Leads (other people's unsigned deals): those live in Sales, not here.
-      const r = await loadClientOpportunities(admin);
-      return Object.values(r.regions).flat().filter(o => o.kind === 'opportunity' && o.isClient && !!o.projectNo && !!o.region && regionCodes.includes(o.region));
+      // Active Opportunity (200): a customer with a deal closed since then — key client or not — has
+      // its other open deals on the board there. Anyone else's deals stay in Sales.
+      const [r, active] = await Promise.all([loadClientOpportunities(admin, { includeLeads: true }), loadActiveCustomers(admin)]);
+      return Object.values(r.regions).flat()
+        .filter(o => o.kind === 'opportunity' && !!o.projectNo && !!o.region && regionCodes.includes(o.region))
+        .flatMap(o => isActiveCustomerDeal(o, active) ? [{ ...o, boardStage: 'active_opportunity' as const }] : o.isClient ? [o] : []);
     } catch (e) {
       console.error('[dashboard] client opportunities unavailable (migration 134?):', e instanceof Error ? e.message : e);
       return [];
@@ -664,7 +669,8 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
         source: 'Sales deal (ClickUp nightly sync / edited in the app)',
       };
     };
-    const opportunityItems = regionOpportunities.map(toDealCard);
+    const opportunityItems = regionOpportunities.filter(o => o.boardStage !== 'active_opportunity').map(toDealCard);
+    const activeOpportunityItems = regionOpportunities.filter(o => o.boardStage === 'active_opportunity').map(toDealCard);
 
     const toCardItem = (p: ProjectRow): BoardCardItem => {
       const [top, bottom] = projectBadge(p.code);
@@ -759,6 +765,7 @@ export async function BranchBoardPage({ viewParam, layout, ganttParam = false }:
 
     const itemsByKey: Record<string, BoardCardItem[]> = {
       opportunity:   [...opportunityItems, ...newProjectItems.sort(byDate)],   // deals in client order, then new projects
+      active_opportunity: activeOpportunityItems,   // open deals of customers with a closed deal (200), client order
       finalization:  trustItems(r.code, 'finalization').sort(byDate),
       technical:     trustItems(r.code, 'technical').sort(byDate),
       to_production: trustItems(r.code, 'to_production').sort(byDate),

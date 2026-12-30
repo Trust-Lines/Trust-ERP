@@ -7,7 +7,7 @@ export const HANDOVER_STAGES = new Set(['finalization', 'technical']);
 
 /** Does moving a card from `from` to `to` open the project in the Trust System? */
 export function opensInTrust(to: string | null | undefined, from: string | null | undefined): boolean {
-  return !!to && HANDOVER_STAGES.has(to) && (from === 'opportunity' || from == null || from === 'none');
+  return !!to && HANDOVER_STAGES.has(to) && (from === 'opportunity' || from === 'active_opportunity' || from == null || from === 'none');
 }
 
 /** The question the board asks before such a move. */
