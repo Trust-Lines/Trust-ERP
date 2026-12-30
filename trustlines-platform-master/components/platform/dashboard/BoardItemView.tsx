@@ -23,7 +23,7 @@ import { BoardNotesButton } from './BoardNotes';
 import { archiveKey } from '@/lib/board/archive';
 import { BoardTimelinePanel } from './BoardTimelinePanel';
 import { PartialShipBar } from './PartialShip';
-import { rowsForCard } from '@/lib/board/partialShip';
+import { rowsForCard, sentEarlyIds } from '@/lib/board/partialShip';
 import { projectNumber } from '@/lib/keyClients/match';
 import {
   buildCardTabs, isShipped, type CardDeal, type CardDetails, type CardInstall, type CardItemDetail, type CardMoney,
@@ -127,6 +127,10 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
     () => (data?.details ? { ...data.details, items: rowsForCard(data.details.items, item.partial, item.trustItems) } : null),
     [data, item.partial, item.trustItems],
   );
+  // The rest's card of a partly shipped project: the rows that already left, shown apart.
+  const sentIds = React.useMemo(() => (details && item.partial?.role === 'rest' ? sentEarlyIds(details.items, item.trustItems) : new Set<string>()), [details, item.partial, item.trustItems]);
+  // What the card is still waiting for: the rows that left are done, so they count for nothing late.
+  const openItems = React.useMemo(() => item.trustItems?.filter(i => !i.sentEarly) ?? null, [item.trustItems]);
   // Stage menu (Figma 1228:10121): an icon rail by default; the toggle opens it to full rows. Remembered per browser.
   const [railOpen, setRailOpen] = React.useState(false);
   React.useEffect(() => {
@@ -137,8 +141,8 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
     return !o;
   });
   const tabs = React.useMemo(
-    () => (data ? buildCardTabs({ deals: data.deals, project: data.project, trustItems: item.trustItems ?? null, details, today, allowed: data.allowed }) : []),
-    [data, details, item.trustItems, today],
+    () => (data ? buildCardTabs({ deals: data.deals, project: data.project, trustItems: openItems, details, today, allowed: data.allowed }) : []),
+    [data, details, openItems, today],
   );
   // A card past Clients Opportunity opens on After Closed, on the tab of the step it is in (else
   // the furthest project tab). Otherwise on the Opportunity: the card's own deal, else the latest
@@ -470,7 +474,7 @@ export function BoardItemView({ item, section, assignees, canEdit, companyEdit =
           })()}
           <div role="tabpanel" className="min-w-0 flex-1 overflow-y-auto rounded-[8px] border border-solid border-ui-divider bg-ui-surface p-6">
             {error ? <p className="m-0 text-[13px] font-medium" style={{ color: 'var(--status-t10-fg)' }}>{error}</p>
-              : active ? <Detail tab={active} project={data?.project ?? null} details={details} today={today} onOpenDeal={setOpenDeal} focus={focus} onOpenRow={openRow} />
+              : active ? <Detail tab={active} project={data?.project ?? null} details={details} today={today} onOpenDeal={setOpenDeal} focus={focus} onOpenRow={openRow} sentIds={sentIds} />
               : data && shownStep === 'after' && noProjectData
                 ? <EmptyState size="sm" icon={<CircleDashed />} title={`No project data for ${headBadge} yet`}
                     description={`The card is on ${section.label}${item.override ? ` because it was set by hand${item.override.note ? ` (${item.override.note})` : ''}` : ''}, but the Trust System and the ERP have no PO, PF, production, shipping or installation rows for this project yet. They show up here by themselves once the project is opened in the Trust System.`} />
@@ -517,9 +521,11 @@ function Chip({ tone, icon, children }: { tone: ChipTone; icon?: LucideIcon; chi
   );
 }
 
-function Detail({ tab, project, details, today, onOpenDeal, focus = null, onOpenRow }: {
+function Detail({ tab, project, details, today, onOpenDeal, focus = null, onOpenRow, sentIds }: {
   tab: CardTab; project: CardProject | null; details: CardDetails | null; today: string; onOpenDeal: (d: CardDeal) => void; focus?: CardFocus | null;
   onOpenRow?: (r: CardItemDetail) => void;
+  /** Rows that already left with a partial shipment (the rest's card). */
+  sentIds?: Set<string>;
 }) {
   if (tab.view === 'deal') {
     const d = tab.deal;
@@ -537,7 +543,7 @@ function Detail({ tab, project, details, today, onOpenDeal, focus = null, onOpen
   if (tab.view === 'installation') return <InstallDetail installs={tab.installs} />;
   if (tab.view === 'items') {
     return details?.items.length
-      ? <RowsTable tab={tab} rows={details.items} money={details.money} today={today} focus={focus} onOpenRow={onOpenRow} />
+      ? <RowsTable tab={tab} rows={details.items} money={details.money} today={today} focus={focus} onOpenRow={onOpenRow} sent={sentIds} />
       : <ItemsTable tab={tab} today={today} />;
   }
   return <FinanceDetail finance={tab.finance} />;
@@ -646,7 +652,7 @@ function RowDetailModal({ focus, onlyId, rows, money: level, onClose }: { focus:
   );
 }
 
-function RowsTable({ tab, rows, money, today, focus = null, onOpenRow }: { tab: Extract<CardTab, { view: 'items' }>; rows: CardItemDetail[]; money: MoneyLevel; today: string; focus?: CardFocus | null; onOpenRow?: (r: CardItemDetail) => void }) {
+function RowsTable({ tab, rows, money, today, focus = null, onOpenRow, sent }: { tab: Extract<CardTab, { view: 'items' }>; rows: CardItemDetail[]; money: MoneyLevel; today: string; focus?: CardFocus | null; onOpenRow?: (r: CardItemDetail) => void; sent?: Set<string> }) {
   // Rows a status chip pointed at: highlighted, the first scrolled into view.
   const isFocus = (r: CardItemDetail) => !!focus && matchesFocus(focus, r);
   const firstFocus = React.useRef<HTMLTableRowElement>(null);
@@ -745,6 +751,8 @@ function RowsTable({ tab, rows, money, today, focus = null, onOpenRow }: { tab: 
           <tbody>
             {shown.map((r, i) => {
               const hot = isFocus(r);
+              // Left with the partial shipment: still listed here, in another colour — done, never late.
+              const gone = !!sent?.has(r.id);
               const first = hot && shown.findIndex(isFocus) === i;
               return (
               <tr
@@ -753,9 +761,11 @@ function RowsTable({ tab, rows, money, today, focus = null, onOpenRow }: { tab: 
                 onClick={onOpenRow ? () => onOpenRow(r) : undefined}
                 onKeyDown={onOpenRow ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenRow(r); } } : undefined}
                 className={`border-b border-solid border-ui-divider align-top text-ui-body last:border-b-0 ${onOpenRow ? 'cursor-pointer hover:bg-ui-hover-bg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-focus-ring' : ''} ${hot ? 'bg-[var(--status-t7-bg)] outline-2 -outline-offset-2 outline-[var(--status-t7-fg)]' : ''}`}
+                style={gone && !hot ? { background: 'var(--status-t9-bg)', color: 'var(--status-t9-fg)' } : undefined}
               >
                 <td className="px-4 py-2.5">
                   <span className="font-semibold">{typeLabel(r.type) ?? r.type}</span>
+                  {gone && <span className="ml-1.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: 'var(--status-t9-fg)', color: 'var(--status-t9-bg)' }} title="Left with the partial shipment — see the Partial Shipped card. Not counted as late.">Sent (partial)</span>}
                   {r.source && r.source !== 'project' && <span className="ml-1.5 text-[11px] text-ui-text-secondary">({typeLabel(r.source)})</span>}
                   {r.description && <span className="block max-w-[260px] truncate text-[11px] text-ui-text-secondary" title={r.description}>{r.description}</span>}
                 </td>

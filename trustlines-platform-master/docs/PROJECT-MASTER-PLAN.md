@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-30 — Partial Shipped: the PF rows that left stay on the rest's card (its window lists them in green with 'Sent (partial)') instead of disappearing; they count for nothing in its stage or lateness. The Partial Shipped card still shows only the rows that left.
+
 2026-12-30 — Dashboard card year: under the branch badge each card shows which year's project it is ('2026 · H2'). Trust cards (and plan rows / placed jobs linked to a Trust project, and our projects synced from Trust) take year + half from the Trust System; other cards get it typed in the card window → Year (migration 198 board_card_years; Roles switch edit.board_year, GM/ops + Coordinators). New Year filter on top (with 'No year').
 
 2026-12-30 — Add to board window matches by number: Trust projects and plan rows with the job's number are ticked by themselves (490 = Trust 490 = plan #490); the 'use as the deal's Project#' option is gone — no name is changed anywhere. Stage guess also reads Trust (all finished → Ready) and the plan's start day (reached → Installation).

@@ -88,3 +88,20 @@ export function rowsForCard<R extends { type: string | null; pfCode?: string | n
   const types = new Set(items.map(i => norm(i.type)).filter(Boolean));
   return rows.filter(r => (norm(r.pfCode) ? pfs.has(norm(r.pfCode)) : types.has(norm(r.type))));
 }
+
+/**
+ * On the rest's card, the rows that already left with the partial shipment (TrustItem.sentEarly):
+ * they stay on the card, in another colour, and count for nothing late — they are done. Matched by
+ * PF code; a row with no PF code (the T-Lines side never gets them) by a type whose rows all left. Pure.
+ */
+export function sentEarlyIds<R extends { id: string; type: string | null; pfCode?: string | null }>(
+  rows: R[], cardItems: readonly TrustItem[] | null | undefined,
+): Set<string> {
+  const items = cardItems ?? [];
+  const sent = items.filter(i => i.sentEarly);
+  if (!sent.length) return new Set();
+  const pfs = new Set(sent.map(i => norm(i.pfCode)).filter(Boolean));
+  const stayingTypes = new Set(items.filter(i => !i.sentEarly).map(i => norm(i.type)));
+  const sentTypes = new Set(sent.map(i => norm(i.type)).filter(t => t && !stayingTypes.has(t)));
+  return new Set(rows.filter(r => (norm(r.pfCode) ? pfs.has(norm(r.pfCode)) : sentTypes.has(norm(r.type)))).map(r => r.id));
+}

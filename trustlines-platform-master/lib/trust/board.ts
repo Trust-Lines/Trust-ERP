@@ -21,6 +21,8 @@ export interface TrustItem {
   containerDate: string | null;
   /** Stable row key (lib/board/partialShip withItemKeys) — set by the dashboard, not the Trust System. */
   key?: string;
+  /** On the rest's card of a partly shipped project: this row already left (Partial Shipped). Dashboard only. */
+  sentEarly?: boolean;
 }
 
 export interface TrustProject {
