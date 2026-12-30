@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+Dashboard card tables: Roles switch view.board_pf_codes (T-Lines PM, GM, ops by default) shows the PF code column alone (no vendor/sign/price) to the T-Lines side; Production table date columns hideable per person (kept per browser); partial shipment rows say 'Already shipped' with an explanation line above the table.
+
 Dashboard: sent-early rows of a partial shipment now coloured for PF-blind viewers too (T-Lines PMs / coordinators): card table rows carry the same row key/token as the card; card pop-up finds the Trust project by its exact number first (12P-R no longer falls to our own rows); KPI tiles in one row.
 
 T-Lines board: new stage Active Opportunity after Clients Opportunity. Migration 200: opportunities.won_at (trigger on closed_won, from now on only) + active_opportunity in the stage checks (166/172/197). Open deals of a customer with a deal closed since then (key client match or CRM account) show there, also non-key customers; cards move by hand between the two. Migration 200 to apply.

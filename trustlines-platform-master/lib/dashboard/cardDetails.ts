@@ -42,6 +42,8 @@ export async function loadCardDetails(admin: any, p: {
   financeTab: boolean;
   /** The project's rows from the Trust System (lib/trust/items) — when given, the Production table shows these. */
   trustRows?: TrustRow[] | null;
+  /** Roles page → "See PF codes in dashboard card tables": the PF code alone (no vendor, PF sign or price) for a PF-blind viewer. */
+  pfCodes?: boolean;
 }): Promise<CardDetails> {
   const { projectId, no, level } = p;
   const seesPf = level === 'all' || level === 'pf';
@@ -99,7 +101,7 @@ export async function loadCardDetails(admin: any, p: {
   // partial shipment's rows are found without the PF code.
   const keys = p.trustRows?.length ? withItemKeys(p.trustRows).map(r => r.key) : [];
   const keyOf = (i: number) => (keys[i] && no ? (seesPf ? keys[i] : rowToken(no, keys[i])) : undefined);
-  const items: CardItemDetail[] = p.trustRows?.length ? withTypeTotals(p.trustRows, p.trustRows.map((r, i) => ({ ...trustItem(r, level, seesPf, seesPo, pfMoney), rowKey: keyOf(i) })), level, seesPo) : rows.map(r => {
+  const items: CardItemDetail[] = p.trustRows?.length ? withTypeTotals(p.trustRows, p.trustRows.map((r, i) => ({ ...trustItem(r, level, seesPf, seesPo, pfMoney), ...(!seesPf && p.pfCodes ? { pfCode: r.pfCode ?? null } : {}), rowKey: keyOf(i) })), level, seesPo) : rows.map(r => {
     const c = containerOf.get(r.id);
     const d: CardItemDetail = {
       id: r.id, type: r.type, source: r.source, orderType: r.order_type, status: r.status,
@@ -117,7 +119,7 @@ export async function loadCardDetails(admin: any, p: {
         vendor: r.vendor_id ? vendorName.get(r.vendor_id) ?? null : null, pfCode: r.pf_code ?? null, pfSign: r.pf_sign_status ?? null,
       });
       if (pfMoney) Object.assign(d, { pfUsd: num(r.pf_usd), pfTl: num(r.pf_tl), expensesUsd: num(r.expenses_usd), expensesTl: num(r.expenses_tl) });
-    }
+    } else if (p.pfCodes) d.pfCode = r.pf_code ?? null;
     if (seesPo) Object.assign(d, { poUsd: num(r.invoice), poTl: num(r.invoice_tl), invoiceNo: r.invoice_number ?? null, invoiceDate: r.invoice_date ?? null });
     if (level === 'all') {
       const paidUsd = num(r.paid_usd1) + num(r.paid_usd2), paidTl = num(r.paid_tl1) + num(r.paid_tl2);

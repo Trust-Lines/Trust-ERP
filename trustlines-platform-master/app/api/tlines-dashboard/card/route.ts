@@ -105,7 +105,9 @@ export async function GET(req: Request) {
   // The Production table reads the Trust System live (dates, statuses, containers); our own rows when it can't.
   const trustRows = allowed.includes('production') || allowed.includes('po_pf') || allowed.includes('shipping')
     ? await loadTrustRowsByNumber(no ?? null) : null;
-  const details = await loadCardDetails(admin, { projectId: project?.id ?? null, no, level, financeTab: allowed.includes('finance'), trustRows });
+  // The PF code alone, for the T-Lines side to see what was sent (Roles page; never a price).
+  const pfCodes = pageAllowed(role, perms, 'view.board_pf_codes');
+  const details = await loadCardDetails(admin, { projectId: project?.id ?? null, no, level, financeTab: allowed.includes('finance'), trustRows, pfCodes });
   if (!allowed.includes('installation')) details.installs = [];
   if (!allowed.includes('finance')) details.finance = null;
 
