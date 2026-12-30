@@ -67,3 +67,18 @@ describe('Trust Stock on the Production Board table', () => {
     expect(sec.projects[1].items).toHaveLength(1);
   });
 });
+
+describe('Trust Stock switches (GM 2026-12-30)', () => {
+  it('defaults: GM and ops manager everything; a page-only role edits and sees prices but cannot delete', async () => {
+    const { stockCan } = await import('@/lib/trustStock/guard');
+    expect(stockCan('general_manager', {})).toEqual({ prices: true, edit: true, delete: true });
+    expect(stockCan('ops_manager', { 'page.management': true })).toEqual({ prices: true, edit: true, delete: true });
+    expect(stockCan('supply', { 'page.management': true })).toEqual({ prices: true, edit: true, delete: false });
+    expect(stockCan('supply', { 'page.management': true, 'stock.view_prices': false })).toMatchObject({ prices: false });
+  });
+  it('takes every money field out for roles without prices', async () => {
+    const { withoutPrices } = await import('@/lib/trustStock/model');
+    const r = withoutPrices({ id: 'x', pf_code: 'PF', pf_usd: 10, paid_tl1: 5, paid_usd1_date: '2026-01-01', price_notes: { pfUsd: 'n' }, payment_rule: '50', not_ordered_tl: 3 });
+    expect(r).toMatchObject({ id: 'x', pf_code: 'PF', pf_usd: null, paid_tl1: null, paid_usd1_date: null, price_notes: null, payment_rule: null, not_ordered_tl: null });
+  });
+});

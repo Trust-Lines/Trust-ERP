@@ -18,6 +18,7 @@ export function itemFromRow(r: any): TrustStockItem {
     std: r.std ?? null, rtr: r.rtr ?? null, rto: r.rtd ?? null,
     pfUsd: n(r.pf_usd), pfTl: n(r.pf_tl), invUsd: n(r.invoice), invTl: n(r.invoice_tl),
     paymentRule: rule != null && Number.isFinite(rule) ? rule : null,
+    pdfPath: r.pdf_path ?? null,
     paid1Usd: n(r.paid_usd1), paid1UsdDate: r.paid_usd1_date ?? null, paid2Usd: n(r.paid_usd2), paid2UsdDate: r.paid_usd2_date ?? null,
     paid1Tl: n(r.paid_tl1), paid1TlDate: r.paid_tl1_date ?? null, paid2Tl: n(r.paid_tl2), paid2TlDate: r.paid_tl2_date ?? null,
     notOrderedUsd: n(r.not_ordered_usd), notOrderedTl: n(r.not_ordered_tl),
@@ -158,6 +159,16 @@ export function stockSections(groups: { id: string; code: string; name: string |
 const B_TEXT = new Set(['order_type', 'pf_code', 'order_no', 'payment_rule', 'status_note']);
 const B_SIGN = new Set(['pf_sign_status', 'po_sign_status']);
 const B_MONEY = new Set(['pf_usd', 'pf_tl', 'invoice', 'invoice_tl', 'paid_usd1', 'paid_usd2', 'paid_tl1', 'paid_tl2']);
+/** Fields only a role with "Stock prices" may change (money, payment dates, price notes, payment rule). */
+export const PRICE_FIELDS = new Set([...B_MONEY, 'paid_usd1_date', 'paid_usd2_date', 'paid_tl1_date', 'paid_tl2_date', 'price_notes', 'payment_rule']);
+
+/** A stock line row with its money taken out (roles without "Stock prices"). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function withoutPrices(r: any) {
+  const out = { ...r };
+  for (const k of [...PRICE_FIELDS, 'not_ordered_usd', 'not_ordered_tl']) out[k] = null;
+  return out;
+}
 const B_DATE = new Set(['std', 'etd', 'rtr', 'rtd', 'rdy', 'ftd', 'snd', 'paid_usd1_date', 'paid_usd2_date', 'paid_tl1_date', 'paid_tl2_date']);
 const PRICE_NOTE_KEYS = new Set(['pfUsd', 'pfTl', 'invoice', 'invoiceTl']);
 

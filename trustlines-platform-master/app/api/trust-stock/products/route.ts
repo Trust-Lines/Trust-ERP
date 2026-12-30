@@ -6,7 +6,7 @@ import { logAudit } from '@/lib/audit/log';
 
 /** A product under a stock line (or several, from an uploaded PF). */
 export async function POST(req: NextRequest) {
-  const { user, admin, deny } = await requireTrustStock();
+  const { user, admin, deny } = await requireTrustStock('edit');
   if (deny) return deny;
   const body = await req.json().catch(() => ({})) as { itemId?: unknown; parts?: unknown };
   const itemId = typeof body.itemId === 'string' ? body.itemId : '';

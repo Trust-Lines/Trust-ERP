@@ -6,7 +6,7 @@ import { Boxes, DownloadCloud, Loader2, Plus, Rows3, Search, Upload } from 'luci
 import { PageCrumbs } from '@/components/platform/shared/PageCrumbs';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
-import { importFromTrust, reloadTrustStock, stockTile, useTrustStocks } from './store';
+import { importFromTrust, reloadTrustStock, stockTile, useTrustStocks, type StockCan } from './store';
 import { ErrorState } from '@/components/ui/feedback-states';
 import { Button } from '@/components/ui/button';
 import { NewStockDialog } from './TrustStockForms';
@@ -40,8 +40,8 @@ const TRUST_STOCK_BOARD: BoardConfig = {
 };
 
 const COLUMNS: ColumnKey[] = ['projectNo', 'type', 'pfCode', 'vendor', 'orderNo', 'pfSignStatus', 'status', 'std', 'etd', 'rtr', 'rtd', 'pfUsd', 'pfTl', 'invoice', 'invoiceTl', 'paymentRule'];
-// The page is already limited to management (requireTrustStock), so its board edits everything.
-const ACCESS: ProductionAccess = { ...NO_ACCESS, viewMoney: true, viewPf: true, editStatus: true, editRows: true, deleteRows: true };
+// Roles page → Trust Stock: prices / edit / delete (GM 2026-12-30). The server enforces the same.
+const accessFor = (can: StockCan): ProductionAccess => ({ ...NO_ACCESS, viewPf: true, viewMoney: can.prices, editStatus: can.edit, editRows: can.edit, deleteRows: can.delete });
 
 /**
  * A PF saved through "Upload PF PDF" is in the Trust System now: import it from there, so the page
@@ -52,7 +52,8 @@ async function onImported({ stockCode, data }: ImportedResult) {
 }
 
 export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolean }) {
-  const { stocks, sections, loaded, error, addStock } = useTrustStocks();
+  const { stocks, sections, can, loaded, error, addStock } = useTrustStocks();
+  const access = useMemo(() => accessFor(can), [can]);
   const [importing, setImporting] = useState(false);
   const runImport = async () => { setImporting(true); await importFromTrust(); setImporting(false); };
   const [pdfOpen, setPdfOpen] = useState(false);
@@ -93,7 +94,7 @@ export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolea
       {/* ── Toolbar ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <div role="group" aria-label="Accounting" className="inline-flex h-9 gap-0.5 rounded-[6px] border border-ui-divider bg-ui-surface p-0.5">
+          {can.prices && <div role="group" aria-label="Accounting" className="inline-flex h-9 gap-0.5 rounded-[6px] border border-ui-divider bg-ui-surface p-0.5">
             <button
               type="button" aria-pressed={accounting} onClick={() => setAccounting(v => !v)}
               className={cn('cursor-pointer rounded-[4px] border-0 px-4 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ui-focus-ring',
@@ -101,7 +102,7 @@ export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolea
             >
               Accounting
             </button>
-          </div>
+          </div>}
           <div className="relative w-[285px] max-w-full">
             <Search size={16} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ui-text-secondary" />
             <input
@@ -114,14 +115,14 @@ export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolea
         <div className="flex items-center gap-2">
           {/* Figma toolbar (node 598:22871): Upload PF PDF (outline), Stock Contents (primary), New Stock (accent).
               Upload reads the PF in the Trust System (PfPdfImportDialog); hidden for roles that can't write there. */}
-          <button
+          {can.edit && <button
             type="button" onClick={() => void runImport()} disabled={importing}
             title="Bring in stock, PF lines, products and what was taken from the Trust System. Changes made here are kept."
             className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border border-[var(--color-secondary-700)] bg-transparent pl-4 pr-5 text-[13px] font-medium leading-[1.35] transition-colors hover:bg-ui-hover-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus-ring disabled:cursor-wait disabled:opacity-60 dark:border-ui-heading', HEADING)}
           >
             {importing ? <Loader2 size={16} aria-hidden className="animate-spin" /> : <DownloadCloud size={16} aria-hidden />} Import from Trust System
-          </button>
-          {canUploadPf && (
+          </button>}
+          {canUploadPf && can.edit && (
             <button
               type="button" onClick={() => setPdfOpen(true)}
               className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border border-[var(--color-secondary-700)] bg-transparent pl-4 pr-5 text-[13px] font-medium leading-[1.35] transition-colors hover:bg-ui-hover-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus-ring dark:border-ui-heading', HEADING)}
@@ -135,12 +136,12 @@ export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolea
           >
             <Rows3 size={16} aria-hidden /> Stock Contents
           </button>
-          <button
+          {can.edit && <button
             type="button" onClick={() => setNewStock(true)}
             className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border-0 bg-ui-btn-accent pl-6 pr-8 text-[13px] font-medium leading-[1.35] text-ui-btn-accent-fg transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus-ring"
           >
             <Plus size={16} aria-hidden /> New Stock
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -160,12 +161,12 @@ export function TrustStockClient({ canUploadPf = false }: { canUploadPf?: boolea
         <EmptyState boxed icon={<Search />} title="No matching stock" description="Try another PF code, vendor, order or stock code." />
       ) : (
         <BoardConfigContext.Provider value={TRUST_STOCK_BOARD}>
-          <OperationalBoard sections={visible} columns={COLUMNS} access={ACCESS} payments={accounting} payEdit
+          <OperationalBoard sections={visible} columns={COLUMNS} access={access} payments={accounting && can.prices} payEdit={can.edit && can.prices}
             onSaved={() => void reloadTrustStock()} projectMenu={false} />
         </BoardConfigContext.Provider>
       )}
 
-      <StockOverview open={overview} onOpenChange={setOverview} stocks={stocks} />
+      <StockOverview open={overview} onOpenChange={setOverview} stocks={stocks} canEdit={can.edit} canDelete={can.delete} />
       {canUploadPf && <PfPdfImportDialog open={pdfOpen} onOpenChange={setPdfOpen} onImported={onImported} />}
       <NewStockDialog open={newStock} onOpenChange={setNewStock} existing={stocks.map(s => s.code)} onCreate={code => { void addStock(code); }} />
     </div>

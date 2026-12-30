@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { requireTrustStock } from '@/lib/trustStock/guard';
-import { boardItemFromRow, itemFromRow, partFromRow, stockSections } from '@/lib/trustStock/model';
+import { boardItemFromRow, itemFromRow, partFromRow, stockSections, withoutPrices } from '@/lib/trustStock/model';
 
 export const dynamic = 'force-dynamic';
 
 /** The Trust Stock page: the board (sections), and stock batches / lines / products for Stock Contents. */
 export async function GET() {
-  const { admin, deny } = await requireTrustStock();
+  const { admin, can, deny } = await requireTrustStock();
   if (deny) return deny;
   const [g, i, p, u] = await Promise.all([
     admin.from('trust_stock_groups').select('id, code, name').is('deleted_at', null).order('code').limit(1000),
@@ -22,6 +22,8 @@ export async function GET() {
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   type Row = any;
+  // No "Stock prices" switch → the money never leaves the server (GM 2026-12-30).
+  if (!can.prices) i.data = ((i.data ?? []) as Row[]).map(withoutPrices);
   const usesBy = new Map<string, Row[]>();
   for (const x of (u.data ?? []) as Row[]) usesBy.set(x.product_id, [...(usesBy.get(x.product_id) ?? []), x]);
   const parts: Record<string, ReturnType<typeof partFromRow>[]> = {};
@@ -33,5 +35,5 @@ export async function GET() {
   const { data: sup } = supplierIds.length ? await admin.from('suppliers').select('id, code, name').in('id', supplierIds) : { data: [] };
   const supplierBy = new Map(((sup ?? []) as Row[]).map(s => [s.id, { code: s.code ?? null, name: s.name ?? null }]));
   const sections = stockSections((g.data ?? []) as Row[], ((i.data ?? []) as Row[]).map(x => boardItemFromRow(x, x.vendor_id ? supplierBy.get(x.vendor_id) ?? null : null)));
-  return NextResponse.json({ stocks, parts, sections });
+  return NextResponse.json({ stocks, parts, sections, can });
 }

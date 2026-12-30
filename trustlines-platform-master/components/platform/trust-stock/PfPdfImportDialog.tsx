@@ -1,5 +1,6 @@
 'use client';
 
+import { toast } from 'sonner';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, FastForward, FileUp, Loader2, Plus, Trash2, Upload } from 'lucide-react';
 import { Modal, ModalClose, ModalContent, modalSecondaryButtonClass } from '@/components/ui/modal';
@@ -105,7 +106,8 @@ export function PfPdfImportDialog({ open, onOpenChange, onImported }: {
   const fill = (p: PfPdfPreview) => {
     setStockCode(p.stockCode ?? ''); setPfCode(p.pfCode ?? ''); setVendorId(p.vendor?.id ?? '');
     setType(p.type && (PF_TYPES as readonly string[]).includes(p.type) ? p.type : '');
-    setPfDate(p.pfDate ?? ''); setCurrency(p.currency ?? 'USD'); setPaymentRule(p.paymentRule ?? '');
+    setPfDate(p.pfDate ?? ''); setCurrency(p.currency === 'TL' ? 'TL' : 'USD');
+    if (p.currency === 'EUR') toast.warning('This PF reads as EUR. Trust Stock is bought in USD or TL only — check the currency and amounts.'); setPaymentRule(p.paymentRule ?? '');
   };
 
   async function choose(f: File | undefined) {
@@ -235,7 +237,8 @@ export function PfPdfImportDialog({ open, onOpenChange, onImported }: {
 
   const vendorOptions = useMemo(() => [{ value: '', label: '— not set —' }, ...vendors.map(v => ({ value: v.id, label: `${v.code} - ${v.name}` }))], [vendors]);
   const typeOptions = [{ value: '', label: '—' }, ...PF_TYPES.map(t => ({ value: t, label: typeLabel(t) }))];
-  const currencyOptions = (['USD', 'TL', 'EUR'] as const).map(c => ({ value: c, label: c }));
+  // Stock is bought in USD or TL only (GM 2026-12-30: no EUR stock).
+  const currencyOptions = (['USD', 'TL'] as const).map(c => ({ value: c, label: c }));
   const editable = phase === 'edit';
   const animating = phase === 'reveal' && !reduced;
 

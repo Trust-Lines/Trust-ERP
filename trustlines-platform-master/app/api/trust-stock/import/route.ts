@@ -8,7 +8,7 @@ export const maxDuration = 60;
 
 /** Import (again) from the Trust System: rows changed there are rewritten, T-ERP's own edits kept. */
 export async function POST() {
-  const { user, admin, deny } = await requireTrustStock();
+  const { user, admin, deny } = await requireTrustStock('edit');
   if (deny) return deny;
   const report = await syncTrustStock(admin);
   await logAudit({ actorId: user.id, action: 'trust_stock.imported', resource: 'trust_stock', newValue: report });

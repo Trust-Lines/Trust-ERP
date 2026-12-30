@@ -87,7 +87,11 @@ export async function importPfPdf(file: File, data: PfImportData): Promise<Impor
 }
 
 export async function getStockCatalog(): Promise<StockCatalogItem[]> {
-  const b = await read<StockCatalogItem[] | { data: StockCatalogItem[] }>(await fetch('/api/trust/trust-stock/catalog'), 'Could not load the product catalog');
+  // T-ERP's own products, deleted ones left out (GM 2026-12-30).
+  const res = await fetch('/api/trust-stock/catalog');
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new TrustError((body as { error?: string }).error || 'Could not load the product catalog', res.status);
+  const b = body as StockCatalogItem[] | { data: StockCatalogItem[] };
   return Array.isArray(b) ? b : b.data ?? [];
 }
 

@@ -7,7 +7,7 @@ import { logAudit } from '@/lib/audit/log';
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const { user, admin, deny } = await requireTrustStock();
+  const { user, admin, deny } = await requireTrustStock('edit');
   if (deny) return deny;
   const { id } = await params;
   const cols = partPatchToColumns(await req.json().catch(() => ({})) as Partial<StockPart>);
@@ -22,9 +22,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 }
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
-  const { user, admin, deny } = await requireTrustStock();
+  const { user, admin, deny } = await requireTrustStock('delete');
   if (deny) return deny;
   const { id } = await params;
+  // A product already taken / reserved for a project stays (GM 2026-12-30).
+  const { count: used } = await admin.from('trust_stock_usages').select('id', { count: 'exact', head: true }).eq('product_id', id).is('deleted_at', null);
+  if (used) return NextResponse.json({ error: 'This product is already used in a project and can\u2019t be deleted' }, { status: 409 });
   const now = new Date().toISOString();
   const { data, error } = await admin.from('trust_stock_products').update({ deleted_at: now, updated_at: now }).eq('id', id).is('deleted_at', null).select('item_code').maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

@@ -237,6 +237,16 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     ],
   },
   {
+    // Trust Stock (Operations → Trust Stock). GM decisions 2026-12-30: prices only with a switch,
+    // editing and deleting are separate switches.
+    category: 'edit', title: 'Trust Stock', icon: '📦',
+    perms: [
+      { key: 'stock.view_prices', label: 'Stock prices', hint: 'PF / invoice amounts, unit prices and the Accounting card. Off → not sent to the browser at all.' },
+      { key: 'stock.edit',        label: 'Edit Trust Stock', hint: 'Stock lines, products, New Stock. Follows the Trust Stock page until set separately.' },
+      { key: 'stock.delete',      label: 'Delete Trust Stock', hint: 'Delete stock lines and products (never ones already used in a project). General / ops manager until set separately.' },
+    ],
+  },
+  {
     category: 'sign', title: 'Signatures', icon: '✍️',
     perms: [
       { key: 'sign.production_millwork', label: 'Production Manager — Millwork / Shelving', hint: 'Sign the Production Manager box on Millwork & Shelving docs/PFs' },
@@ -361,6 +371,8 @@ export const PAGE_PARENT: Record<string, string> = {
   'prod.todo': 'edit.production',
   'prod.groups': 'edit.production',
   'prod.half': 'edit.production',
+  'stock.view_prices': 'page.management',
+  'stock.edit': 'page.management',
 };
 
 /** Sales pages were guarded by these lists in code (app/(platform)/leads, sales-*); they stay the default. */
@@ -419,6 +431,7 @@ export const PAGE_LEGACY_ROLES: Record<string, string[]> = {
   // Renumbering a project (new switch): the same two roles until set separately.
   'prod.edit_project_no': ['general_manager', 'ops_manager'],
   'prod.create_cases': ['general_manager', 'ops_manager'],
+  'stock.delete': ['general_manager', 'ops_manager'],
   // ClickUp Review: the people who got the nightly sync's notification.
   'page.clickup_review': ['general_manager'],
   // IT tickets page is new: until a role is switched on in Roles & permissions, only the two

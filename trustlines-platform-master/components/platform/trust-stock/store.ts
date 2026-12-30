@@ -10,9 +10,12 @@ import type { PSection } from '@/lib/production/boardModel';
 // through the API at once and the page reloads from the server when one is refused.
 
 // sections: the same lines as the Production Board's table shows them (the page's board).
-interface State { stocks: TrustStock[]; parts: Record<string, StockPart[]>; sections: PSection[]; loaded: boolean; loading: boolean; error: string | null }
-let state: State = { stocks: [], parts: {}, sections: [], loaded: false, loading: false, error: null };
-const SERVER: State = { stocks: [], parts: {}, sections: [], loaded: false, loading: false, error: null };
+// can: Roles page → Trust Stock switches (prices / edit / delete), as the server applies them.
+export interface StockCan { prices: boolean; edit: boolean; delete: boolean }
+const NONE: StockCan = { prices: false, edit: false, delete: false };
+interface State { stocks: TrustStock[]; parts: Record<string, StockPart[]>; sections: PSection[]; can: StockCan; loaded: boolean; loading: boolean; error: string | null }
+let state: State = { stocks: [], parts: {}, sections: [], can: NONE, loaded: false, loading: false, error: null };
+const SERVER: State = { stocks: [], parts: {}, sections: [], can: NONE, loaded: false, loading: false, error: null };
 const listeners = new Set<() => void>();
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 const put = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach(fn => fn()); };
@@ -32,8 +35,8 @@ async function api<T = Record<string, unknown>>(url: string, method = 'GET', bod
 export async function reloadTrustStock() {
   put({ loading: true });
   try {
-    const d = await api<{ stocks: TrustStock[]; parts: Record<string, StockPart[]>; sections: PSection[] }>('/api/trust-stock');
-    put({ stocks: d.stocks, parts: d.parts, sections: d.sections, loaded: true, loading: false, error: null });
+    const d = await api<{ stocks: TrustStock[]; parts: Record<string, StockPart[]>; sections: PSection[]; can: StockCan }>('/api/trust-stock');
+    put({ stocks: d.stocks, parts: d.parts, sections: d.sections, can: d.can ?? NONE, loaded: true, loading: false, error: null });
   } catch (e) {
     put({ loaded: true, loading: false, error: e instanceof Error ? e.message : 'Could not load Trust Stock' });
   }
@@ -65,7 +68,7 @@ export function useTrustStocks() {
   const s = useSyncExternalStore(subscribe, () => state, () => SERVER);
   useEffect(() => { if (!state.loaded && !state.loading) void reloadTrustStock(); }, []);
   return {
-    stocks: s.stocks, sections: s.sections, loaded: s.loaded, loading: s.loading, error: s.error,
+    stocks: s.stocks, sections: s.sections, can: s.can, loaded: s.loaded, loading: s.loading, error: s.error,
     addStock: async (code: string) => {
       try {
         await api('/api/trust-stock/groups', 'POST', { code });
