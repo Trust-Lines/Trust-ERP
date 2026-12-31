@@ -66,6 +66,17 @@ export const SALES_GUIDES: GuideMap = {
     steps: [t('"Restore" puts an opportunity back on the CRM Board; "Delete" removes it now.', '"Restore" fırsatı CRM Panosuna geri koyar; "Delete" hemen siler.')],
     data: [t('Trashed opportunities in the T-ERP CRM.', 'T-ERP CRM\'inde çöpe atılmış fırsatlar.')],
   },
+  '/sales-clients': {
+    title: t('Clients & Leads', 'Müşteriler ve Adaylar'),
+    purpose: t('Every person and company Sales works with, in one place. Clients have a won deal (Closed Won or Working on it Trust) or a project; Leads have a potential or opportunity but no win yet. Brand spellings ("teddys", "Teddy\'s Market") are shown as one brand.', 'Satışın çalıştığı her kişi ve şirket tek yerde. Client: kazanılmış işi (Closed Won ya da Working on it Trust) veya projesi olan; Lead: potential veya opportunity\'si olan ama henüz kazanılmamış. Markanın farklı yazılışları ("teddys", "Teddy\'s Market") tek marka olarak görünür.'),
+    steps: [
+      t('Pick a tab: Clients, Leads, Opportunities, Potentials or Brands. The filters stay when you change tab.', 'Bir sekme seçin: Clients, Leads, Opportunities, Potentials veya Brands. Sekme değişince filtreler kalır.'),
+      t('Filter by brand, region, owner, stage and date; "Needs follow-up" shows open deals untouched for 30+ days.', 'Marka, bölge, sorumlu, aşama ve tarihe göre filtreleyin; "Needs follow-up" 30+ gündür dokunulmamış açık işleri gösterir.'),
+      t('Click a row: a panel opens with all of that client\'s projects, opportunities, potentials, brands and contacts.', 'Bir satıra tıklayın: o müşterinin tüm projeleri, opportunity\'leri, potential\'ları, markaları ve kontakları açılır.'),
+      t('"Save view" keeps the current filters in this browser; the address bar link opens the same list for anyone.', '"Save view" filtreleri bu tarayıcıda saklar; adres çubuğundaki link aynı listeyi herkese açar.'),
+    ],
+    data: [t('Read from the CRM (opportunities, potentials, contacts) and the linked projects. Nothing is changed here. Deal values show only with the "See deal values" switch.', 'CRM\'den (opportunity, potential, kontaklar) ve bağlı projelerden okunur. Burada hiçbir şey değişmez. Tutarlar yalnızca "See deal values" yetkisiyle görünür.')],
+  },
   '/sales-dashboard': {
     title: t('Sales Reports', 'Satış Raporları'),
     purpose: t('How sales are going: open deals by stage and region, win rate, and deals nobody has touched for a while.', 'Satışların durumu: aşama ve bölgeye göre açık anlaşmalar, kazanma oranı ve bir süredir dokunulmamış anlaşmalar.'),
