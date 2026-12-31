@@ -41,6 +41,10 @@ function stageLabel(s: string | null): string {
   const t = s.replace(/_/g, ' ').toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+// CRM region codes (ClickUp lists) → the short names used on the dashboard.
+const REGION_LABEL: Record<string, string> = { TLINES_NE: 'NE', TLINES_SE: 'SE', TLINES_NW: 'NW', CVW: 'West', TLINES_HQ: 'HQ' };
+const regionLabel = (r: string | null) => (r ? REGION_LABEL[r] ?? r : '—');
+
 function stageTone(s: string | null): string {
   if (s === 'closed_won') return 'success';
   if (s === 'working_on_it_trust') return 't4';
@@ -81,6 +85,8 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
   }, [sp, router, pathname]);
 
   const owner = (id: string | null) => (id ? data.owners[id] ?? '—' : '—');
+  // No deal has an owner yet (the ClickUp import never filled it): hide the column and filter until one does.
+  const showOwner = Object.keys(data.owners).length > 0;
   const customerById = useMemo(() => new Map(data.customers.map(c => [c.id, c])), [data.customers]);
   const dealsByCustomer = useMemo(() => {
     const m = new Map<string, HubDeal[]>();
@@ -135,7 +141,7 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
   const brandOptions = useMemo(() => [{ value: '', label: 'All brands' }, ...data.brands.map(b => ({ value: b.key, label: b.name }))], [data.brands]);
   const regionOptions = useMemo(() => {
     const r = [...new Set([...data.customers.map(c => c.region), ...data.deals.map(d => d.region)].filter(Boolean) as string[])].sort();
-    return [{ value: '', label: 'All regions' }, ...r.map(x => ({ value: x, label: x }))];
+    return [{ value: '', label: 'All regions' }, ...r.map(x => ({ value: x, label: regionLabel(x) }))];
   }, [data.customers, data.deals]);
   const ownerOptions = useMemo(() => [{ value: '', label: 'All owners' },
     ...Object.entries(data.owners).sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))], [data.owners]);
@@ -192,7 +198,7 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
           </label>
           <Select className="w-[180px]" options={brandOptions} value={f.brand} onValueChange={v => setParams({ brand: v || null })} />
           <Select className="w-[150px]" options={regionOptions} value={f.region} onValueChange={v => setParams({ region: v || null })} />
-          <Select className="w-[160px]" options={ownerOptions} value={f.owner} onValueChange={v => setParams({ owner: v || null })} />
+          {showOwner && <Select className="w-[160px]" options={ownerOptions} value={f.owner} onValueChange={v => setParams({ owner: v || null })} />}
           {tab !== 'brands' && <Select className="w-[180px]" options={stageOptions} value={f.stage} onValueChange={v => setParams({ stage: v || null })} />}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -232,7 +238,7 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
       <div className="overflow-x-auto rounded-[8px] border border-ui-divider bg-ui-surface-elevated">
         {tab === 'clients' || tab === 'leads' ? (
           <CustomerTable rows={(tab === 'clients' ? clients : leads).slice(0, limit)} kind={tab === 'clients' ? 'client' : 'lead'}
-            owner={owner} onOpen={setOpenId} deals={dealsByCustomer} />
+            owner={showOwner ? owner : null} onOpen={setOpenId} deals={dealsByCustomer} />
         ) : tab === 'brands' ? (
           <table className="w-full">
             <thead className="border-b border-ui-divider"><tr>
@@ -254,7 +260,7 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
           </table>
         ) : (
           <DealTable rows={(tab === 'opportunities' ? opps : pots).slice(0, limit)} kind={tab === 'opportunities' ? 'opportunity' : 'potential'}
-            showValue={data.canSeeValues} owner={owner} onOpen={id => id && setOpenId(id)} />
+            showValue={data.canSeeValues} owner={showOwner ? owner : null} onOpen={id => id && setOpenId(id)} />
         )}
         {counts[tab] === 0 && (
           <EmptyState size="md" icon={<Users size={20} />} title={`No ${TAB_LABEL[tab].toLowerCase()} match`}
@@ -269,7 +275,7 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
 
       <Sheet open={!!open} onOpenChange={o => { if (!o) setOpenId(null); }}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-[640px]">
-          {open && <CustomerPanel c={open} deals={dealsByCustomer.get(open.id) ?? []} data={data} owner={owner}
+          {open && <CustomerPanel c={open} deals={dealsByCustomer.get(open.id) ?? []} data={data} owner={showOwner ? owner : null}
             canOpenContact={canOpenContact} onBrand={k => { setOpenId(null); setParams({ brand: k }); }} />}
         </SheetContent>
       </Sheet>
@@ -278,7 +284,7 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
 }
 
 function CustomerTable({ rows, kind, owner, onOpen, deals }: {
-  rows: HubCustomer[]; kind: 'client' | 'lead'; owner: (id: string | null) => string; onOpen: (id: string) => void; deals: Map<string, HubDeal[]>;
+  rows: HubCustomer[]; kind: 'client' | 'lead'; owner: ((id: string | null) => string) | null; onOpen: (id: string) => void; deals: Map<string, HubDeal[]>;
 }) {
   if (!rows.length) return null;
   return (
@@ -287,7 +293,7 @@ function CustomerTable({ rows, kind, owner, onOpen, deals }: {
         <th className={TH}>{kind === 'client' ? 'Client' : 'Lead'}</th><th className={TH}>Brands</th>
         {kind === 'client' ? <><th className={TH}>Projects</th><th className={TH}>Open opps</th><th className={TH}>Last win</th></>
           : <><th className={TH}>Potentials</th><th className={TH}>Opportunities</th><th className={TH}>Furthest stage</th></>}
-        <th className={TH}>Last activity</th><th className={TH}>Region</th><th className={TH}>Owner</th>
+        <th className={TH}>Last activity</th><th className={TH}>Region</th>{owner && <th className={TH}>Owner</th>}
       </tr></thead>
       <tbody>
         {rows.map(c => {
@@ -310,8 +316,8 @@ function CustomerTable({ rows, kind, owner, onOpen, deals }: {
                 <td className={TD}>{c.furthestStage ? <ToneChip tone={stageTone(c.furthestStage)}>{stageLabel(c.furthestStage)}</ToneChip> : '—'}</td>
               </>}
               <td className={TD}>{formatDate(c.lastActivity)}{stale && <ToneChip tone="n5" className="ml-1.5">Follow up</ToneChip>}</td>
-              <td className={TD}>{c.region ?? '—'}</td>
-              <td className={TD}>{owner(c.ownerId)}</td>
+              <td className={TD}>{regionLabel(c.region)}</td>
+              {owner && <td className={TD}>{owner(c.ownerId)}</td>}
             </tr>
           );
         })}
@@ -321,7 +327,7 @@ function CustomerTable({ rows, kind, owner, onOpen, deals }: {
 }
 
 function DealTable({ rows, kind, showValue, owner, onOpen }: {
-  rows: HubDeal[]; kind: HubDeal['kind']; showValue: boolean; owner: (id: string | null) => string; onOpen: (prospectId: string | null) => void;
+  rows: HubDeal[]; kind: HubDeal['kind']; showValue: boolean; owner: ((id: string | null) => string) | null; onOpen: (prospectId: string | null) => void;
 }) {
   if (!rows.length) return null;
   return (
@@ -329,7 +335,7 @@ function DealTable({ rows, kind, showValue, owner, onOpen }: {
       <thead className="border-b border-ui-divider"><tr>
         <th className={TH}>{kind === 'opportunity' ? 'Opportunity' : 'Potential'}</th><th className={TH}>Client / Lead</th><th className={TH}>Brand</th>
         <th className={TH}>Stage</th>{kind === 'opportunity' && showValue && <th className={TH}>Value</th>}
-        <th className={TH}>{kind === 'opportunity' ? 'Won / close date' : 'Created'}</th><th className={TH}>Region</th><th className={TH}>Owner</th>
+        <th className={TH}>{kind === 'opportunity' ? 'Won / close date' : 'Created'}</th><th className={TH}>Region</th>{owner && <th className={TH}>Owner</th>}
       </tr></thead>
       <tbody>
         {rows.map(d => (
@@ -341,8 +347,8 @@ function DealTable({ rows, kind, showValue, owner, onOpen }: {
             <td className={TD}><ToneChip tone={stageTone(d.stage)}>{stageLabel(d.stage)}</ToneChip>{d.open && isStale(d.lastActivity) && <ToneChip tone="n5" className="ml-1.5">Follow up</ToneChip>}</td>
             {kind === 'opportunity' && showValue && <td className={TD}>{money(d.value, d.currency)}</td>}
             <td className={TD}>{formatDate(d.date)}</td>
-            <td className={TD}>{d.region ?? '—'}</td>
-            <td className={TD}>{owner(d.ownerId)}</td>
+            <td className={TD}>{regionLabel(d.region)}</td>
+            {owner && <td className={TD}>{owner(d.ownerId)}</td>}
           </tr>
         ))}
       </tbody>
@@ -351,7 +357,7 @@ function DealTable({ rows, kind, showValue, owner, onOpen }: {
 }
 
 function CustomerPanel({ c, deals, data, owner, canOpenContact, onBrand }: {
-  c: HubCustomer; deals: HubDeal[]; data: HubPayload; owner: (id: string | null) => string; canOpenContact: boolean; onBrand: (key: string) => void;
+  c: HubCustomer; deals: HubDeal[]; data: HubPayload; owner: ((id: string | null) => string) | null; canOpenContact: boolean; onBrand: (key: string) => void;
 }) {
   const opps = deals.filter(d => d.kind === 'opportunity').sort((a, b) => b.date.localeCompare(a.date));
   const pots = deals.filter(d => d.kind === 'potential').sort((a, b) => b.date.localeCompare(a.date));
@@ -366,7 +372,7 @@ function CustomerPanel({ c, deals, data, owner, canOpenContact, onBrand }: {
       <SheetHeader className="p-0">
         <div className="flex items-center gap-2">
           <ToneChip tone={c.kind === 'client' ? 'success' : 'info'}>{c.kind === 'client' ? 'Client' : 'Lead'}</ToneChip>
-          {c.region && <span className={cn('text-[12px]', MUTED)}>{c.region}</span>}
+          {c.region && <span className={cn('text-[12px]', MUTED)}>{regionLabel(c.region)}</span>}
         </div>
         <SheetTitle className="text-[20px]">{c.name}</SheetTitle>
         <SheetDescription>{c.person ?? (c.brands.length ? 'No person name on file' : '')}</SheetDescription>
@@ -375,7 +381,7 @@ function CustomerPanel({ c, deals, data, owner, canOpenContact, onBrand }: {
       <div className="flex flex-wrap items-center gap-3 text-[13px]">
         {c.email && <a className="inline-flex items-center gap-1 hover:underline" href={`mailto:${c.email}`}><Mail size={13} /> {c.email}</a>}
         {c.phone && <a className="inline-flex items-center gap-1 hover:underline" href={`tel:${c.phone}`}><Phone size={13} /> {c.phone}</a>}
-        <span className={MUTED}>Owner: {owner(c.ownerId)}</span>
+        {owner && <span className={MUTED}>Owner: {owner(c.ownerId)}</span>}
         {canOpenContact && <Link href={`/marketing/prospects/${c.id}`} className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'ml-auto')}><ExternalLink size={13} /> Contact page</Link>}
       </div>
 
