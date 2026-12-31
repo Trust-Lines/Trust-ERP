@@ -1,13 +1,14 @@
 'use client';
 
 // Design → Products: CONCEPT PREVIEW (Figma "Item List" 1298:1446 / 1298:859, "New Product" 1298:2035 /
-// 1298:2271 / 1298:2514, "Estimator" 1298:3699 / 1298:4197). Nothing here reads or saves data: the
+// 1298:2271 / 1298:2514, "Estimator" 1298:3699 / 1298:4197, "Product" 1276:19297 / 1277:23160 / 1277:23714 /
+// 1278:26574). Nothing here reads or saves data: the
 // screens are for agreeing the idea before the real catalogue is built (memory: products-page-plan).
 // Built only from the T-ERP design system parts (Button, Select, Modal, Tabs, Checkbox, tokens).
 
 import { useMemo, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, Check, CircleCheck, CircleX, CloudUpload, EllipsisVertical, FileSpreadsheet,
+  ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Download, ImageIcon, PencilLine, CircleCheck, CircleX, CloudUpload, EllipsisVertical, FileSpreadsheet,
   FileText, ListFilter, Palette, Pencil, Plus, Save, Search, Trash2, Upload, Wallet, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -20,7 +21,7 @@ import { PageHeading } from '@/components/platform/shared/PageHeading';
 import { FIELD, HEADING } from '@/components/platform/shared/panelStyles';
 import { cn } from '@/lib/utils';
 
-type Screen = 'list' | 'new' | 'estimator';
+type Screen = 'list' | 'product' | 'new' | 'estimator';
 
 const CARD = 'rounded-[8px] border border-ui-divider bg-ui-surface-elevated';
 const LABEL = 'text-[12px] font-medium text-ui-body';
@@ -58,7 +59,7 @@ export function ProductsConcept() {
         Concept preview from the Figma file. Nothing on this page is saved and the cards are samples; it is here so we can agree the screens before the real Products catalogue is built.
       </InlineNotice>
       <div role="tablist" aria-label="Concept screens" className="flex flex-wrap gap-2">
-        {([['list', 'Item List'], ['new', 'New Product'], ['estimator', 'Estimator']] as const).map(([k, l]) => (
+        {([['list', 'Item List'], ['product', 'Product'], ['new', 'New Product'], ['estimator', 'Estimator']] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={screen === k} onClick={() => setScreen(k)}
             className={cn('h-9 rounded-[6px] border px-3 text-[13px] font-medium transition-colors',
               screen === k ? 'border-primary-700 bg-primary-700 text-primary-50 dark:border-primary-50 dark:bg-primary-50 dark:text-primary-950'
@@ -67,7 +68,8 @@ export function ProductsConcept() {
           </button>
         ))}
       </div>
-      {screen === 'list' && <ItemList onNew={() => setScreen('new')} onOpen={() => setScreen('estimator')} />}
+      {screen === 'list' && <ItemList onNew={() => setScreen('new')} onOpen={() => setScreen('product')} />}
+      {screen === 'product' && <ProductDetail onEdit={() => setScreen('new')} />}
       {screen === 'new' && <NewProduct onDone={() => setScreen('list')} />}
       {screen === 'estimator' && <Estimator />}
     </div>
@@ -488,4 +490,238 @@ function Estimator() {
 
 function Placeholder({ text }: { text: string }) {
   return <div className={cn(CARD, 'grid min-h-[300px] place-items-center p-6 text-center')}><p className={cn('m-0 max-w-[420px] text-[13px]', MUTED)}>{text}</p></div>;
+}
+
+/* ───────────── Product detail (Overview 1276:19297, Files 1277:23160, Buying Options 1277:23714, Projects 1278:26574) ───────────── */
+
+const GALLERY = [0, 1, 2, 3];
+const MATERIAL_TABS = ['Category 1', 'Category 2'];
+
+function ProductDetail({ onEdit }: { onEdit: () => void }) {
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeading trail={[{ label: 'Design', href: '/design' }, { label: 'Item List' }, { label: 'Sample item 1' }]} title="Sample item 1"
+        titleAdornment={<span className="rounded-[4px] bg-success-normal px-2 py-0.5 text-[12px] font-semibold text-white" title="Percentage on the production price">60 %</span>}
+        subtitle="Short description of the product: what it is, where it is used, what makes it different."
+        actions={<Button variant="accent" size="md" onClick={onEdit}><PencilLine /> Edit Product</Button>} />
+      <Tabs defaultValue="overview">
+        <TabsList aria-label="Product sections">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="files">Files</TabsTrigger>
+          <TabsTrigger value="buying">Buying Options</TabsTrigger>
+          <TabsTrigger value="projects">Projects Included</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview"><ProductOverview /></TabsContent>
+        <TabsContent value="files"><ProductFiles /></TabsContent>
+        <TabsContent value="buying"><BuyingOptions /></TabsContent>
+        <TabsContent value="projects"><ProjectsIncluded /></TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function ProductOverview() {
+  const [slide, setSlide] = useState(1);
+  const [cat, setCat] = useState(MATERIAL_TABS[0]);
+  const go = (d: number) => setSlide(s => (s + d + GALLERY.length) % GALLERY.length);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className={cn(CARD, 'relative flex h-[420px] items-center justify-center overflow-hidden rounded-[16px] px-14')} aria-roledescription="carousel" aria-label="Product photos">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/design-concept/product-sample.png" alt={`Product photo ${slide + 1} of ${GALLERY.length}`} className="max-h-full w-full bg-white object-contain" />
+          <Button variant="ghost" size="icon-md" aria-label="Previous photo" className="absolute left-3 top-1/2 -translate-y-1/2" onClick={() => go(-1)}><ChevronLeft /></Button>
+          <Button variant="ghost" size="icon-md" aria-label="Next photo" className="absolute right-3 top-1/2 -translate-y-1/2" onClick={() => go(1)}><ChevronRight /></Button>
+          <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
+            {GALLERY.map(i => <button key={i} type="button" aria-label={`Photo ${i + 1}`} aria-current={i === slide} onClick={() => setSlide(i)}
+              className={cn('size-2.5 rounded-[2px] border border-ui-text-secondary', i === slide && 'border-primary-950 bg-primary-950 dark:border-primary-50 dark:bg-primary-50')} />)}
+          </div>
+        </div>
+        <div className={cn(CARD, 'flex flex-col rounded-[16px] p-2.5 max-lg:flex-row')}>
+          {GALLERY.map(i => (
+            <button key={i} type="button" onClick={() => setSlide(i)} aria-label={`Show photo ${i + 1}`}
+              className={cn('flex flex-1 items-center justify-center border-b border-ui-divider p-2 last:border-0', i === slide && 'rounded-[8px] bg-ui-selected-bg')}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/design-concept/product-sample.png" alt="" className="h-[72px] w-full object-contain mix-blend-multiply" />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <section className={cn(CARD, 'flex flex-col gap-3 rounded-[16px] p-4')}>
+          <h2 className={cn('m-0 text-[16px] font-semibold', HEADING)}>Dimensions</h2>
+          <div className="relative mx-auto aspect-square w-full max-w-[300px]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/design-concept/dimensions-drawing.png" alt="Dimension drawing" className="size-full object-contain dark:invert" />
+            <DimLabel className="left-[4%] top-[26%] -rotate-[28deg]" />
+            <DimLabel className="right-[0%] top-[50%] rotate-[62deg]" />
+            <DimLabel className="left-[30%] bottom-[16%] -rotate-[28deg]" />
+          </div>
+          <p className={cn('m-0 text-center text-[12px]', MUTED)}>D 52 × W 52 × H 52 cm · 20.5 × 20.5 × 20.5 in</p>
+        </section>
+        <section className={cn(CARD, 'flex flex-col gap-3 rounded-[16px] p-4')}>
+          <h2 className={cn('m-0 text-[16px] font-semibold', HEADING)}>Materials</h2>
+          <div role="tablist" aria-label="Material category" className="grid grid-cols-2 gap-1 rounded-[8px] bg-ui-surface p-1">
+            {MATERIAL_TABS.map(t => (
+              <button key={t} type="button" role="tab" aria-selected={cat === t} onClick={() => setCat(t)}
+                className={cn('h-9 rounded-[6px] text-[13px]', cat === t ? cn('bg-ui-surface-elevated font-medium shadow-01', HEADING) : 'text-ui-body hover:bg-ui-hover-bg')}>{t}</button>
+            ))}
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2.5">
+            {Array.from({ length: 10 }, (_, i) => (
+              <div key={i} className="overflow-hidden rounded-[6px] bg-ui-surface p-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/design-concept/material-walnut.jpg" alt="" className="h-[96px] w-full rounded-[4px] object-cover" />
+                <p className={cn('m-0 px-1 pt-1.5 text-[12px] font-semibold', HEADING)}>Material {i + 1}</p>
+                <p className={cn('m-0 px-1 pb-1 text-[10px]', MUTED)}>{cat} · from Materials</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function DimLabel({ className }: { className: string }) {
+  return (
+    <span className={cn('absolute flex flex-col text-[10px] leading-tight text-ui-heading', className)}>
+      <span>CM <b className="text-[12px]">52</b></span><span>Inch <b className="text-[12px]">20.5</b></span>
+    </span>
+  );
+}
+
+const PRODUCT_FILES = [
+  { name: 'sample-item-1.skp', meta: '24 MB · SketchUp' },
+  { name: 'sample-item-1.dwg', meta: '3.1 MB · AutoCAD' },
+  { name: 'sample-item-1.max', meta: '48 MB · 3ds Max' },
+  { name: 'front.jpg', meta: '842 KB · Photo' },
+  { name: 'side.jpg', meta: '790 KB · Photo' },
+  { name: 'technical-sheet.pdf', meta: '1.2 MB · PDF' },
+];
+
+function ProductFiles() {
+  const [sel, setSel] = useState(PRODUCT_FILES[0].name);
+  const isPhoto = /\.(jpe?g|png)$/i.test(sel);
+  return (
+    <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+      <section className={cn(CARD, 'flex min-h-[460px] flex-col gap-3 p-3')}>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className={cn('m-0 text-[18px] font-semibold', HEADING)}>Uploads · {PRODUCT_FILES.length} files</h2>
+            <p className={cn('m-0 text-[11px]', MUTED)}>4 different file types</p>
+          </div>
+          <div className="flex gap-1.5">
+            <Button variant="outline" size="xs"><ListFilter /> Filters</Button>
+            <Button size="xs"><Download /> Download All</Button>
+          </div>
+        </div>
+        <ul className="m-0 flex list-none flex-col p-0">
+          {PRODUCT_FILES.map(f => (
+            <li key={f.name} className="border-t border-ui-divider first:border-t-0">
+              <div role="button" tabIndex={0} onClick={() => setSel(f.name)} onKeyDown={e => { if (e.key === 'Enter') setSel(f.name); }}
+                className={cn('my-1.5 flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2 py-2.5 hover:bg-ui-hover-bg', sel === f.name && 'bg-ui-selected-bg hover:bg-ui-selected-bg')}>
+                <FileText size={16} aria-hidden className="text-ui-body" />
+                <div className="min-w-0 flex-1">
+                  <p className={cn('m-0 truncate text-[12px] font-medium', HEADING)}>{f.name}</p>
+                  <p className={cn('m-0 text-[11px]', MUTED)}>{f.meta}</p>
+                </div>
+                <Button variant="ghost" size="icon-xs" aria-label={`More for ${f.name}`} onClick={e => e.stopPropagation()}><EllipsisVertical /></Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className={cn(CARD, 'flex min-h-[460px] flex-col gap-3 p-3')}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className={cn('m-0 text-[18px] font-semibold', HEADING)}>Preview</h2>
+          <Button size="sm" disabled={!isPhoto} title={isPhoto ? undefined : 'Only a photo can be the cover'}><ImageIcon /> Set as Cover Photo</Button>
+        </div>
+        <div className="grid flex-1 place-items-center rounded-[6px] bg-ui-selected-bg p-6 text-center">
+          {isPhoto
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src="/design-concept/product-sample.png" alt={sel} className="max-h-[360px] w-full object-contain mix-blend-multiply" />
+            : <p className={cn('m-0 max-w-[360px] text-[13px]', MUTED)}><span className="font-medium text-ui-heading">{sel}</span> opens here in the viewer; product files (SKP / DWG / MAX) can be downloaded.</p>}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// Empty in the Figma: filled from the products plan (purchase side of the card). Never shown to T-Lines.
+const PARTS = [
+  { part: 'Body (carcass)', vendor: 'Vendor A', price: 820, def: true },
+  { part: 'Marble top', vendor: 'Vendor B', price: 640, def: true },
+  { part: 'Fluted doors (3)', vendor: 'Vendor A', price: 390, def: true },
+  { part: 'Steel legs', vendor: 'Vendor C', price: 150, def: true },
+  { part: 'LED strip (option)', vendor: 'Vendor D', price: 45, def: false },
+];
+
+function BuyingOptions() {
+  const pct = 60;
+  const base = PARTS.filter(p => p.def).reduce((s, p) => s + p.price, 0);
+  const usd = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <section className={cn(CARD, 'overflow-x-auto p-3')}>
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+          <h2 className={cn('m-0 text-[18px] font-semibold', HEADING)}>Parts & vendors</h2>
+          <Button size="xs"><Plus /> Add part</Button>
+        </div>
+        <table className="w-full min-w-[560px] border-collapse text-[13px]">
+          <thead>
+            <tr className="text-left text-[12px] text-ui-text-secondary">
+              {['Part', 'Default vendor', 'Production price', 'Files', ''].map((h, i) => <th key={i} className="border-b border-ui-divider px-3 py-2 font-semibold">{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {PARTS.map(p => (
+              <tr key={p.part} className="border-b border-ui-divider last:border-0">
+                <td className={cn('px-3 py-2.5 font-medium', HEADING)}>{p.part}{!p.def && <span className={cn('ml-2 text-[11px] font-normal', MUTED)}>option</span>}</td>
+                <td className="px-3 py-2.5">{p.vendor}</td>
+                <td className="px-3 py-2.5 tabular-nums">{usd(p.price)}</td>
+                <td className="px-3 py-2.5"><span className={cn('text-[12px]', MUTED)}>2 files</span></td>
+                <td className="px-3 py-2.5 text-right"><Button variant="ghost" size="icon-xs" aria-label={`Edit ${p.part}`}><Pencil /></Button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <aside className="flex h-fit flex-col gap-3 rounded-[8px] border border-ui-divider bg-ui-surface p-4">
+        <h2 className={cn('m-0 text-[16px] font-semibold', HEADING)}>Price build-up</h2>
+        {[
+          ['Production price (parts)', usd(base)],
+          [`Millwork percentage`, `${pct}%`],
+          ['Sale price', usd(Math.round(base * (1 + pct / 100)))],
+        ].map(([k, v], i) => (
+          <div key={k} className={cn('flex items-center justify-between gap-2 text-[13px]', i === 2 && 'border-t border-ui-divider pt-3')}>
+            <span className={MUTED}>{k}</span><span className={cn('font-semibold tabular-nums', HEADING)}>{v}</span>
+          </div>
+        ))}
+        <p className={cn('m-0 text-[11px]', MUTED)}>Production price is entered once; the category percentage makes the sale price, which can still be edited per product. Hidden from T-Lines.</p>
+      </aside>
+    </div>
+  );
+}
+
+function ProjectsIncluded() {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="flex flex-col gap-1.5 rounded-[8px] border border-ui-divider bg-ui-surface p-2.5">
+          <div className="flex items-center justify-between">
+            <span className="rounded-[4px] bg-[var(--color-secondary-700)] px-1.5 py-0.5 text-[10px] font-semibold text-white">SE</span>
+            <span className="inline-flex items-center gap-1 rounded-[4px] bg-[var(--board-opportunity-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--board-opportunity-fg)]"><Palette size={10} aria-hidden /> Design</span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className={cn('m-0 truncate text-[22px] font-semibold leading-tight', HEADING)}>Sample customer</p>
+              <p className="m-0 truncate text-[11px] font-medium text-ui-body">City, address</p>
+            </div>
+            <span className={cn('shrink-0 rounded-[6px] bg-ui-surface-elevated px-2.5 py-1.5 text-[18px] font-semibold', HEADING)}>#{500 + i}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }

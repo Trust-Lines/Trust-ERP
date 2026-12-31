@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+Design → Products (concept): product page from Figma (overview gallery, dimensions, materials, files, buying options, projects included).
+
 Design → Products (concept): Figma item list, new product wizard and estimator as a GM-only preview page; nothing saved.
 
 Dashboard card tables: Roles switch view.board_pf_codes (T-Lines PM, GM, ops by default) shows the PF code column alone (no vendor/sign/price) to the T-Lines side; Production table date columns hideable per person (kept per browser); partial shipment rows say 'Already shipped' with an explanation line above the table.
