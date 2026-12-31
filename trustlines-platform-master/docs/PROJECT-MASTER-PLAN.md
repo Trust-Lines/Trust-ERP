@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-31 — Merge clients window shows the result before you merge: every opportunity, potential, project and contact the merged client will have, its brands, Client/Lead, main e-mail/phone, and warnings (several different people — partners only, not two owners of one brand; different e-mails/phones; several brands). People named on the records who aren't a contact yet can be added as contacts in the same merge; Undo removes them again. Migration 202_crm_merge_adds_contacts.sql — NEEDS APPLYING (merge asks for it until then).
+
 2026-12-31 — CRM data fixer on Clients & Leads (edit.crm_fix, GM until set): merge duplicate clients (client + lead too) into the record you keep — deals, contacts, locations, needs, files, projects, e-mails and campaign answers move, the merged record is hidden (never purged or restored from the trash, ClickUp deals follow it to the kept one); set a brand's official spelling, written on every opportunity / potential / contact / lead / design job and remembered with every old spelling so new ClickUp deals join it; suggestions for duplicate clients and multi-spelling brands; fix history with Undo. Migration 201_crm_brands_and_merges.sql (brands, brand_id, prospects.merged_into_id, crm_merges, three service-role-only functions) — NEEDS APPLYING; the page works without it, Fix data asks for it.
 
 2026-12-31 — Clients & Leads: regions show as NE / SE / NW / West instead of the CRM codes; the Owner column, filter and panel line are hidden while no deal has an owner (the ClickUp import never filled one).

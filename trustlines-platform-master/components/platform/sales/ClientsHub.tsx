@@ -320,7 +320,7 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
 
       {data.fix && <>
         <MergeClientsModal open={mergeOpen} onClose={() => { setMergeOpen(false); setSelC(new Set()); }}
-          customers={data.customers.filter(c => selC.has(c.id))} deals={dealsByCustomer} contacts={data.contacts} />
+          customers={data.customers.filter(c => selC.has(c.id))} deals={dealsByCustomer} contacts={data.contacts} projects={data.projects} />
         <BrandModal open={brandOpen} onClose={() => { setBrandOpen(false); setSelB(new Set()); }}
           brands={data.brands.filter(b => selB.has(b.key))} />
       </>}

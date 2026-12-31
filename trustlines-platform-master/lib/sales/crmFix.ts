@@ -18,7 +18,7 @@ const LIMIT = 20000;
 function rpcError(error: { message?: string; code?: string } | null): FixError | null {
   if (!error) return null;
   if (error.code === 'PGRST202' || /could not find the function|does not exist/i.test(error.message ?? '')) {
-    return new FixError('Migration 201 is not applied yet — run it in Supabase first.', 503);
+    return new FixError('A migration is not applied yet (201 / 202) — run it in Supabase first.', 503);
   }
   return new FixError(error.message ?? 'The fix failed', 400);
 }
@@ -65,9 +65,12 @@ export async function setBrand(admin: any, actorId: string, p: { keys: string[];
   return { ...(data as { merge_id: string; brand_id: string }), count, spellings: aliases };
 }
 
-export async function mergeClients(admin: any, actorId: string, p: { into: string; from: string[]; name: string }) {
+export type NewContact = { name: string; email: string | null; phone: string | null };
+
+export async function mergeClients(admin: any, actorId: string, p: { into: string; from: string[]; name: string; contacts: NewContact[] }) {
+  // Migration 202: the people ticked in the merge window are added to the kept record as contacts.
   const { data, error } = await admin.rpc('crm_merge_prospects', {
-    p_into: p.into, p_from: p.from, p_name: p.name.trim() || null, p_brand_id: null, p_actor: actorId,
+    p_into: p.into, p_from: p.from, p_name: p.name.trim() || null, p_brand_id: null, p_contacts: p.contacts, p_actor: actorId,
   });
   const err = rpcError(error);
   if (err) throw err;
