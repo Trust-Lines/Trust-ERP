@@ -26,8 +26,13 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Pick the record to keep and the ones to merge' }, { status: 400 });
       }
       const name = typeof body.name === 'string' ? body.name.slice(0, 200) : '';
-      const r = await mergeClients(admin, user.id, { into: body.into, from: from as string[], name });
-      await logAudit({ actorId: user.id, action: 'crm.clients_merged', resource: `prospect ${body.into} ← ${from.join(', ')}${name ? ` as "${name}"` : ''} (fix ${r.merge_id})` });
+      const raw = Array.isArray(body.contacts) ? body.contacts.slice(0, 20) : [];
+      const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 200) : null);
+      const contacts = raw.map(c => (c && typeof c === 'object' ? c as Record<string, unknown> : {}))
+        .map(c => ({ name: str(c.name), email: str(c.email), phone: str(c.phone) }))
+        .filter((c): c is { name: string; email: string | null; phone: string | null } => !!c.name);
+      const r = await mergeClients(admin, user.id, { into: body.into, from: from as string[], name, contacts });
+      await logAudit({ actorId: user.id, action: 'crm.clients_merged', resource: `prospect ${body.into} ← ${from.join(', ')}${name ? ` as "${name}"` : ''}${contacts.length ? `, +${contacts.length} contact(s)` : ''} (fix ${r.merge_id})` });
       return NextResponse.json(r);
     }
     if (body.action === 'set_brand') {

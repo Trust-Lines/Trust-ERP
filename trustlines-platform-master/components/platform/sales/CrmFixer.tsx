@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Modal, ModalContent } from '@/components/ui/modal';
 import { InlineNotice } from '@/components/ui/inline-notice';
 import { ToneChip } from '@/components/ui/tone-chip';
+import { Checkbox } from '@/components/ui/checkbox';
 import { formatDateTime } from '@/lib/formatDate';
 import { brandKey, type HubBrand, type HubCustomer, type HubDeal } from '@/lib/sales/clientsHub';
 import type { HubPayload } from '@/lib/sales/clientsHubServer';
@@ -114,13 +115,52 @@ export function FixPanel({ data, onReviewClients, onReviewBrands }: {
   );
 }
 
-export function MergeClientsModal({ open, onClose, customers, deals, contacts }: {
+const STAGE_LABEL: Record<string, string> = {
+  closed_won: 'Closed Won', working_on_it_trust: 'Working on it Trust', closed_lost: 'Closed Lost', on_hold: 'On Hold',
+  proposal: 'Proposal', negotiation: 'Negotiation', sales_accepted: 'Sales Accepted', discovery: 'Discovery', new: 'New',
+};
+const stageText = (s: string) => STAGE_LABEL[s] ?? (s.charAt(0).toUpperCase() + s.slice(1).toLowerCase().replace(/_/g, ' '));
+const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+
+type PersonPick = { key: string; name: string; email: string | null; phone: string | null; from: string };
+
+/** People named on the records (the "· Prince Patel" part) who aren't a contact yet — offered as new contacts. */
+export function peopleToAdd(customers: HubCustomer[], contacts: HubPayload['contacts']): PersonPick[] {
+  const existing = customers.flatMap(c => contacts[c.id] ?? []);
+  const out: PersonPick[] = [];
+  for (const c of customers) {
+    const name = c.person?.trim();
+    if (!name || existing.some(x => same(x.name, name)) || out.some(p => same(p.name, name))) continue;
+    out.push({ key: c.id, name, email: c.email, phone: c.phone, from: c.name });
+  }
+  return out;
+}
+
+/** Things to look at before merging. */
+export function mergeWarnings(customers: HubCustomer[]): string[] {
+  const w: string[] = [];
+  const people = [...new Set(customers.map(c => c.person?.trim()).filter(Boolean) as string[])];
+  if (people.length > 1) {
+    w.push(`These records name ${people.length} different people (${people.join(', ')}). Merge only if they are one business — partners of the same company. Two owners who each run a store of the same brand are two clients.`);
+  }
+  const emails = [...new Set(customers.map(c => c.email?.trim().toLowerCase()).filter(Boolean))];
+  const phones = [...new Set(customers.map(c => c.phone?.replace(/\D/g, '')).filter(Boolean))];
+  if (emails.length > 1 || phones.length > 1) {
+    w.push(`They have ${emails.length > 1 ? `${emails.length} different e-mails` : ''}${emails.length > 1 && phones.length > 1 ? ' and ' : ''}${phones.length > 1 ? `${phones.length} different phones` : ''}. The card's main e-mail / phone will be the kept record's; the others stay reachable through the contacts that move with them (and any person you tick to add).`);
+  }
+  const brands = [...new Set(customers.flatMap(c => c.brands))];
+  if (brands.length > 1) w.push(`More than one brand: ${brands.join(', ')}. All of them stay on the merged client.`);
+  return w;
+}
+
+export function MergeClientsModal({ open, onClose, customers, deals, contacts, projects }: {
   open: boolean; onClose: () => void; customers: HubCustomer[];
-  deals: Map<string, HubDeal[]>; contacts: HubPayload['contacts'];
+  deals: Map<string, HubDeal[]>; contacts: HubPayload['contacts']; projects: HubPayload['projects'];
 }) {
   const router = useRouter();
   const [keep, setKeep] = useState<string | null>(null);
   const [name, setName] = useState<string | null>(null);
+  const [skip, setSkip] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const kept = customers.find(c => c.id === keep) ?? (customers.length ? defaultKeep(customers) : null);
@@ -128,66 +168,126 @@ export function MergeClientsModal({ open, onClose, customers, deals, contacts }:
   const suggested = kept ? (customers.flatMap(c => c.brands)[0] ?? kept.person ?? kept.name) : '';
   const finalName = name ?? suggested;
   const others = customers.filter(c => c.id !== kept?.id);
-  const moving = others.reduce((s, c) => {
-    const ds = deals.get(c.id) ?? [];
-    return {
-      opps: s.opps + ds.filter(d => d.kind === 'opportunity').length,
-      pots: s.pots + ds.filter(d => d.kind === 'potential').length,
-      projects: s.projects + c.projects,
-      contacts: s.contacts + (contacts[c.id]?.length ?? 0),
-    };
-  }, { opps: 0, pots: 0, projects: 0, contacts: 0 });
 
-  const close = () => { setKeep(null); setName(null); setError(null); onClose(); };
+  const all = customers.flatMap(c => deals.get(c.id) ?? []);
+  const opps = all.filter(d => d.kind === 'opportunity').sort((a, b) => b.date.localeCompare(a.date));
+  const pots = all.filter(d => d.kind === 'potential').sort((a, b) => b.date.localeCompare(a.date));
+  const projectIds = [...new Set(opps.map(d => d.projectId).filter(Boolean) as string[])];
+  const existingContacts = customers.flatMap(c => contacts[c.id] ?? []);
+  const offers = peopleToAdd(customers, contacts);
+  const adding = offers.filter(p => !skip.has(p.key));
+  const brands = [...new Set(customers.flatMap(c => c.brands))];
+  const becomes = customers.some(c => c.kind === 'client') ? 'Client' : 'Lead';
+  const warnings = mergeWarnings(customers);
+
+  const close = () => { setKeep(null); setName(null); setSkip(new Set()); setError(null); onClose(); };
   const submit = async () => {
     if (!kept || !others.length) return;
     setBusy(true); setError(null);
-    const err = await post({ action: 'merge_clients', into: kept.id, from: others.map(c => c.id), name: finalName.trim() });
+    const err = await post({
+      action: 'merge_clients', into: kept.id, from: others.map(c => c.id), name: finalName.trim(),
+      contacts: adding.map(p => ({ name: p.name, email: p.email, phone: p.phone })),
+    });
     setBusy(false);
     if (err) { setError(err); return; }
     close();
     router.refresh();
   };
 
+  const H = 'text-[12px] font-semibold uppercase tracking-wide text-ui-text-secondary';
+  const LIST = 'flex max-h-[150px] flex-col gap-1 overflow-y-auto';
+  const ITEM = 'flex items-center justify-between gap-2 rounded-[6px] border border-ui-divider px-2.5 py-1 text-[12px]';
+
   return (
     <Modal open={open} onOpenChange={o => { if (!o) close(); }}>
-      <ModalContent size="lg" title="Merge clients" description="Everything moves to the record you keep. Nothing is deleted — Undo puts it back."
+      <ModalContent size="xl" title="Merge clients" description="Everything moves to the record you keep. Nothing is deleted — Undo puts it back."
         footer={<>
           <Button variant="secondary" onClick={close}>Cancel</Button>
           <Button onClick={submit} disabled={busy || others.length === 0 || !finalName.trim()}>{busy ? 'Merging…' : `Merge ${customers.length} into one`}</Button>
         </>}>
-        <div className="flex flex-col gap-4">
-          {customers.length < 2 && <InlineNotice tone="info">Pick at least two records to merge.</InlineNotice>}
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1 text-[12px] font-medium">Keep this record</legend>
-            {customers.map(c => (
-              <label key={c.id} className={cn('flex cursor-pointer items-start gap-2.5 rounded-[6px] border px-3 py-2 text-[13px]',
-                c.id === kept?.id ? 'border-primary-700 bg-ui-selected-bg' : 'border-ui-divider')}>
-                <input type="radio" name="keep" className="mt-1" checked={c.id === kept?.id} onChange={() => setKeep(c.id)} />
-                <span className="min-w-0 flex-1">
-                  <span className="font-medium">{c.name}</span>{c.person && <span className={MUTED}> · {c.person}</span>}{' '}
-                  <ToneChip tone={c.kind === 'client' ? 'success' : 'info'}>{c.kind === 'client' ? 'Client' : 'Lead'}</ToneChip>
-                  <span className={cn('block text-[12px]', MUTED)}>
-                    {c.opportunities} opportunities · {c.potentials} potentials · {c.projects} projects · {contacts[c.id]?.length ?? 0} contacts
-                    {c.email ? ` · ${c.email}` : ''}{c.phone ? ` · ${c.phone}` : ''}
+        <div className="grid gap-5 md:grid-cols-2">
+          {/* Left: the choices */}
+          <div className="flex flex-col gap-4">
+            {customers.length < 2 && <InlineNotice tone="info">Pick at least two records to merge.</InlineNotice>}
+            <fieldset className="flex max-h-[300px] flex-col gap-1.5 overflow-y-auto">
+              <legend className="mb-1 text-[12px] font-medium">Keep this record</legend>
+              {customers.map(c => (
+                <label key={c.id} className={cn('flex cursor-pointer items-start gap-2.5 rounded-[6px] border px-3 py-2 text-[13px]',
+                  c.id === kept?.id ? 'border-primary-700 bg-ui-selected-bg' : 'border-ui-divider')}>
+                  <input type="radio" name="keep" className="mt-1" checked={c.id === kept?.id} onChange={() => setKeep(c.id)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="font-medium">{c.name}</span>{c.person && <span className={MUTED}> · {c.person}</span>}{' '}
+                    <ToneChip tone={c.kind === 'client' ? 'success' : 'info'}>{c.kind === 'client' ? 'Client' : 'Lead'}</ToneChip>
+                    <span className={cn('block text-[12px]', MUTED)}>
+                      {c.opportunities} opportunities · {c.potentials} potentials · {c.projects} projects · {contacts[c.id]?.length ?? 0} contacts
+                      {c.email ? ` · ${c.email}` : ''}{c.phone ? ` · ${c.phone}` : ''}
+                    </span>
                   </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium">Name after the merge</span>
-            <input className={FIELD_CLS} value={finalName} onChange={e => setName(e.target.value)} maxLength={200} />
-            <span className={cn('text-[12px]', MUTED)}>Shown on every page that shows this client.</span>
-          </label>
-          {others.length > 0 && (
-            <InlineNotice tone="info">
-              Moving to “{finalName.trim() || '—'}”: {moving.opps} opportunities, {moving.pots} potentials, {moving.projects} projects, {moving.contacts} contacts
-              — plus their locations, needs, files, e-mails and campaign answers.
-            </InlineNotice>
-          )}
-          {error && <InlineNotice tone="error">{error}</InlineNotice>}
+                </label>
+              ))}
+            </fieldset>
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] font-medium">Name after the merge</span>
+              <input className={FIELD_CLS} value={finalName} onChange={e => setName(e.target.value)} maxLength={200} />
+              <span className={cn('text-[12px]', MUTED)}>Shown on every page that shows this client.</span>
+            </label>
+            {offers.length > 0 && (
+              <fieldset className="flex flex-col gap-1.5">
+                <legend className="mb-1 text-[12px] font-medium">Keep these people as contacts</legend>
+                {offers.map(p => (
+                  <label key={p.key} className="flex items-start gap-2.5 rounded-[6px] border border-ui-divider px-3 py-2 text-[13px]">
+                    <Checkbox checked={!skip.has(p.key)} onCheckedChange={() => setSkip(s => { const n = new Set(s); if (n.has(p.key)) n.delete(p.key); else n.add(p.key); return n; })} />
+                    <span><span className="font-medium">{p.name}</span>
+                      <span className={cn('block text-[12px]', MUTED)}>{[p.email, p.phone].filter(Boolean).join(' · ') || 'no e-mail / phone'} — from “{p.from}”</span></span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </div>
+
+          {/* Right: what the merged client will look like */}
+          <div className="flex flex-col gap-3 rounded-[8px] border border-ui-divider bg-ui-surface p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[15px] font-semibold text-ui-heading">After the merge: {finalName.trim() || '—'}</span>
+              <ToneChip tone={becomes === 'Client' ? 'success' : 'info'}>{becomes}</ToneChip>
+            </div>
+            {brands.length > 0 && <div className="flex flex-wrap gap-1">{brands.map(b => <ToneChip key={b} tone="n2">{b}</ToneChip>)}</div>}
+            <div className={cn('text-[12px]', MUTED)}>Main e-mail / phone: {[kept?.email, kept?.phone].filter(Boolean).join(' · ') || '—'}</div>
+
+            <div className={H}>Opportunities ({opps.length})</div>
+            <div className={LIST}>{opps.length ? opps.map(d => (
+              <div key={d.id} className={ITEM}><span className="truncate">{d.title}</span><span className={cn('shrink-0', MUTED)}>{stageText(d.stage)}</span></div>
+            )) : <span className={cn('text-[12px]', MUTED)}>None</span>}</div>
+
+            <div className={H}>Potentials ({pots.length})</div>
+            <div className={LIST}>{pots.length ? pots.map(d => (
+              <div key={d.id} className={ITEM}><span className="truncate">{d.title}</span><span className={cn('shrink-0', MUTED)}>{stageText(d.stage)}</span></div>
+            )) : <span className={cn('text-[12px]', MUTED)}>None</span>}</div>
+
+            <div className={H}>Projects ({projectIds.length})</div>
+            <div className={LIST}>{projectIds.length ? projectIds.map(id => (
+              <div key={id} className={ITEM}><span className="truncate">{projects[id]?.code ?? '—'} {projects[id]?.name ?? ''}</span><span className={cn('shrink-0', MUTED)}>{projects[id]?.current_stage ?? ''}</span></div>
+            )) : <span className={cn('text-[12px]', MUTED)}>None</span>}</div>
+
+            <div className={H}>Contacts ({existingContacts.length + adding.length})</div>
+            <div className={LIST}>
+              {existingContacts.map(x => <div key={x.id} className={ITEM}><span className="truncate">{x.name}</span><span className={cn('shrink-0', MUTED)}>{x.email ?? x.phone ?? ''}</span></div>)}
+              {adding.map(p => <div key={p.key} className={ITEM}><span className="truncate">{p.name} <ToneChip tone="success">New</ToneChip></span><span className={cn('shrink-0', MUTED)}>{p.email ?? p.phone ?? ''}</span></div>)}
+              {existingContacts.length + adding.length === 0 && <span className={cn('text-[12px]', MUTED)}>None</span>}
+            </div>
+          </div>
         </div>
+
+        {warnings.length > 0 && (
+          <div className="mt-4 flex flex-col gap-1.5">
+            <span className="text-[12px] font-semibold">Check before merging</span>
+            {warnings.map(w => <InlineNotice key={w} tone="error">{w}</InlineNotice>)}
+          </div>
+        )}
+        <p className={cn('mt-3 text-[12px]', MUTED)}>
+          Also moved: their locations, needs, files, e-mails and campaign answers. The other records are hidden, not deleted — Fix history → Undo brings everything back.
+        </p>
+        {error && <InlineNotice tone="error" className="mt-3">{error}</InlineNotice>}
       </ModalContent>
     </Modal>
   );

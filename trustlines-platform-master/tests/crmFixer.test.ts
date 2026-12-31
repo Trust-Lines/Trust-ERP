@@ -13,3 +13,25 @@ describe('duplicateGroups', () => {
     expect(g.map(x => x.map(y => y.id).sort().join(',')).sort()).toEqual(['1,2', '3,4']);
   });
 });
+
+describe('merge preview', () => {
+  it('offers the people named on the records as new contacts, unless they already are one', async () => {
+    const { peopleToAdd } = await import('@/components/platform/sales/CrmFixer');
+    const a = { ...c('1', 'Your Choice', 'client'), person: 'Prince Patel', email: 'p@x.com' };
+    const b = { ...c('2', 'Your Choice', 'client'), person: 'Ashok Patel', phone: '+1 570' };
+    const d = { ...c('3', 'Your Choice', 'lead'), person: null };
+    const offers = peopleToAdd([a, b, d], { '2': [{ id: 'k', prospect_id: '2', name: 'ashok patel', title: null, email: null, phone: null, is_primary: true }] });
+    expect(offers.map(o => o.name)).toEqual(['Prince Patel']);
+    expect(offers[0].email).toBe('p@x.com');
+  });
+  it('warns when the records name different people or have different e-mails', async () => {
+    const { mergeWarnings } = await import('@/components/platform/sales/CrmFixer');
+    const w = mergeWarnings([
+      { ...c('1', 'Your Choice', 'client'), person: 'Prince Patel', email: 'a@x.com' },
+      { ...c('2', 'Your Choice', 'client'), person: 'Ashok Patel', email: 'b@x.com' },
+    ]);
+    expect(w.some(x => x.includes('2 different people'))).toBe(true);
+    expect(w.some(x => x.includes('2 different e-mails'))).toBe(true);
+    expect(mergeWarnings([c('1', 'Solo', 'client'), c('2', 'solo', 'lead')])).toEqual([]);
+  });
+});
