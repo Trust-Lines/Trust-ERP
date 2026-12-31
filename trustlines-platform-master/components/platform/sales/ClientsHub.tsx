@@ -7,7 +7,10 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Bookmark, Building2, ExternalLink, Mail, Phone, Search, Tag, Users, X } from 'lucide-react';
+import { Bookmark, Building2, ExternalLink, GitMerge, Mail, Phone, Search, Tag, Users, Wrench, X } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { InlineNotice } from '@/components/ui/inline-notice';
+import { BrandModal, FixPanel, MergeClientsModal } from '@/components/platform/sales/CrmFixer';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { DateInput } from '@/components/ui/date-input';
@@ -75,6 +78,14 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
   const [limit, setLimit] = useState(PAGE);
   const [openId, setOpenId] = useState<string | null>(null);
   const [views, setViews] = useState<SavedView[]>([]);
+  // Fix data (edit.crm_fix): tick rows, then merge clients / set a brand name.
+  const canFix = !!data.fix || data.fixNeedsMigration;
+  const [fixMode, setFixMode] = useState(false);
+  const [selC, setSelC] = useState<Set<string>>(new Set());
+  const [selB, setSelB] = useState<Set<string>>(new Set());
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [brandOpen, setBrandOpen] = useState(false);
+  const flip = (set: Set<string>, id: string) => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); return n; };
   useEffect(() => { setViews(readViews()); }, []);
 
   const setParams = useCallback((patch: Record<string, string | null>) => {
@@ -173,7 +184,34 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
   return (
     <div className="flex flex-col gap-4">
       <PageHeading trail="Sales & Marketing" title="Clients & Leads"
-        subtitle="Every person and company Sales works with — Clients have a won deal or a project, Leads don't yet. Brand spellings are grouped." />
+        subtitle="Every person and company Sales works with — Clients have a won deal or a project, Leads don't yet. Brand spellings are grouped."
+        actions={canFix ? (
+          <Button variant={fixMode ? 'primary' : 'outline'} aria-pressed={fixMode} onClick={() => { setFixMode(m => !m); setSelC(new Set()); setSelB(new Set()); }}>
+            <Wrench size={14} /> {fixMode ? 'Done fixing' : 'Fix data'}
+          </Button>
+        ) : undefined} />
+
+      {fixMode && data.fixNeedsMigration && (
+        <InlineNotice tone="error">Fix data needs migration 201 (brands and merges). Run it in Supabase, then reload this page.</InlineNotice>
+      )}
+      {fixMode && data.fix && (
+        <FixPanel data={data}
+          onReviewClients={ids => { setSelC(new Set(ids)); setMergeOpen(true); }}
+          onReviewBrands={keys => { setSelB(new Set(keys)); setBrandOpen(true); }} />
+      )}
+      {fixMode && data.fix && (selC.size > 0 || selB.size > 0) && (
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-[8px] border border-primary-700 bg-ui-selected-bg px-3 py-2 text-[13px]">
+          {selC.size > 0 && <>
+            <span className="font-medium">{selC.size} client{selC.size === 1 ? '' : 's'} / lead{selC.size === 1 ? '' : 's'} ticked</span>
+            <Button size="sm" disabled={selC.size < 2} onClick={() => setMergeOpen(true)}><GitMerge size={13} /> Merge clients</Button>
+          </>}
+          {selB.size > 0 && <>
+            <span className="font-medium">{selB.size} brand{selB.size === 1 ? '' : 's'} ticked</span>
+            <Button size="sm" onClick={() => setBrandOpen(true)}><Tag size={13} /> {selB.size > 1 ? 'Merge brands' : 'Set brand name'}</Button>
+          </>}
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setSelC(new Set()); setSelB(new Set()); }}><X size={13} /> Clear ticks</Button>
+        </div>
+      )}
 
       <Tabs value={tab} onValueChange={v => { setParams({ tab: v === 'clients' ? null : String(v), stage: null }); }}>
         <TabsList>
@@ -238,10 +276,12 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
       <div className="overflow-x-auto rounded-[8px] border border-ui-divider bg-ui-surface-elevated">
         {tab === 'clients' || tab === 'leads' ? (
           <CustomerTable rows={(tab === 'clients' ? clients : leads).slice(0, limit)} kind={tab === 'clients' ? 'client' : 'lead'}
-            owner={showOwner ? owner : null} onOpen={setOpenId} deals={dealsByCustomer} />
+            owner={showOwner ? owner : null} onOpen={setOpenId} deals={dealsByCustomer}
+            select={fixMode && data.fix ? { has: id => selC.has(id), toggle: id => setSelC(s => flip(s, id)) } : null} />
         ) : tab === 'brands' ? (
           <table className="w-full">
             <thead className="border-b border-ui-divider"><tr>
+              {fixMode && data.fix && <th className={cn(TH, 'w-10')}><span className="sr-only">Tick</span></th>}
               <th className={TH}>Brand</th><th className={TH}>Written as</th><th className={TH}>Clients</th>
               <th className={TH}>Opportunities</th><th className={TH}>Potentials</th><th className={TH}>Projects</th><th className={TH}>Open deals</th>
             </tr></thead>
@@ -250,7 +290,12 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
                 <tr key={b.key} className="cursor-pointer border-b border-ui-divider last:border-0 hover:bg-ui-selected-bg"
                   onClick={() => setParams({ tab: null, brand: b.key })} tabIndex={0}
                   onKeyDown={e => { if (e.key === 'Enter') setParams({ tab: null, brand: b.key }); }}>
-                  <td className={cn(TD, 'font-medium text-ui-heading')}>{b.name}</td>
+                  {fixMode && data.fix && (
+                    <td className={TD} onClick={e => e.stopPropagation()}>
+                      <Checkbox checked={selB.has(b.key)} onCheckedChange={() => setSelB(s => flip(s, b.key))} aria-label={`Tick ${b.name}`} />
+                    </td>
+                  )}
+                  <td className={cn(TD, 'font-medium text-ui-heading')}>{b.name}{b.official && <ToneChip tone="success" className="ml-1.5">Official</ToneChip>}</td>
                   <td className={cn(TD, MUTED)}>{b.variants.length > 1 ? b.variants.join(' · ') : '—'}</td>
                   <td className={TD}>{b.clients}</td><td className={TD}>{b.opps}</td><td className={TD}>{b.pots}</td>
                   <td className={TD}>{b.projects}</td><td className={TD}>{b.open}</td>
@@ -273,6 +318,13 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
         )}
       </div>
 
+      {data.fix && <>
+        <MergeClientsModal open={mergeOpen} onClose={() => { setMergeOpen(false); setSelC(new Set()); }}
+          customers={data.customers.filter(c => selC.has(c.id))} deals={dealsByCustomer} contacts={data.contacts} />
+        <BrandModal open={brandOpen} onClose={() => { setBrandOpen(false); setSelB(new Set()); }}
+          brands={data.brands.filter(b => selB.has(b.key))} />
+      </>}
+
       <Sheet open={!!open} onOpenChange={o => { if (!o) setOpenId(null); }}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-[640px]">
           {open && <CustomerPanel c={open} deals={dealsByCustomer.get(open.id) ?? []} data={data} owner={showOwner ? owner : null}
@@ -283,13 +335,15 @@ export function ClientsHub({ data, canOpenContact }: { data: HubPayload; canOpen
   );
 }
 
-function CustomerTable({ rows, kind, owner, onOpen, deals }: {
+function CustomerTable({ rows, kind, owner, onOpen, deals, select }: {
   rows: HubCustomer[]; kind: 'client' | 'lead'; owner: ((id: string | null) => string) | null; onOpen: (id: string) => void; deals: Map<string, HubDeal[]>;
+  select: { has: (id: string) => boolean; toggle: (id: string) => void } | null;
 }) {
   if (!rows.length) return null;
   return (
     <table className="w-full">
       <thead className="border-b border-ui-divider"><tr>
+        {select && <th className={cn(TH, 'w-10')}><span className="sr-only">Tick</span></th>}
         <th className={TH}>{kind === 'client' ? 'Client' : 'Lead'}</th><th className={TH}>Brands</th>
         {kind === 'client' ? <><th className={TH}>Projects</th><th className={TH}>Open opps</th><th className={TH}>Last win</th></>
           : <><th className={TH}>Potentials</th><th className={TH}>Opportunities</th><th className={TH}>Furthest stage</th></>}
@@ -301,6 +355,11 @@ function CustomerTable({ rows, kind, owner, onOpen, deals }: {
           return (
             <tr key={c.id} tabIndex={0} onClick={() => onOpen(c.id)} onKeyDown={e => { if (e.key === 'Enter') onOpen(c.id); }}
               className="cursor-pointer border-b border-ui-divider last:border-0 hover:bg-ui-selected-bg">
+              {select && (
+                <td className={TD} onClick={e => e.stopPropagation()}>
+                  <Checkbox checked={select.has(c.id)} onCheckedChange={() => select.toggle(c.id)} aria-label={`Tick ${c.name}`} />
+                </td>
+              )}
               <td className={TD}>
                 <div className="font-medium text-ui-heading">{c.name}</div>
                 {c.person && <div className={cn('text-[12px]', MUTED)}>{c.person}</div>}

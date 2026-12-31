@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireRole } from '@/lib/permissions/requireApi';
 import { logAudit } from '@/lib/audit/log';
 import { MARKETING_MANAGE_ROLES } from '@/lib/marketing/roles';
+import { mergedInto } from '@/lib/marketing/mergedProspect';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -14,6 +15,9 @@ export async function POST(_req: NextRequest, { params }: Params) {
   const prospect = row as { id: string; display_name: string; deleted_at: string | null } | null;
   if (!prospect || !prospect.deleted_at) {
     return NextResponse.json({ error: 'Prospect must be in the trash first' }, { status: 400 });
+  }
+  if (await mergedInto(admin, id)) {
+    return NextResponse.json({ error: 'This record was merged into another client — undo the merge instead' }, { status: 400 });
   }
 
   // Child rows (contacts, locations, needs, potentials, opportunities, files, campaign interactions)

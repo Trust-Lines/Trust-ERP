@@ -58,24 +58,27 @@ export function canonicalSpelling(variants: Record<string, number>): string {
 export type ProspectIn = {
   id: string; display_name: string | null; person_name: string | null; organization_name: string | null;
   brand_name: string | null; main_email: string | null; main_phone: string | null; region: string | null; owner_id: string | null;
+  brand_id?: string | null;
 };
+export type BrandIn = { id: string; name: string; aliases: string[] };
 export type OppIn = {
   id: string; prospect_id: string | null; title: string | null; brand: string | null; stage: string;
   estimated_value: number | null; currency: string | null; region: string | null; state: string | null;
   sales_owner_id: string | null; project_id: string | null; expected_close_date: string | null;
   won_at: string | null; closed_at: string | null; created_at: string; updated_at: string | null;
-  external_project_code: string | null;
+  external_project_code: string | null; brand_id?: string | null;
 };
 export type PotIn = {
   id: string; prospect_id: string | null; title: string | null; brand: string | null; status: string;
   external_stage_label: string | null; region: string | null; state: string | null; assigned_to: string | null;
   last_contact_at: string | null; created_at: string; updated_at: string | null; external_project_code: string | null;
+  brand_id?: string | null;
 };
 export type ProjectIn = { id: string; code: string | null; name: string | null; current_stage: string | null; closed_deal_date: string | null };
 export type ContactIn = { id: string; prospect_id: string; name: string; title: string | null; email: string | null; phone: string | null; is_primary: boolean };
 
 // ── Output rows (what the page shows) ──────────────────────────────────────────────────────────
-export type HubBrand = { key: string; name: string; variants: string[]; clients: number; opps: number; pots: number; projects: number; open: number };
+export type HubBrand = { key: string; official: boolean; name: string; variants: string[]; clients: number; opps: number; pots: number; projects: number; open: number };
 export type HubDeal = {
   id: string; kind: 'opportunity' | 'potential'; prospectId: string | null; customer: string; title: string;
   brandKey: string | null; brand: string | null; stage: string; open: boolean; value: number | null; currency: string | null;
@@ -100,25 +103,49 @@ export function isStale(lastActivity: string | null, now = Date.now()): boolean 
   return now - new Date(lastActivity).getTime() > STALE_DAYS * 86_400_000;
 }
 
+/**
+ * Which brand a row belongs to. An official brand (migration 201, key "id:<uuid>") wins: by the row's
+ * brand_id, or by its text matching the brand's name or any spelling saved on it (so a new ClickUp
+ * deal written "teddys" lands on Teddy's Market). Otherwise the spelling-proof text key.
+ */
+export function brandResolver(brands: BrandIn[]) {
+  const byText = new Map<string, string>();
+  const names = new Map<string, string>();
+  for (const b of brands) {
+    const k = `id:${b.id}`;
+    names.set(k, b.name);
+    for (const s of [b.name, ...(b.aliases ?? [])]) { const t = brandKey(s); if (t && !byText.has(t)) byText.set(t, k); }
+  }
+  return {
+    key(text: string | null | undefined, brandId?: string | null): string | null {
+      if (brandId && names.has(`id:${brandId}`)) return `id:${brandId}`;
+      const t = brandKey(text);
+      return t ? byText.get(t) ?? t : null;
+    },
+    officialName: (k: string) => names.get(k) ?? null,
+  };
+}
+
 export function buildHub(input: {
-  prospects: ProspectIn[]; opps: OppIn[]; pots: PotIn[]; projects: ProjectIn[]; contacts: ContactIn[];
+  prospects: ProspectIn[]; opps: OppIn[]; pots: PotIn[]; projects: ProjectIn[]; contacts: ContactIn[]; brands?: BrandIn[];
 }): HubData {
   // 1) Brand groups over every spelling we hold.
+  const resolve = brandResolver(input.brands ?? []);
   const variants = new Map<string, Record<string, number>>();
-  const see = (raw: string | null | undefined) => {
-    const k = brandKey(raw);
-    if (!k || !raw) return null;
-    const v = raw.trim().replace(/\s+/g, ' ');
+  const see = (raw: string | null | undefined, brandId?: string | null) => {
+    const k = resolve.key(raw, brandId);
+    if (!k) return null;
     const m = variants.get(k) ?? {};
-    m[v] = (m[v] ?? 0) + 1;
+    const v = raw?.trim().replace(/\s+/g, ' ');
+    if (v) m[v] = (m[v] ?? 0) + 1;
     variants.set(k, m);
     return k;
   };
   const prospectById = new Map(input.prospects.map(p => [p.id, p]));
-  const prospectBrand = new Map(input.prospects.map(p => [p.id, see(p.brand_name)]));
-  const oppBrand = new Map(input.opps.map(o => [o.id, see(o.brand) ?? (o.prospect_id ? prospectBrand.get(o.prospect_id) ?? null : null)]));
-  const potBrand = new Map(input.pots.map(p => [p.id, see(p.brand) ?? (p.prospect_id ? prospectBrand.get(p.prospect_id) ?? null : null)]));
-  const brandName = new Map([...variants].map(([k, v]) => [k, canonicalSpelling(v)]));
+  const prospectBrand = new Map(input.prospects.map(p => [p.id, see(p.brand_name, p.brand_id)]));
+  const oppBrand = new Map(input.opps.map(o => [o.id, see(o.brand, o.brand_id) ?? (o.prospect_id ? prospectBrand.get(o.prospect_id) ?? null : null)]));
+  const potBrand = new Map(input.pots.map(p => [p.id, see(p.brand, p.brand_id) ?? (p.prospect_id ? prospectBrand.get(p.prospect_id) ?? null : null)]));
+  const brandName = new Map([...variants].map(([k, v]) => [k, resolve.officialName(k) ?? canonicalSpelling(v)]));
   const projectById = Object.fromEntries(input.projects.map(p => [p.id, p]));
 
   const personOf = (p: ProspectIn | undefined) =>
@@ -194,7 +221,7 @@ export function buildHub(input: {
   const brands: HubBrand[] = [...variants].map(([key, v]) => {
     const ds = deals.filter(d => d.brandKey === key);
     return {
-      key, name: brandName.get(key)!, variants: Object.keys(v).sort(),
+      key, official: key.startsWith('id:'), name: brandName.get(key)!, variants: Object.keys(v).sort(),
       clients: customers.filter(c => c.brandKeys.includes(key)).length,
       opps: ds.filter(d => d.kind === 'opportunity').length, pots: ds.filter(d => d.kind === 'potential').length,
       projects: new Set(ds.map(d => d.projectId).filter(Boolean)).size, open: ds.filter(d => d.open).length,
