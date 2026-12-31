@@ -1,14 +1,54 @@
--- 203: merging clients whose records each have a primary contact (GM 31/12/2026).
--- The merge stopped on idx_prospect_contacts_one_primary (one primary contact per client): "Your Choice ·
--- Prince Patel" and "Your Choice · Ashok Patel" both had one. Now the kept record's primary stays primary
--- (or, if it has none, the first incoming one), the other incoming primaries move as normal contacts, and
--- Undo makes them primary again. Same signatures as 202 — only the bodies change. Safe to re-run.
+-- 203: several primary contacts, and architects / contractors linked to clients (GM 31/12/2026).
+--
+--  1. A client may have more than one primary contact (two partners): the one-primary rule
+--     (idx_prospect_contacts_one_primary) is replaced by a plain index. The merge stopped on it before
+--     ("Your Choice · Prince Patel" + "Your Choice · Ashok Patel" both had one) — nothing had changed.
+--  2. crm_merge_prospects takes p_primary: the contacts that are primary after the merge (picked in the
+--     merge window; null = leave them as they are). Undo puts every contact's old flag back.
+--  3. Architects and contractors (ClickUp business type "architects" / "Contractors") are never merged into
+--     a client; they are linked to the clients they work with: prospect_partner_links. A link moves with
+--     the client in a merge (prospect_id is in the merge's table list).
+-- Replaces the 202 merge function (new signature) and undo. Additive; safe to re-run.
 
-create or replace function public.crm_merge_prospects(p_into uuid, p_from uuid[], p_name text, p_brand_id uuid, p_contacts jsonb, p_actor uuid)
+drop index if exists public.idx_prospect_contacts_one_primary;
+create index if not exists idx_prospect_contacts_primary on public.prospect_contacts (prospect_id) where is_primary;
+
+create table if not exists public.prospect_partner_links (
+  id                   uuid primary key default gen_random_uuid(),
+  prospect_id          uuid not null references public.prospects(id) on delete cascade,  -- the client
+  partner_prospect_id  uuid not null references public.prospects(id) on delete cascade,  -- the architect / contractor
+  role                 text not null default 'architect' check (role in ('architect', 'contractor', 'other')),
+  note                 text,
+  created_by           uuid references public.profiles(id) on delete set null,
+  created_at           timestamptz not null default now(),
+  deleted_at           timestamptz,
+  check (prospect_id <> partner_prospect_id)
+);
+create index if not exists prospect_partner_links_client_idx  on public.prospect_partner_links (prospect_id) where deleted_at is null;
+create index if not exists prospect_partner_links_partner_idx on public.prospect_partner_links (partner_prospect_id) where deleted_at is null;
+alter table public.prospect_partner_links enable row level security;
+
+create or replace function public.crm_prospect_child_tables() returns text[] language sql immutable as $$
+  select array['opportunities', 'prospect_potentials', 'prospect_contacts', 'prospect_locations', 'prospect_needs',
+               'prospect_files', 'projects', 'campaign_interactions', 'survey_submissions', 'web_leads', 'email_messages',
+               'google_calendar_events', 'design_brand_kits', 'key_client_links', 'prospect_partner_links']
+$$;
+
+/** Is this prospect an architect / contractor (ClickUp business type)? */
+create or replace function public.crm_is_partner(p_id uuid) returns boolean language sql stable as $$
+  select exists (select 1 from prospects p, unnest(coalesce(p.business_types, '{}')) b
+                  where p.id = p_id and b ~* '(archit|contract)')
+$$;
+
+drop function if exists public.crm_merge_prospects(uuid, uuid[], text, uuid, uuid);
+drop function if exists public.crm_merge_prospects(uuid, uuid[], text, uuid, jsonb, uuid);
+
+create or replace function public.crm_merge_prospects(
+  p_into uuid, p_from uuid[], p_name text, p_brand_id uuid, p_contacts jsonb, p_primary uuid[], p_actor uuid)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
   v_id uuid; v_before jsonb := '{}'::jsonb; v_map jsonb; t text; v_entity text; v_name text;
-  v_c jsonb; v_cid uuid; v_added uuid[] := '{}'; v_demoted uuid[];
+  v_c jsonb; v_cid uuid; v_added uuid[] := '{}';
 begin
   if p_into is null or coalesce(array_length(p_from, 1), 0) = 0 then raise exception 'Pick the record to keep and at least one to merge'; end if;
   if p_into = any(p_from) then raise exception 'A record cannot be merged into itself'; end if;
@@ -16,18 +56,14 @@ begin
     raise exception 'The record to keep is missing or already merged'; end if;
   if (select count(*) from prospects where id = any(p_from) and deleted_at is null and merged_into_id is null) <> array_length(p_from, 1) then
     raise exception 'A record to merge is missing or already merged'; end if;
+  if exists (select 1 from unnest(p_from || p_into) x where crm_is_partner(x)) then
+    raise exception 'Architects and contractors are not merged into a client — link them to it instead'; end if;
 
-  -- One primary contact per client (idx_prospect_contacts_one_primary): the kept record's primary stays;
-  -- if it has none, the first incoming primary takes its place; every other incoming primary becomes a
-  -- normal contact. Undo makes them primary again.
-  select coalesce(array_agg(id order by created_at, id), '{}') into v_demoted
-    from prospect_contacts where prospect_id = any(p_from) and is_primary;
-  if not exists (select 1 from prospect_contacts where prospect_id = p_into and is_primary) then
-    v_demoted := v_demoted[2:];
-  end if;
-  if coalesce(array_length(v_demoted, 1), 0) > 0 then
-    update prospect_contacts set is_primary = false where id = any(v_demoted);
-    v_before := v_before || jsonb_build_object('_demoted', to_jsonb(v_demoted));
+  -- Old primary flags of every contact involved, so Undo can put them back.
+  if p_primary is not null then
+    select coalesce(jsonb_object_agg(id, is_primary), '{}'::jsonb) into v_map
+      from prospect_contacts where prospect_id = any(p_from || p_into);
+    v_before := v_before || jsonb_build_object('_primary', v_map);
   end if;
 
   foreach t in array crm_prospect_child_tables() loop
@@ -45,12 +81,16 @@ begin
     end if;
   end loop;
 
-  -- The people chosen in the merge window become contacts of the kept record (never primary).
+  if p_primary is not null then
+    update prospect_contacts set is_primary = (id = any(p_primary)) where prospect_id = p_into;
+  end if;
+
+  -- The people ticked in the merge window become contacts of the kept record.
   for v_c in select * from jsonb_array_elements(coalesce(p_contacts, '[]'::jsonb)) loop
     if nullif(btrim(v_c ->> 'name'), '') is not null then
       insert into prospect_contacts (prospect_id, name, email, phone, role_type, is_primary, notes, created_by)
       values (p_into, btrim(v_c ->> 'name'), nullif(btrim(v_c ->> 'email'), ''), nullif(btrim(v_c ->> 'phone'), ''),
-              'owner', false, 'Added when merging client records', p_actor)
+              'owner', coalesce((v_c ->> 'primary')::boolean, false), 'Added when merging client records', p_actor)
       returning id into v_cid;
       v_added := v_added || v_cid;
     end if;
@@ -75,7 +115,6 @@ begin
   return v_id;
 end $$;
 
--- Undo: as in 201, plus the contacts the merge added are removed again.
 create or replace function public.crm_undo_merge(p_merge uuid, p_actor uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -97,10 +136,9 @@ begin
       delete from prospect_contacts
        where prospect_id = m.into_id and id in (select (jsonb_array_elements_text(m.before -> '_added_contacts'))::uuid);
     end if;
-    if m.before ? '_demoted' then
-      update prospect_contacts pc set is_primary = true
-       where pc.id in (select (jsonb_array_elements_text(m.before -> '_demoted'))::uuid)
-         and not exists (select 1 from prospect_contacts o where o.prospect_id = pc.prospect_id and o.is_primary and o.id <> pc.id);
+    if m.before ? '_primary' then
+      update prospect_contacts x set is_primary = (b.value #>> '{}')::boolean
+        from jsonb_each(m.before -> '_primary') b where x.id = b.key::uuid;
     end if;
     update prospects set merged_into_id = null, merged_at = null, deleted_at = null
      where id = any(m.from_ids) and merged_into_id = m.into_id;
@@ -137,7 +175,7 @@ begin
   update crm_merges set undone_at = now(), undone_by = p_actor where id = p_merge;
 end $$;
 
-revoke all on function public.crm_merge_prospects(uuid, uuid[], text, uuid, jsonb, uuid) from public, anon, authenticated;
-grant execute on function public.crm_merge_prospects(uuid, uuid[], text, uuid, jsonb, uuid) to service_role;
+revoke all on function public.crm_merge_prospects(uuid, uuid[], text, uuid, jsonb, uuid[], uuid) from public, anon, authenticated;
+grant execute on function public.crm_merge_prospects(uuid, uuid[], text, uuid, jsonb, uuid[], uuid) to service_role;
 revoke all on function public.crm_undo_merge(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.crm_undo_merge(uuid, uuid) to service_role;

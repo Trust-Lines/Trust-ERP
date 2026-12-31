@@ -10,7 +10,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Bookmark, Building2, ExternalLink, GitMerge, Mail, Phone, Search, Tag, Users, Wrench, X } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { InlineNotice } from '@/components/ui/inline-notice';
-import { BrandModal, FixPanel, MergeClientsModal } from '@/components/platform/sales/CrmFixer';
+import { BrandModal, FixPanel, MergeClientsModal, PartnersSection, partnerLabel } from '@/components/platform/sales/CrmFixer';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { DateInput } from '@/components/ui/date-input';
@@ -361,7 +361,7 @@ function CustomerTable({ rows, kind, owner, onOpen, deals, select }: {
                 </td>
               )}
               <td className={TD}>
-                <div className="font-medium text-ui-heading">{c.name}</div>
+                <div className="font-medium text-ui-heading">{c.name}{c.partner && <ToneChip tone="n4" className="ml-1.5">{partnerLabel(c.partner)}</ToneChip>}</div>
                 {c.person && <div className={cn('text-[12px]', MUTED)}>{c.person}</div>}
               </td>
               <td className={TD}>{c.brands.length ? <span className="flex flex-wrap gap-1">{c.brands.slice(0, 3).map(b => <ToneChip key={b} tone="n2">{b}</ToneChip>)}{c.brands.length > 3 && <span className={MUTED}>+{c.brands.length - 3}</span>}</span> : <span className={MUTED}>—</span>}</td>
@@ -431,6 +431,7 @@ function CustomerPanel({ c, deals, data, owner, canOpenContact, onBrand }: {
       <SheetHeader className="p-0">
         <div className="flex items-center gap-2">
           <ToneChip tone={c.kind === 'client' ? 'success' : 'info'}>{c.kind === 'client' ? 'Client' : 'Lead'}</ToneChip>
+          {c.partner && <ToneChip tone="n4">{partnerLabel(c.partner)}</ToneChip>}
           {c.region && <span className={cn('text-[12px]', MUTED)}>{regionLabel(c.region)}</span>}
         </div>
         <SheetTitle className="text-[20px]">{c.name}</SheetTitle>
@@ -482,6 +483,8 @@ function CustomerPanel({ c, deals, data, owner, canOpenContact, onBrand }: {
           </div>
         )) : <EmptyState size="sm" title="No potential." />}
       </div>
+
+      <PartnersSection c={c} data={data} />
 
       <div className={section}>
         <div className={h}><Users size={12} className="mr-1 inline" />Contacts ({contacts.length})</div>

@@ -1,4 +1,4 @@
-import { buildHub, type BrandIn, type ContactIn, type HubData, type OppIn, type PotIn, type ProjectIn, type ProspectIn } from './clientsHub';
+import { buildHub, partnerRole, type PartnerRole, type BrandIn, type ContactIn, type HubData, type OppIn, type PotIn, type ProjectIn, type ProspectIn } from './clientsHub';
 
 // Reads everything the Clients & Leads page shows, in a fixed number of queries (no N+1):
 // every live opportunity + potential, then the prospects / projects / contacts they point at.
@@ -28,8 +28,11 @@ async function selectLive(admin: any, table: string, cols: string, extra: string
 }
 
 export type FixEntry = { id: string; kind: 'client' | 'brand'; label: string | null; at: string; by: string | null; undone: boolean; moved: number };
+export type PartnerLink = { id: string; client: string; clientName: string; partner: string; partnerName: string; role: string };
 export type HubPayload = HubData & {
   owners: Record<string, string>; canSeeValues: boolean;
+  /** Architects / contractors (for the link picker) and their links to clients (migration 203; empty before it). */
+  partners: { id: string; name: string; role: PartnerRole }[]; partnerLinks: PartnerLink[];
   /** Data fixer (edit.crm_fix): null when the person may not fix, or migration 201 isn't applied. */
   fix: { history: FixEntry[] } | null; fixNeedsMigration: boolean;
 };
@@ -55,7 +58,7 @@ export async function loadClientsHub(admin: any, opts: { canSeeValues: boolean; 
   const prospectIds = [...new Set([...opps, ...pots].map(d => d.prospect_id).filter(Boolean) as string[])];
   const projectIds = [...new Set(opps.map(o => o.project_id).filter(Boolean) as string[])];
 
-  const prospectCols = 'id, display_name, person_name, organization_name, brand_name, main_email, main_phone, region, owner_id, deleted_at'
+  const prospectCols = 'id, display_name, person_name, organization_name, brand_name, main_email, main_phone, region, owner_id, business_types, deleted_at'
     + (migrated ? ', brand_id' : '');
   const [prospectsRaw, projects, contacts] = await Promise.all([
     inChunks<ProspectIn & { deleted_at: string | null }>(admin, 'prospects', prospectCols, 'id', prospectIds),
@@ -65,6 +68,7 @@ export async function loadClientsHub(admin: any, opts: { canSeeValues: boolean; 
   const prospects = prospectsRaw.filter(p => !p.deleted_at);
 
   const hub = buildHub({ prospects, opps, pots, projects, contacts, brands });
+  const { partners, partnerLinks } = await loadPartners(admin);
   // Deal values leave the server only for people with the switch on (view.sales_deal_values).
   if (!opts.canSeeValues) for (const d of hub.deals) { d.value = null; d.currency = null; }
 
@@ -90,5 +94,34 @@ export async function loadClientsHub(admin: any, opts: { canSeeValues: boolean; 
   // History shows who made each fix by name.
   if (fix) for (const h of fix.history) h.by = h.by ? nameOf.get(h.by) ?? null : null;
 
-  return { ...hub, owners, canSeeValues: opts.canSeeValues, fix, fixNeedsMigration: opts.canFix && !migrated };
+  return { ...hub, owners, canSeeValues: opts.canSeeValues, partners, partnerLinks, fix, fixNeedsMigration: opts.canFix && !migrated };
+}
+
+// ClickUp business types that mark an architect / contractor.
+const PARTNER_TYPES = ['architects', 'Architects', 'architect', 'Architect', 'Contractors', 'contractors', 'Contractor', 'contractor'];
+
+// Architects / contractors and the clients they work with (prospect_partner_links, migration 203).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function loadPartners(admin: any): Promise<Pick<HubPayload, 'partners' | 'partnerLinks'>> {
+  // Filtered in the query: the table holds 2000+ typed prospects and a page stops at 1000 rows.
+  const { data: rows } = await admin.from('prospects').select('id, display_name, business_types')
+    .is('deleted_at', null).overlaps('business_types', PARTNER_TYPES).limit(LIMIT);
+  const partners = ((rows ?? []) as { id: string; display_name: string | null; business_types: string[] | null }[])
+    .map(r => ({ id: r.id, name: r.display_name || 'Unnamed', role: partnerRole(r.business_types) }))
+    .filter((r): r is { id: string; name: string; role: PartnerRole } => !!r.role)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const { data: links, error } = await admin.from('prospect_partner_links')
+    .select('id, prospect_id, partner_prospect_id, role').is('deleted_at', null).limit(LIMIT);
+  if (error || !links?.length) return { partners, partnerLinks: [] };
+  const ls = links as { id: string; prospect_id: string; partner_prospect_id: string; role: string }[];
+  const ids = [...new Set(ls.flatMap(l => [l.prospect_id, l.partner_prospect_id]))];
+  const named = await inChunks<{ id: string; display_name: string | null; deleted_at: string | null }>(admin, 'prospects', 'id, display_name, deleted_at', 'id', ids);
+  const live = new Map(named.filter(n => !n.deleted_at).map(n => [n.id, n.display_name || 'Unnamed']));
+  return {
+    partners,
+    partnerLinks: ls.filter(l => live.has(l.prospect_id) && live.has(l.partner_prospect_id)).map(l => ({
+      id: l.id, client: l.prospect_id, clientName: live.get(l.prospect_id)!, partner: l.partner_prospect_id,
+      partnerName: live.get(l.partner_prospect_id)!, role: l.role,
+    })),
+  };
 }
