@@ -195,99 +195,120 @@ export function MergeClientsModal({ open, onClose, customers, deals, contacts, p
   };
 
   const H = 'text-[12px] font-semibold uppercase tracking-wide text-ui-text-secondary';
-  const LIST = 'flex max-h-[150px] flex-col gap-1 overflow-y-auto';
+  const LIST = 'flex max-h-[160px] flex-col gap-1 overflow-y-auto';
   const ITEM = 'flex items-center justify-between gap-2 rounded-[6px] border border-ui-divider px-2.5 py-1 text-[12px]';
+  const leadOptions = customers.filter(c => c.email || c.phone);
 
   return (
     <Modal open={open} onOpenChange={o => { if (!o) close(); }}>
-      <ModalContent size="xl" title="Merge clients" description="Everything moves to the record you keep. Nothing is deleted — Undo puts it back."
+      <ModalContent size="xl" title="Merge clients" description="These records become one client. Nothing is deleted — Undo puts it back."
         footer={<>
           <Button variant="secondary" onClick={close}>Cancel</Button>
           <Button onClick={submit} disabled={busy || others.length === 0 || !finalName.trim()}>{busy ? 'Merging…' : `Merge ${customers.length} into one`}</Button>
         </>}>
-        <div className="grid gap-5 md:grid-cols-2">
-          {/* Left: the choices */}
-          <div className="flex flex-col gap-4">
-            {customers.length < 2 && <InlineNotice tone="info">Pick at least two records to merge.</InlineNotice>}
-            <fieldset className="flex max-h-[300px] flex-col gap-1.5 overflow-y-auto">
-              <legend className="mb-1 text-[12px] font-medium">Keep this record</legend>
-              {customers.map(c => (
-                <label key={c.id} className={cn('flex cursor-pointer items-start gap-2.5 rounded-[6px] border px-3 py-2 text-[13px]',
-                  c.id === kept?.id ? 'border-primary-700 bg-ui-selected-bg' : 'border-ui-divider')}>
-                  <input type="radio" name="keep" className="mt-1" checked={c.id === kept?.id} onChange={() => setKeep(c.id)} />
-                  <span className="min-w-0 flex-1">
+        <div className="flex flex-col gap-4">
+          {customers.length < 2 && <InlineNotice tone="info">Pick at least two records to merge.</InlineNotice>}
+
+          {/* 1) Suggested result — what the one client will be */}
+          <section className="flex flex-col gap-3 rounded-[8px] border border-primary-700 bg-ui-selected-bg p-4" aria-label="Suggested result">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={H}>Suggested result</span>
+              <ToneChip tone={becomes === 'Client' ? 'success' : 'info'}>{becomes}</ToneChip>
+              {brands.map(b => <ToneChip key={b} tone="n2">{b}</ToneChip>)}
+            </div>
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] font-medium">Name</span>
+              <input className={cn(FIELD_CLS, 'h-10 text-[16px] font-semibold')} value={finalName} onChange={e => setName(e.target.value)} maxLength={200} />
+            </label>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[['Opportunities', opps.length], ['Potentials', pots.length], ['Projects', projectIds.length], ['Contacts', existingContacts.length + adding.length]].map(([l, n]) => (
+                <div key={l} className="rounded-[6px] border border-ui-divider bg-ui-surface-elevated px-3 py-2">
+                  <div className="text-[20px] font-semibold leading-6 text-ui-heading">{n}</div>
+                  <div className={cn('text-[12px]', MUTED)}>{l}</div>
+                </div>
+              ))}
+            </div>
+            <div className={cn('text-[12px]', MUTED)}>
+              {becomes === 'Client' ? 'Client, because at least one record has a won deal or a project.' : 'Lead — none of the records has a won deal or a project yet.'}
+              {' '}Main e-mail / phone: {[kept?.email, kept?.phone].filter(Boolean).join(' · ') || '—'}
+            </div>
+          </section>
+
+          {/* 2) What goes into it */}
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <div className={H}>Records being merged ({customers.length})</div>
+              <div className="flex max-h-[260px] flex-col gap-1 overflow-y-auto">
+                {customers.map(c => (
+                  <div key={c.id} className="rounded-[6px] border border-ui-divider px-3 py-1.5 text-[13px]">
                     <span className="font-medium">{c.name}</span>{c.person && <span className={MUTED}> · {c.person}</span>}{' '}
                     <ToneChip tone={c.kind === 'client' ? 'success' : 'info'}>{c.kind === 'client' ? 'Client' : 'Lead'}</ToneChip>
                     <span className={cn('block text-[12px]', MUTED)}>
-                      {c.opportunities} opportunities · {c.potentials} potentials · {c.projects} projects · {contacts[c.id]?.length ?? 0} contacts
-                      {c.email ? ` · ${c.email}` : ''}{c.phone ? ` · ${c.phone}` : ''}
+                      brings {c.opportunities} opportunities · {c.potentials} potentials · {c.projects} projects · {contacts[c.id]?.length ?? 0} contacts
                     </span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-            <label className="flex flex-col gap-1">
-              <span className="text-[12px] font-medium">Name after the merge</span>
-              <input className={FIELD_CLS} value={finalName} onChange={e => setName(e.target.value)} maxLength={200} />
-              <span className={cn('text-[12px]', MUTED)}>Shown on every page that shows this client.</span>
-            </label>
-            {offers.length > 0 && (
-              <fieldset className="flex flex-col gap-1.5">
-                <legend className="mb-1 text-[12px] font-medium">Keep these people as contacts</legend>
-                {offers.map(p => (
-                  <label key={p.key} className="flex items-start gap-2.5 rounded-[6px] border border-ui-divider px-3 py-2 text-[13px]">
-                    <Checkbox checked={!skip.has(p.key)} onCheckedChange={() => setSkip(s => { const n = new Set(s); if (n.has(p.key)) n.delete(p.key); else n.add(p.key); return n; })} />
-                    <span><span className="font-medium">{p.name}</span>
-                      <span className={cn('block text-[12px]', MUTED)}>{[p.email, p.phone].filter(Boolean).join(' · ') || 'no e-mail / phone'} — from “{p.from}”</span></span>
-                  </label>
+                  </div>
                 ))}
-              </fieldset>
-            )}
+              </div>
+              {offers.length > 0 && (
+                <fieldset className="flex flex-col gap-1.5">
+                  <legend className="mb-1 text-[12px] font-medium">Also keep these people as contacts</legend>
+                  {offers.map(p => (
+                    <label key={p.key} className="flex items-start gap-2.5 rounded-[6px] border border-ui-divider px-3 py-2 text-[13px]">
+                      <Checkbox checked={!skip.has(p.key)} onCheckedChange={() => setSkip(s => { const n = new Set(s); if (n.has(p.key)) n.delete(p.key); else n.add(p.key); return n; })} />
+                      <span><span className="font-medium">{p.name}</span>
+                        <span className={cn('block text-[12px]', MUTED)}>{[p.email, p.phone].filter(Boolean).join(' · ') || 'no e-mail / phone'}</span></span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+              {leadOptions.length > 1 && (
+                <details className="rounded-[6px] border border-ui-divider px-3 py-2 text-[13px]">
+                  <summary className="cursor-pointer font-medium">Main e-mail / phone from… <span className={MUTED}>(optional)</span></summary>
+                  <div className="mt-2 flex flex-col gap-1">
+                    {leadOptions.map(c => (
+                      <label key={c.id} className="flex items-center gap-2">
+                        <input type="radio" name="lead" checked={c.id === kept?.id} onChange={() => setKeep(c.id)} />
+                        <span>{c.person ?? c.name} — {[c.email, c.phone].filter(Boolean).join(' · ')}</span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <div className={H}>Opportunities ({opps.length})</div>
+              <div className={LIST}>{opps.length ? opps.map(d => (
+                <div key={d.id} className={ITEM}><span className="truncate">{d.title}</span><span className={cn('shrink-0', MUTED)}>{stageText(d.stage)}</span></div>
+              )) : <span className={cn('text-[12px]', MUTED)}>None</span>}</div>
+              <div className={H}>Potentials ({pots.length})</div>
+              <div className={LIST}>{pots.length ? pots.map(d => (
+                <div key={d.id} className={ITEM}><span className="truncate">{d.title}</span><span className={cn('shrink-0', MUTED)}>{stageText(d.stage)}</span></div>
+              )) : <span className={cn('text-[12px]', MUTED)}>None</span>}</div>
+              <div className={H}>Projects ({projectIds.length})</div>
+              <div className={LIST}>{projectIds.length ? projectIds.map(id => (
+                <div key={id} className={ITEM}><span className="truncate">{projects[id]?.code ?? '—'} {projects[id]?.name ?? ''}</span><span className={cn('shrink-0', MUTED)}>{projects[id]?.current_stage ?? ''}</span></div>
+              )) : <span className={cn('text-[12px]', MUTED)}>None</span>}</div>
+              <div className={H}>Contacts ({existingContacts.length + adding.length})</div>
+              <div className={LIST}>
+                {existingContacts.map(x => <div key={x.id} className={ITEM}><span className="truncate">{x.name}</span><span className={cn('shrink-0', MUTED)}>{x.email ?? x.phone ?? ''}</span></div>)}
+                {adding.map(p => <div key={p.key} className={ITEM}><span className="truncate">{p.name} <ToneChip tone="success">New</ToneChip></span><span className={cn('shrink-0', MUTED)}>{p.email ?? p.phone ?? ''}</span></div>)}
+                {existingContacts.length + adding.length === 0 && <span className={cn('text-[12px]', MUTED)}>None</span>}
+              </div>
+            </div>
           </div>
 
-          {/* Right: what the merged client will look like */}
-          <div className="flex flex-col gap-3 rounded-[8px] border border-ui-divider bg-ui-surface p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[15px] font-semibold text-ui-heading">After the merge: {finalName.trim() || '—'}</span>
-              <ToneChip tone={becomes === 'Client' ? 'success' : 'info'}>{becomes}</ToneChip>
+          {warnings.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[12px] font-semibold">Check before merging</span>
+              {warnings.map(w => <InlineNotice key={w} tone="error">{w}</InlineNotice>)}
             </div>
-            {brands.length > 0 && <div className="flex flex-wrap gap-1">{brands.map(b => <ToneChip key={b} tone="n2">{b}</ToneChip>)}</div>}
-            <div className={cn('text-[12px]', MUTED)}>Main e-mail / phone: {[kept?.email, kept?.phone].filter(Boolean).join(' · ') || '—'}</div>
-
-            <div className={H}>Opportunities ({opps.length})</div>
-            <div className={LIST}>{opps.length ? opps.map(d => (
-              <div key={d.id} className={ITEM}><span className="truncate">{d.title}</span><span className={cn('shrink-0', MUTED)}>{stageText(d.stage)}</span></div>
-            )) : <span className={cn('text-[12px]', MUTED)}>None</span>}</div>
-
-            <div className={H}>Potentials ({pots.length})</div>
-            <div className={LIST}>{pots.length ? pots.map(d => (
-              <div key={d.id} className={ITEM}><span className="truncate">{d.title}</span><span className={cn('shrink-0', MUTED)}>{stageText(d.stage)}</span></div>
-            )) : <span className={cn('text-[12px]', MUTED)}>None</span>}</div>
-
-            <div className={H}>Projects ({projectIds.length})</div>
-            <div className={LIST}>{projectIds.length ? projectIds.map(id => (
-              <div key={id} className={ITEM}><span className="truncate">{projects[id]?.code ?? '—'} {projects[id]?.name ?? ''}</span><span className={cn('shrink-0', MUTED)}>{projects[id]?.current_stage ?? ''}</span></div>
-            )) : <span className={cn('text-[12px]', MUTED)}>None</span>}</div>
-
-            <div className={H}>Contacts ({existingContacts.length + adding.length})</div>
-            <div className={LIST}>
-              {existingContacts.map(x => <div key={x.id} className={ITEM}><span className="truncate">{x.name}</span><span className={cn('shrink-0', MUTED)}>{x.email ?? x.phone ?? ''}</span></div>)}
-              {adding.map(p => <div key={p.key} className={ITEM}><span className="truncate">{p.name} <ToneChip tone="success">New</ToneChip></span><span className={cn('shrink-0', MUTED)}>{p.email ?? p.phone ?? ''}</span></div>)}
-              {existingContacts.length + adding.length === 0 && <span className={cn('text-[12px]', MUTED)}>None</span>}
-            </div>
-          </div>
+          )}
+          <p className={cn('m-0 text-[12px]', MUTED)}>
+            Also moved: their locations, needs, files, e-mails and campaign answers. The other records are hidden, not deleted — Fix history → Undo brings everything back.
+          </p>
+          {error && <InlineNotice tone="error">{error}</InlineNotice>}
         </div>
-
-        {warnings.length > 0 && (
-          <div className="mt-4 flex flex-col gap-1.5">
-            <span className="text-[12px] font-semibold">Check before merging</span>
-            {warnings.map(w => <InlineNotice key={w} tone="error">{w}</InlineNotice>)}
-          </div>
-        )}
-        <p className={cn('mt-3 text-[12px]', MUTED)}>
-          Also moved: their locations, needs, files, e-mails and campaign answers. The other records are hidden, not deleted — Fix history → Undo brings everything back.
-        </p>
-        {error && <InlineNotice tone="error" className="mt-3">{error}</InlineNotice>}
       </ModalContent>
     </Modal>
   );
