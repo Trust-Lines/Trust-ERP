@@ -35,6 +35,7 @@ import {
   BarChart3,
   ListChecks,
   Package,
+  Armchair,
   Receipt,
   Inbox,
   QrCode,
@@ -166,6 +167,7 @@ const DESIGN_NAV: NavItem[] = [
   { label: 'Asset Library',     href: '/design/assets',    icon: Library,            perm: 'page.design_assets' },
   { label: 'Brand Kits',        href: '/design/brands',    icon: SwatchBook,         perm: 'page.design_brands' },
   { label: 'Materials',         href: '/design/materials', icon: Layers,             perm: 'page.design_materials' },
+  { label: 'Products',          href: '/design/products',  icon: Armchair,           perm: 'page.design_products' },
   { label: 'Customer Reviews',  href: '/design/reviews',   icon: MessageSquareQuote, perm: 'page.design_reviews' },
   { label: 'Product Videos',    href: '/design/videos',    icon: QrCode,             perm: 'page.design_videos' },
 ];

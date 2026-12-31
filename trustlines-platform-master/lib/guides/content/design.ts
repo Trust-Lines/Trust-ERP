@@ -54,6 +54,12 @@ export const DESIGN_GUIDES: GuideMap = {
   '/design/assets': library('Design Assets', 'Tasarım Varlıkları', 'Shared design files (images, renders, documents) the team reuses.', 'Ekibin tekrar kullandığı ortak tasarım dosyaları (görseller, render\'lar, belgeler).'),
   '/design/brands': library('Brand Kits', 'Marka Kitleri', 'Each customer brand\'s colours, fonts, guidelines and files.', 'Her müşteri markasının renkleri, yazı tipleri, kılavuzları ve dosyaları.'),
   '/design/materials': library('Materials', 'Malzemeler', 'The material library: finishes, colours and suppliers designers choose from.', 'Malzeme kütüphanesi: tasarımcıların seçtiği yüzeyler, renkler ve tedarikçiler.'),
+  '/design/products': {
+    title: t('Products (concept)', 'Ürünler (taslak)'),
+    purpose: t('A preview of the coming Products catalogue: the item list, the new product wizard and the estimator. Nothing is saved yet.', 'Gelecek Ürünler kataloğunun önizlemesi: ürün listesi, yeni ürün sihirbazı ve estimator. Henüz hiçbir şey kaydedilmez.'),
+    steps: [t('Switch between Item List, New Product and Estimator with the buttons at the top.', 'Üstteki düğmelerle Item List, New Product ve Estimator arasında geçin.')],
+    data: [t('Sample cards only; no real data.', 'Yalnızca örnek kartlar; gerçek veri yok.')],
+  },
   '/design/videos': {
     title: t('Product videos & stickers', 'Ürün videoları ve etiketler'),
     purpose: t('Products with their installation and production videos, and the QR stickers that link to them.', 'Montaj ve üretim videolarıyla ürünler ve bunlara bağlanan QR etiketleri.'),
