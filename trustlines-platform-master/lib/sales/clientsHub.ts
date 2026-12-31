@@ -58,7 +58,7 @@ export function canonicalSpelling(variants: Record<string, number>): string {
 export type ProspectIn = {
   id: string; display_name: string | null; person_name: string | null; organization_name: string | null;
   brand_name: string | null; main_email: string | null; main_phone: string | null; region: string | null; owner_id: string | null;
-  brand_id?: string | null;
+  brand_id?: string | null; business_types?: string[] | null;
 };
 export type BrandIn = { id: string; name: string; aliases: string[] };
 export type OppIn = {
@@ -89,7 +89,17 @@ export type HubCustomer = {
   region: string | null; ownerId: string | null; email: string | null; phone: string | null;
   projects: number; activeProjects: number; openOpps: number; potentials: number; opportunities: number;
   furthestStage: string | null; lastWin: string | null; lastActivity: string | null; created: string | null;
+  /** Architect / contractor (ClickUp business type): linked to clients, never merged into one. */
+  partner: PartnerRole | null;
 };
+
+export type PartnerRole = 'architect' | 'contractor';
+export function partnerRole(types: string[] | null | undefined): PartnerRole | null {
+  const t = (types ?? []).join(' ');
+  if (/archit/i.test(t)) return 'architect';
+  if (/contract/i.test(t)) return 'contractor';
+  return null;
+}
 export type HubData = {
   customers: HubCustomer[]; deals: HubDeal[]; brands: HubBrand[];
   projects: Record<string, ProjectIn>; contacts: Record<string, ContactIn[]>;
@@ -213,6 +223,7 @@ export function buildHub(input: {
       lastWin: latest(...opps.filter(d => CLIENT_STAGES.has(oppStage.get(d.id) ?? '')).map(d => d.date)),
       lastActivity: latest(...list.map(d => d.lastActivity)),
       created: earliest(...list.map(d => d.date)),
+      partner: partnerRole(p.business_types),
     });
   }
   customers.sort((a, b) => a.name.localeCompare(b.name));

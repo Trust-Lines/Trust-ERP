@@ -27,12 +27,10 @@ export async function POST(req: NextRequest, { params }: Params) {
   const name = body?.name?.trim();
   if (!name) return NextResponse.json({ error: 'Contact name is required' }, { status: 400 });
 
+  // Several primary contacts are allowed (two partners — migration 203). Before 203 the one-primary index
+  // still stands: then the old primary is cleared and the insert retried.
   const isPrimary = body?.is_primary === true;
-  if (isPrimary) {
-    await admin.from('prospect_contacts').update({ is_primary: false }).eq('prospect_id', id).eq('is_primary', true);
-  }
-
-  const { data, error } = await admin.from('prospect_contacts').insert({
+  const insert = () => admin.from('prospect_contacts').insert({
     prospect_id: id,
     name,
     title:        body?.title?.trim()        || null,
@@ -50,6 +48,11 @@ export async function POST(req: NextRequest, { params }: Params) {
     company2_phone: body?.company2_phone?.trim() || null,
     created_by: user.id,
   }).select(CONTACT_COLS).single();
+  let { data, error } = await insert();
+  if (error && isPrimary && /one_primary/.test(error.message)) {
+    await admin.from('prospect_contacts').update({ is_primary: false }).eq('prospect_id', id).eq('is_primary', true);
+    ({ data, error } = await insert());
+  }
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 

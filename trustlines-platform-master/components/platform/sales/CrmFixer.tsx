@@ -27,10 +27,11 @@ async function post(body: Record<string, unknown>): Promise<string | null> {
   return (j as { error?: string }).error ?? `The fix failed (${res.status})`;
 }
 
-/** Clients that look like the same one: the same spelling-proof name. */
+/** Clients that look like the same one: the same spelling-proof name. Architects / contractors are left out — they get linked, not merged. */
 export function duplicateGroups(customers: HubCustomer[]): HubCustomer[][] {
   const by = new Map<string, HubCustomer[]>();
   for (const c of customers) {
+    if (c.partner) continue;
     const k = brandKey(c.name);
     if (k) (by.get(k) ?? by.set(k, []).get(k)!).push(c);
   }
@@ -161,6 +162,8 @@ export function MergeClientsModal({ open, onClose, customers, deals, contacts, p
   const [keep, setKeep] = useState<string | null>(null);
   const [name, setName] = useState<string | null>(null);
   const [skip, setSkip] = useState<Set<string>>(new Set());
+  // Primary contacts after the merge — several allowed (migration 203). Keys: contact id, or "new:<key>" for a person being added.
+  const [primary, setPrimary] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const kept = customers.find(c => c.id === keep) ?? (customers.length ? defaultKeep(customers) : null);
@@ -179,14 +182,18 @@ export function MergeClientsModal({ open, onClose, customers, deals, contacts, p
   const brands = [...new Set(customers.flatMap(c => c.brands))];
   const becomes = customers.some(c => c.kind === 'client') ? 'Client' : 'Lead';
   const warnings = mergeWarnings(customers);
+  const partners = customers.filter(c => c.partner);
+  const primaries = primary ?? new Set(existingContacts.filter(x => x.is_primary).map(x => x.id));
+  const togglePrimary = (k: string) => setPrimary(() => { const n = new Set(primaries); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
-  const close = () => { setKeep(null); setName(null); setSkip(new Set()); setError(null); onClose(); };
+  const close = () => { setKeep(null); setName(null); setSkip(new Set()); setPrimary(null); setError(null); onClose(); };
   const submit = async () => {
     if (!kept || !others.length) return;
     setBusy(true); setError(null);
     const err = await post({
       action: 'merge_clients', into: kept.id, from: others.map(c => c.id), name: finalName.trim(),
-      contacts: adding.map(p => ({ name: p.name, email: p.email, phone: p.phone })),
+      contacts: adding.map(p => ({ name: p.name, email: p.email, phone: p.phone, primary: primaries.has(`new:${p.key}`) })),
+      primary: existingContacts.filter(x => primaries.has(x.id)).map(x => x.id),
     });
     setBusy(false);
     if (err) { setError(err); return; }
@@ -204,10 +211,15 @@ export function MergeClientsModal({ open, onClose, customers, deals, contacts, p
       <ModalContent size="xl" title="Merge clients" description="These records become one client. Nothing is deleted — Undo puts it back."
         footer={<>
           <Button variant="secondary" onClick={close}>Cancel</Button>
-          <Button onClick={submit} disabled={busy || others.length === 0 || !finalName.trim()}>{busy ? 'Merging…' : `Merge ${customers.length} into one`}</Button>
+          <Button onClick={submit} disabled={busy || others.length === 0 || !finalName.trim() || partners.length > 0}>{busy ? 'Merging…' : `Merge ${customers.length} into one`}</Button>
         </>}>
         <div className="flex flex-col gap-4">
           {customers.length < 2 && <InlineNotice tone="info">Pick at least two records to merge.</InlineNotice>}
+          {partners.length > 0 && (
+            <InlineNotice tone="error">
+              {partners.map(c => c.name).join(', ')} {partners.length > 1 ? 'are' : 'is an'} {partners.length > 1 ? 'architects / contractors' : partners[0].partner}. They are not merged into a client — open the client and add them under “Architects & contractors” instead.
+            </InlineNotice>
+          )}
 
           {/* 1) Suggested result — what the one client will be */}
           <section className="flex flex-col gap-3 rounded-[8px] border border-primary-700 bg-ui-selected-bg p-4" aria-label="Suggested result">
@@ -289,10 +301,17 @@ export function MergeClientsModal({ open, onClose, customers, deals, contacts, p
               <div className={LIST}>{projectIds.length ? projectIds.map(id => (
                 <div key={id} className={ITEM}><span className="truncate">{projects[id]?.code ?? '—'} {projects[id]?.name ?? ''}</span><span className={cn('shrink-0', MUTED)}>{projects[id]?.current_stage ?? ''}</span></div>
               )) : <span className={cn('text-[12px]', MUTED)}>None</span>}</div>
-              <div className={H}>Contacts ({existingContacts.length + adding.length})</div>
+              <div className={H}>Contacts ({existingContacts.length + adding.length}) · tick Primary — more than one is fine</div>
               <div className={LIST}>
-                {existingContacts.map(x => <div key={x.id} className={ITEM}><span className="truncate">{x.name}</span><span className={cn('shrink-0', MUTED)}>{x.email ?? x.phone ?? ''}</span></div>)}
-                {adding.map(p => <div key={p.key} className={ITEM}><span className="truncate">{p.name} <ToneChip tone="success">New</ToneChip></span><span className={cn('shrink-0', MUTED)}>{p.email ?? p.phone ?? ''}</span></div>)}
+                {[...existingContacts.map(x => ({ k: x.id, name: x.name, sub: x.email ?? x.phone ?? '', isNew: false })),
+                  ...adding.map(p => ({ k: `new:${p.key}`, name: p.name, sub: p.email ?? p.phone ?? '', isNew: true }))].map(x => (
+                  <div key={x.k} className={ITEM}>
+                    <span className="min-w-0 truncate">{x.name} {x.isNew && <ToneChip tone="success">New</ToneChip>} <span className={MUTED}>{x.sub}</span></span>
+                    <label className="flex shrink-0 items-center gap-1.5">
+                      <Checkbox checked={primaries.has(x.k)} onCheckedChange={() => togglePrimary(x.k)} aria-label={`${x.name} is a primary contact`} /> Primary
+                    </label>
+                  </div>
+                ))}
                 {existingContacts.length + adding.length === 0 && <span className={cn('text-[12px]', MUTED)}>None</span>}
               </div>
             </div>
@@ -355,5 +374,66 @@ export function BrandModal({ open, onClose, brands }: { open: boolean; onClose: 
         </div>
       </ModalContent>
     </Modal>
+  );
+}
+
+const ROLE_LABEL: Record<string, string> = { architect: 'Architect', contractor: 'Contractor', other: 'Partner' };
+export const partnerLabel = (r: string | null | undefined) => (r ? ROLE_LABEL[r] ?? 'Partner' : null);
+
+/**
+ * Client panel → the architects / contractors it works with (or, on a partner's own panel, the clients
+ * it works with). Partners stay their own records; one can work with several clients. Editing needs edit.crm_fix.
+ */
+export function PartnersSection({ c, data }: { c: HubCustomer; data: HubPayload }) {
+  const router = useRouter();
+  const canEdit = !!data.fix;
+  const [pick, setPick] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const links = c.partner ? data.partnerLinks.filter(l => l.partner === c.id) : data.partnerLinks.filter(l => l.client === c.id);
+  if (!links.length && (!canEdit || c.partner)) return null;
+  const linked = new Set(links.map(l => l.partner));
+  const options = data.partners.filter(p => p.id !== c.id && !linked.has(p.id));
+
+  const run = async (key: string, body: Record<string, unknown>) => {
+    setBusy(key); setError(null);
+    const err = await post(body);
+    setBusy(null);
+    if (err) setError(err); else { setPick(''); router.refresh(); }
+  };
+  const add = () => {
+    const p = data.partners.find(x => x.id === pick);
+    if (p) run('add', { action: 'link_partner', client: c.id, partner: p.id, role: p.role });
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="text-[12px] font-semibold uppercase tracking-wide text-ui-text-secondary">
+        {c.partner ? `Works with (${links.length})` : `Architects & contractors (${links.length})`}
+      </div>
+      {links.map(l => (
+        <div key={l.id} className="flex items-center justify-between gap-3 rounded-[6px] border border-ui-divider px-3 py-2 text-[13px]">
+          <span className="min-w-0 truncate">
+            <span className="font-medium">{c.partner ? l.clientName : l.partnerName}</span>{' '}
+            {!c.partner && <ToneChip tone="n2">{partnerLabel(l.role)}</ToneChip>}
+          </span>
+          {canEdit && (
+            <Button size="sm" variant="ghost" disabled={busy === l.id} onClick={() => run(l.id, { action: 'unlink_partner', id: l.id })}>
+              {busy === l.id ? 'Removing…' : 'Remove'}
+            </Button>
+          )}
+        </div>
+      ))}
+      {canEdit && !c.partner && (
+        <div className="flex gap-2">
+          <select className={FIELD_CLS} value={pick} onChange={e => setPick(e.target.value)} aria-label="Architect or contractor to add">
+            <option value="">Add an architect / contractor…</option>
+            {options.map(p => <option key={p.id} value={p.id}>{p.name} — {partnerLabel(p.role)}</option>)}
+          </select>
+          <Button size="sm" disabled={!pick || busy === 'add'} onClick={add}>{busy === 'add' ? 'Adding…' : 'Add'}</Button>
+        </div>
+      )}
+      {error && <InlineNotice tone="error">{error}</InlineNotice>}
+    </div>
   );
 }

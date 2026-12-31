@@ -1600,3 +1600,15 @@ export interface CrmMerge {
   undone_at: string | null;
   undone_by: string | null;
 }
+
+/** Migration 203: an architect / contractor linked to a client it works with (never merged into it). */
+export interface ProspectPartnerLink {
+  id: string;
+  prospect_id: string;
+  partner_prospect_id: string;
+  role: 'architect' | 'contractor' | 'other';
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}

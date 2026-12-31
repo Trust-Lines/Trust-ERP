@@ -33,13 +33,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
   if (!Object.keys(patch).length) return NextResponse.json({ error: 'Nothing to update' }, { status: 400 });
 
-  if (patch.is_primary === true) {
+  // Several primary contacts are allowed (migration 203); before it, the old primary is cleared and the update retried.
+  const save = () => admin.from('prospect_contacts').update(patch)
+    .eq('id', contactId).eq('prospect_id', id).select(CONTACT_COLS).maybeSingle();
+  let { data, error } = await save();
+  if (error && patch.is_primary === true && /one_primary/.test(error.message)) {
     await admin.from('prospect_contacts').update({ is_primary: false })
       .eq('prospect_id', id).eq('is_primary', true).neq('id', contactId);
+    ({ data, error } = await save());
   }
-
-  const { data, error } = await admin.from('prospect_contacts').update(patch)
-    .eq('id', contactId).eq('prospect_id', id).select(CONTACT_COLS).maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
 

@@ -4,13 +4,27 @@ import type { HubCustomer } from '@/lib/sales/clientsHub';
 
 const c = (id: string, name: string, kind: 'client' | 'lead'): HubCustomer => ({
   id, kind, name, person: null, brandKeys: [], brands: [], region: null, ownerId: null, email: null, phone: null,
-  projects: 0, activeProjects: 0, openOpps: 0, potentials: 0, opportunities: 0, furthestStage: null, lastWin: null, lastActivity: null, created: null,
+  projects: 0, activeProjects: 0, openOpps: 0, potentials: 0, opportunities: 0, furthestStage: null, lastWin: null, lastActivity: null, created: null, partner: null,
 });
 
 describe('duplicateGroups', () => {
   it('groups records with the same name however it is written, client and lead together', () => {
     const g = duplicateGroups([c('1', "Teddy's Market", 'client'), c('2', 'teddys market', 'lead'), c('3', 'Mike Patel', 'lead'), c('4', 'MIKE PATEL', 'lead'), c('5', 'Solo', 'client')]);
     expect(g.map(x => x.map(y => y.id).sort().join(',')).sort()).toEqual(['1,2', '3,4']);
+  });
+  it('leaves architects / contractors out — they are linked to clients, not merged', () => {
+    const g = duplicateGroups([c('1', 'Acme', 'client'), { ...c('2', 'ACME', 'lead'), partner: 'contractor' }]);
+    expect(g).toEqual([]);
+  });
+});
+
+describe('partnerRole', () => {
+  it('reads the ClickUp business type', async () => {
+    const { partnerRole } = await import('@/lib/sales/clientsHub');
+    expect(partnerRole(['architects'])).toBe('architect');
+    expect(partnerRole(['Retail', 'Contractors'])).toBe('contractor');
+    expect(partnerRole(['Retail'])).toBeNull();
+    expect(partnerRole(null)).toBeNull();
   });
 });
 
