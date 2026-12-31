@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-31 — Sales → Clients & Leads (/sales-clients, page.sales_clients): one page with Clients / Leads / Opportunities / Potentials / Brands tabs and shared URL filters (search, brand, region, owner, stage, date, needs follow-up, unbranded, has project, open only), saved views per browser, and a client panel with all projects, deals, brands and contacts. Client = Closed Won or Working on it Trust or a project; Lead = has a deal but no win; prospects with no deal stay in Marketing. Brand spellings grouped (teddys / Teddy's / Teddy's Market → Teddy's Market) until the brand master table (next: migration 201 + merge screen). Deal values behind new view.sales_deal_values (GM + sales & marketing manager). Read-only, no migration. Full system backup taken first: Archive Dropbox /System Backup 2026-12-31.
+
 Design → Products (concept): product page from Figma (overview gallery, dimensions, materials, files, buying options, projects included).
 
 Design → Products (concept): Figma item list, new product wizard and estimator as a GM-only preview page; nothing saved.
