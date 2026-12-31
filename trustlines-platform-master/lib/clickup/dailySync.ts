@@ -19,6 +19,7 @@ import { CLASSIFICATION_RULE_VERSION } from '@/lib/marketing/classification';
 import { buildNeedFilesPath } from '@/lib/marketing/needFiles';
 import { sanitizeFileName } from '@/lib/marketing/prospectFiles';
 import { projectNumber } from '@/lib/keyClients/match';
+import { keptProspectId } from '@/lib/marketing/mergedProspect';
 import { getDropboxClient } from '@/lib/dropbox/client';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -262,6 +263,8 @@ async function syncDeals(admin: any, { write, actorId, report, campaignId }: { w
         const { data: nested } = await admin.from('prospect_contacts').select('prospect_id').eq('external_source', 'clickup').eq('external_ref', c.contactExternalRef).maybeSingle();
         prospectId = nested?.prospect_id ?? null;
       }
+      // A contact merged into another client (CRM data fixer): the deal goes to the kept record.
+      if (prospectId) prospectId = await keptProspectId(admin, prospectId);
     }
     if (!prospectId) {
       // A contact added in this same run (dry run) still counts as found.

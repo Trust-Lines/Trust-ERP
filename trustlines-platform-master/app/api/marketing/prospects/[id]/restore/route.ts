@@ -3,6 +3,7 @@ import { requireRole } from '@/lib/permissions/requireApi';
 import { logAudit } from '@/lib/audit/log';
 import { MARKETING_WRITE_ROLES } from '@/lib/marketing/roles';
 import { assertProspectAccess } from '@/lib/marketing/prospectAccess';
+import { mergedInto } from '@/lib/marketing/mergedProspect';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -17,6 +18,9 @@ export async function POST(_req: NextRequest, { params }: Params) {
   const row = prospect as { id: string; display_name: string; deleted_at: string | null } | null;
   if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   if (!row.deleted_at) return NextResponse.json({ error: 'Prospect is not in the trash' }, { status: 400 });
+  if (await mergedInto(admin, id)) {
+    return NextResponse.json({ error: 'This record was merged into another client — undo the merge on Clients & Leads instead' }, { status: 400 });
+  }
 
   const trashedAt = row.deleted_at;
 

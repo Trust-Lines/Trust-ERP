@@ -6,6 +6,7 @@ import { ProspectsTrashClient, type ProspectTrashRow, type NeedTrashRow } from '
 import { MARKETING_READ_ROLES, MARKETING_MANAGE_ROLES } from '@/lib/marketing/roles';
 import type { UserRole } from '@/types/database';
 import { SectionTabs } from '@/components/platform/shared/SectionTabs';
+import { mergedIds } from '@/lib/marketing/mergedProspect';
 
 const PURGE_DAYS = 30;
 
@@ -23,7 +24,9 @@ export default async function ProspectsTrashPage() {
   const admin = createAdminClient() as any;
 
   const cutoff = new Date(Date.now() - PURGE_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  await admin.from('prospects').delete().lt('deleted_at', cutoff);
+  // Merged records (CRM data fixer) sit in deleted_at too but are never purged — Undo needs them.
+  const purge = await admin.from('prospects').delete().lt('deleted_at', cutoff).is('merged_into_id', null);
+  if (purge.error && /merged_into_id/.test(purge.error.message)) await admin.from('prospects').delete().lt('deleted_at', cutoff);
   await admin.from('prospect_needs').delete().lt('deleted_at', cutoff);
 
   let q = admin.from('prospects')
@@ -35,7 +38,10 @@ export default async function ProspectsTrashPage() {
   if (userRole === 'marketing_pr') {
     q = q.or(`created_by.eq.${user.id},owner_id.eq.${user.id},assigned_marketing_user_id.eq.${user.id}`);
   }
-  const { data } = await q;
+  const { data: listed } = await q;
+  // …and they are not shown here (restoring one would split the merged client again).
+  const merged = await mergedIds(admin, ((listed ?? []) as { id: string }[]).map(r => r.id));
+  const data = ((listed ?? []) as { id: string }[]).filter(r => !merged.has(r.id));
 
   const now = Date.now();
   const rows: ProspectTrashRow[] = ((data ?? []) as Record<string, unknown>[]).map(r => {

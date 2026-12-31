@@ -86,3 +86,25 @@ describe('isStale', () => {
     expect(isStale('2026-12-20T00:00:00Z', now)).toBe(false);
   });
 });
+
+describe('official brands (migration 201)', () => {
+  it('a brand_id or any saved spelling lands on the official brand', async () => {
+    const { brandResolver } = await import('@/lib/sales/clientsHub');
+    const r = brandResolver([{ id: 'b1', name: "Teddy's Market", aliases: ['TEDDY', 'teddys'] }]);
+    expect(r.key('TEDDY', null)).toBe('id:b1');
+    expect(r.key("Teddy's", null)).toBe('id:b1');
+    expect(r.key('anything', 'b1')).toBe('id:b1');
+    expect(r.key('Live Oak', null)).toBe('liveoak');
+    expect(r.officialName('id:b1')).toBe("Teddy's Market");
+  });
+  it('the hub shows the official name and marks the brand official', () => {
+    const hub = buildHub({
+      prospects: [prospect('p1', 'Karan Singh')],
+      opps: [opp('o1', 'p1', 'closed_won', { brand: 'TEDDY' })],
+      pots: [], projects: [], contacts: [],
+      brands: [{ id: 'b1', name: "Teddy's Market", aliases: ['TEDDY'] }],
+    });
+    expect(hub.customers[0].name).toBe("Teddy's Market");
+    expect(hub.brands[0]).toMatchObject({ key: 'id:b1', official: true, name: "Teddy's Market" });
+  });
+});

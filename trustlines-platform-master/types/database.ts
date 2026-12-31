@@ -880,6 +880,10 @@ export interface Prospect {
   organization_name: string | null;
   person_name: string | null;
   brand_name: string | null;
+  /** Migration 201: the official brand, and the record this one was merged into (CRM data fixer). */
+  brand_id?: string | null;
+  merged_into_id?: string | null;
+  merged_at?: string | null;
   industry: string | null;
   website: string | null;
   main_email: string | null;
@@ -1045,6 +1049,7 @@ export type PotentialStatus =
   | 'identified' | 'nurture' | 'waiting_timing' | 'contact_due' | 'converted' | 'lost' | 'cancelled';
 
 export interface ProspectPotential {
+  brand_id?: string | null;  // migration 201
   id: string;
   need_id: string;
   prospect_id: string;
@@ -1076,6 +1081,7 @@ export interface ProspectPotential {
 }
 
 export interface Opportunity {
+  brand_id?: string | null;  // migration 201
   id: string;
   prospect_id: string;
 
@@ -1568,4 +1574,29 @@ export interface Database {
       doc_type: DocType;
     };
   };
+}
+
+/** Migration 201: one row per brand — the official spelling and every other spelling seen. */
+export interface Brand {
+  id: string;
+  name: string;
+  aliases: string[];
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+/** Migration 201: a CRM data fix (client merge or brand spelling) with what it changed, for Undo. */
+export interface CrmMerge {
+  id: string;
+  kind: 'client' | 'brand';
+  into_id: string;
+  from_ids: string[];
+  label: string | null;
+  before: Record<string, unknown>;
+  created_by: string | null;
+  created_at: string;
+  undone_at: string | null;
+  undone_by: string | null;
 }
