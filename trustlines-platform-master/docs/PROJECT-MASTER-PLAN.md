@@ -2241,6 +2241,8 @@ the payment approval.
 > Her geliştirme sonunda tarih, yapılan iş ve değişen dosyalar yazılmalıdır.
 
 ```text
+2026-12-31 — Fix: merging clients whose records each had a primary contact stopped on idx_prospect_contacts_one_primary (nothing changed — the merge is all-or-nothing). Migration 203_crm_merge_primary_contacts.sql: the kept record's primary contact stays primary (or the first incoming one if it has none), the others move as normal contacts; Undo makes them primary again. NEEDS APPLYING.
+
 2026-12-31 — Merge clients window leads with the suggested result (name, Client/Lead and why, totals of opportunities / potentials / projects / contacts, brands, main e-mail/phone); below it the records being merged and what each brings, the full lists, and warnings. Choosing the record that gives the main e-mail/phone is an optional setting instead of the first question.
 
 2026-12-31 — Merge clients window shows the result before you merge: every opportunity, potential, project and contact the merged client will have, its brands, Client/Lead, main e-mail/phone, and warnings (several different people — partners only, not two owners of one brand; different e-mails/phones; several brands). People named on the records who aren't a contact yet can be added as contacts in the same merge; Undo removes them again. Migration 202_crm_merge_adds_contacts.sql — NEEDS APPLYING (merge asks for it until then).
